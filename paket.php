@@ -42,7 +42,7 @@ if (isset($_GET['update_github'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !np_csrf_ok($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) { http_response_code(403); exit('{"ok":false,"error":"Sicherheits-Token fehlt – bitte die Seite neu laden."}'); }
     np_bestaetigung_noetig();
     try {
-        [$info, $neu] = np_installer_lesen(np_url_laden(NP_UPDATE_QUELLE . '/dist/netzplan-installer.php'));
+        [$info, $neu] = np_installer_lesen(np_url_laden(np_update_quelle() . '/dist/netzplan-installer.php'));
         $alt = np_version()['version'];
         if (version_compare($info['version'], $alt) <= 0) throw new Exception("Auf GitHub liegt Version {$info['version']} – installiert ist schon $alt.");
         $sicherung = np_update_einspielen($neu, $info['version']);

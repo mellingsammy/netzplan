@@ -251,6 +251,15 @@ function np_update_einspielen(array $neu, string $version): string {
 
 /* ---------- Updates von GitHub ---------- */
 const NP_UPDATE_QUELLE = 'https://raw.githubusercontent.com/mellingsammy/netzplan/main';
+const NP_UPDATE_API = 'https://api.github.com/repos/mellingsammy/netzplan/commits/main';
+/** Adresse des neuesten Stands: über die Commit-Kennung statt über „main“ – die wird von GitHub bis zu 5 Minuten
+ *  zwischengespeichert, sodass ein gerade hochgeladenes Update noch nicht zu sehen wäre. Klappt die Abfrage nicht, „main“. */
+function np_update_quelle(): string {
+    static $q = null; if ($q !== null) return $q;
+    try { $j = json_decode(np_url_laden(NP_UPDATE_API, 2000000), true); $sha = is_array($j) ? (string)($j['sha'] ?? '') : ''; }
+    catch (Throwable $e) { $sha = ''; }
+    return $q = preg_match('/^[0-9a-f]{40}$/', $sha) ? 'https://raw.githubusercontent.com/mellingsammy/netzplan/' . $sha : NP_UPDATE_QUELLE;
+}
 function np_url_laden(string $url, int $max = 20000000): string {
     if (function_exists('curl_init')) {
         $c = curl_init($url);
@@ -270,7 +279,7 @@ function np_url_laden(string $url, int $max = 20000000): string {
 }
 /** neueste Version laut GitHub: ['version','datum','aenderungen'] */
 function np_update_info(): array {
-    $j = json_decode(np_url_laden(NP_UPDATE_QUELLE . '/version.json', 100000), true);
+    $j = json_decode(np_url_laden(np_update_quelle() . '/version.json', 100000), true);
     if (!is_array($j) || !is_string($j['version'] ?? null) || !preg_match('/^\d+\.\d+\.\d+$/', $j['version'])) throw new Exception('Die Versionsangabe auf GitHub ist nicht lesbar.');
     return ['version' => $j['version'], 'datum' => (string)($j['datum'] ?? ''), 'aenderungen' => array_values(array_filter((array)($j['aenderungen'] ?? []), 'is_string'))];
 }

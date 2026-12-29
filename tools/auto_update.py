@@ -13,6 +13,18 @@ Daten (Plan, Konten, Einstellungen, Bilder) werden nicht angefasst.
 import base64, gzip, hashlib, json, os, re, sys, time, urllib.request
 
 QUELLE = 'https://raw.githubusercontent.com/mellingsammy/netzplan/main'
+API = 'https://api.github.com/repos/mellingsammy/netzplan/commits/main'
+
+
+def quelle():
+    """neuester Stand über die Commit-Kennung – „main“ hält GitHub bis zu 5 Minuten zwischengespeichert"""
+    try:
+        sha = json.loads(laden(API, 2_000_000)).get('sha', '')
+        if re.fullmatch(r'[0-9a-f]{40}', sha or ''):
+            return 'https://raw.githubusercontent.com/mellingsammy/netzplan/' + sha
+    except Exception:
+        pass
+    return QUELLE
 PHP_KOPF = '<?php http_response_code(404); exit; ?>\n'
 
 
@@ -79,7 +91,8 @@ def main():
         alt = '0'
     status.update({'geprueft': time.time(), 'installiert': alt})
     try:
-        neu_info = json.loads(laden(QUELLE + '/version.json', 100_000))
+        q = quelle()
+        neu_info = json.loads(laden(q + '/version.json', 100_000))
         neu = str(neu_info.get('version', ''))
         if not re.fullmatch(r'\d+\.\d+\.\d+', neu):
             raise RuntimeError('Versionsangabe auf GitHub nicht lesbar')
@@ -87,7 +100,7 @@ def main():
         if vers(neu) <= vers(alt):
             status.update({'ok': True, 'meldung': 'aktuell'})
             schreibe_daten(ordner, 'update-status', status, besitzer); return 0
-        roh = laden(QUELLE + '/dist/netzplan-installer.php')
+        roh = laden(q + '/dist/netzplan-installer.php')
         p = roh.find(b'__HALT_COMPILER();')
         if not roh.startswith(b'<?php') or p < 0:
             raise RuntimeError('Installer-Datei auf GitHub ist nicht lesbar')
