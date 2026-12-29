@@ -165,9 +165,9 @@ load(); setTimeout(anwesenheit,1500);
 
 /* Update über die Einstellungen: Installer-Datei auswählen → Server prüft sie (ohne sie auszuführen) → anzeigen → einspielen */
 function updateEinspielen(){
-  const inp=document.createElement('input'); inp.type='file'; inp.accept='.php';
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.php,.html';   // Installer oder Installationshilfe (enthält den Installer)
   inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return;
-    if(!/^netzplan-installer-.*\.php$/i.test(f.name)&&!(await uiConfirm(`„${f.name}“ sieht nicht wie eine Netzplan-Installer-Datei aus. Trotzdem prüfen?`,{ok:'Prüfen'}))) return;
+    if(!/^netzplan-installer.*\.php$|^netzplan-installation.*\.html$/i.test(f.name)&&!(await uiConfirm(`„${f.name}“ sieht nicht wie eine Netzplan-Installer-Datei aus. Trotzdem prüfen?`,{ok:'Prüfen'}))) return;
     const fd=new FormData(); fd.append('datei',f); toast('Datei wird geprüft …');
     let j; try{ const r=await fetch('paket.php?update_pruefen',{method:'POST',body:fd}); j=await r.json().catch(()=>({ok:false,error:'Unerwartete Antwort vom Server ('+r.status+')'})); }catch{ toast('Server nicht erreichbar.',true); return; }
     if(!j.ok){ toast(j.error||'Prüfung fehlgeschlagen',true); return; }

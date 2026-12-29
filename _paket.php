@@ -207,6 +207,11 @@ function np_installhilfe_html(string $installer): string {
         '{{INSTALLER_B64}}' => base64_encode($installer)]);
 }
 function np_installer_lesen(string $raw): array {
+    /* Installationshilfe (HTML) statt Installer? Der Installer steckt darin als Base64 */
+    $marke = '<script type="text/plain" id="installer">';
+    if (!str_starts_with($raw, '<?php') && ($a = strpos($raw, $marke)) !== false && ($b = strpos($raw, '</script>', $a)) !== false) {
+        $raw = (string)base64_decode(trim(substr($raw, $a + strlen($marke), $b - $a - strlen($marke))), true);   // strikt: nur gültiges Base64
+    }
     $p = strpos($raw, '__HALT_COMPILER();');
     if (!str_starts_with($raw, '<?php') || $p === false) throw new Exception('Das ist keine Netzplan-Installer-Datei.');
     $j = json_decode(ltrim(substr($raw, $p + 18)), true);

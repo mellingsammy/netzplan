@@ -339,8 +339,8 @@ function setSeite(k){
       autoUpd&&autoUpd.status&&autoUpd.status.geprueft?sZeile('Zuletzt automatisch',autoUpd.status.meldung==='aktualisiert'?`von ${esc(autoUpd.status.von)} auf ${esc(autoUpd.status.nach)}`:'',
         autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
-      KONTO.admin?sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
-      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+serverKarteHTML()+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
+      KONTO.admin?sZeile('Update aus Datei','ohne Internet: die Installationshilfe oder eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
+      KONTO.admin?sZeile('Installationshilfe herunterladen','die laufende Version als eine Datei zum Doppelklicken – für eine neue Installation oder ein Update aus Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+serverKarteHTML()+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
   return sKopf('Änderungen','Alle Änderungen am Netzplan, neueste oben.')+logHTML();
 }
 function updatesHTML(){
