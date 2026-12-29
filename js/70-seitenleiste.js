@@ -415,7 +415,9 @@ side.addEventListener('click',async e=>{
   if(act==='autoLayout'&&await uiConfirm('Alle Geräte in der Topologie komplett neu anordnen? Deine eigene Anordnung geht dabei verloren – „Aufräumen“ behält sie. (Grundriss bleibt unverändert)')){autoLayout();logEntry('Topologie automatisch angeordnet');setDirty(true);fitView();toast(layoutLeft?`Angeordnet – ${layoutLeft} Linie${layoutLeft>1?'n laufen':' läuft'} noch durch ein Gerät, bitte von Hand verschieben`:'Angeordnet, alle Linien frei – zum Übernehmen speichern');}
   if(act==='mclear'){clearMsel(); return;}
   if(act==='addHostPort'){const d=dev(sel.id); d.hostports=d.hostports||[]; d.hostports.push({id:uid('p'),name:'Port '+(d.hostports.length+1),bridge:''}); logEntry(`${d.name}: Port hinzugefügt`); setDirty(true); renderCanvas(); renderSide(); return;}
-  if(act==='tidy'){const left=tidyTopo(new Set(),true); logEntry('Topologie aufgeräumt'); setDirty(true); renderCanvas(); toast(left?`Aufgeräumt – ${left} Linie${left>1?'n laufen':' läuft'} noch durch ein Gerät, bitte von Hand verschieben`:'Aufgeräumt – Anordnung behalten, alle Linien frei'); return;}
+  if(act==='tidy'){const left=tidyTopo(new Set(),true); logEntry('Topologie aufgeräumt'); setDirty(true); renderCanvas();
+    const hand=data.links.filter(l=>l.bend&&l.bend.m).length, hTxt=hand?` · ${hand} von Hand gelegte Linie${hand>1?'n':''} nicht verändert (Linie antippen → „Zurücksetzen“)`:'';
+    toast((left?`Aufgeräumt – ${left} Linie${left>1?'n laufen':' läuft'} noch durch ein Gerät, bitte von Hand verschieben`:'Aufgeräumt – Anordnung behalten, alle Linien frei')+hTxt); return;}
   if(act==='delDev') deleteDevice(sel.id);
   if(act==='resetFpts'){const l=link(sel.id); delete l.fpts; setDirty(true); renderCanvas(); renderSide();}
   if(act==='hideDev') setHidden(dev(sel.id),!dev(sel.id)[HK()]);

@@ -94,7 +94,22 @@ function fixRoutes(only,optimize){
     if(best.bend) R.l.bend=best.bend; else delete R.l.bend; R.pts=best.pts;
     if(best.sc.hit>0) left++;
   }
+  if(optimize) sammelHoehe(routes,obs);
   view=tv; return left;
+}
+/* Alle Linien, die von einem Gerät nach unten abgehen, auf einer gemeinsamen Querleitung führen –
+   sonst liegen mehrere Querleitungen knapp übereinander, wenn die Geräte darunter nicht genau auf einer Höhe stehen */
+function sammelHoehe(routes,obs){
+  const gruppen=new Map();
+  for(const R of routes){ const b=R.l.bend; if(b&&(b.m||!['elbow','weg'].includes(b.t))) continue;   // von Hand gelegt oder bewusst seitlich: bleibt
+    const o=wegOben(R); if(!o) continue; const U=o===R.a?R.A:R.B, L=o===R.a?R.B:R.A;
+    if(Math.abs(U.x-L.x)<=Math.min(U.w,L.w)/2-14) continue;   // genau darunter: gerade Linie, braucht keine Querleitung
+    const k=o.id+'|'+Math.round(U.x)+'|'+Math.round(U.y+U.h/2); if(!gruppen.has(k)) gruppen.set(k,{U,R:[]}); gruppen.get(k).R.push({R,L}); }
+  for(const {U,R:G} of gruppen.values()){ if(G.length<2) continue;
+    const aBot=U.y+U.h/2, minTop=Math.min(...G.map(g=>g.L.y-g.L.h/2)), v=Math.round(Math.max(8,Math.min(26,(minTop-aBot)/2)));
+    for(const {R} of G){ const bend={t:'elbow',v}, pts=route(R.A,R.B,bend).pts, neu=routeScore(R,pts,obs,routes), jetzt=routeScore(R,R.pts,obs,routes);
+      if(neu.hit<=jetzt.hit&&neu.score<=jetzt.score+150){ R.l.bend=bend; R.pts=pts; } }   // nur, wenn dadurch nichts verdeckt wird
+  }
 }
 /* ---------- Aufräumen: Anordnung behalten, nur in Reihen bringen, Überlappungen minimal auflösen, Linien neu führen ---------- */
 function topoItems(){
