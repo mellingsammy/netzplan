@@ -1,9 +1,9 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Server neu starten/herunterfahren ist auf dem Proxmox-Server selbst gesperrt (wie auf der Synology) – nur im eigenen Container, in der eigenen VM oder auf einem Gerät nur für den Netzplan",
     "Geräte neu starten: FRITZ!Box und UniFi-Geräte (Access Points, Switches) direkt aus dem Gerätefenster, über ihre Datenquelle",
-    "Server neu starten oder herunterfahren (Version & Update) – nur, wenn der Netzplan einen eigenen Proxmox-Container bzw. eine eigene VM hat",
-    "Handy: keine blaue Fläche mehr beim Antippen"
+    "Server neu starten oder herunterfahren (Version & Update) – nur, wenn der Netzplan einen eigenen Proxmox-Container bzw. eine eigene VM hat"
   ]
 }

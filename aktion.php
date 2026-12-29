@@ -21,7 +21,7 @@ $aus = function (int $code, array $d) { http_response_code($code); echo json_enc
 const NP_EIGENER_SERVER = '/etc/netzplan/eigener-server';
 function np_eigener_server(): bool {
     $m = @file_get_contents(NP_EIGENER_SERVER);
-    return is_string($m) && trim($m) === __DIR__ && !is_file('/etc/synoinfo.conf');
+    return is_string($m) && trim($m) === __DIR__ && !is_file('/etc/synoinfo.conf') && !is_dir('/etc/pve');   // nie auf einer NAS oder dem Proxmox-Server selbst
 }
 if (isset($_GET['server'])) {
     if (!$post) $aus(200, ['ok' => true, 'moeglich' => np_eigener_server()]);

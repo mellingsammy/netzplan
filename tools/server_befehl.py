@@ -31,6 +31,8 @@ def main():
             os.remove(DATEI)   # immer entfernen – sonst würde der Systemdienst ständig neu auslösen
         except OSError:
             pass
+    if os.path.isfile('/etc/synoinfo.conf') or os.path.isdir('/etc/pve'):   # NAS oder Proxmox-Server selbst: nie
+        return 1
     try:
         if open(MARKE, encoding='utf-8').read().strip() != ORDNER:
             return 1

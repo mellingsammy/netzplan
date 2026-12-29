@@ -16,6 +16,7 @@ if [ "$1" = "--aus" ]; then
   echo "Ausgeschaltet – der Netzplan kann diesen Server nicht mehr neu starten oder herunterfahren."; exit 0
 fi
 [ -f /etc/synoinfo.conf ] && { echo "Das ist eine Synology – dort schaltet Herunterfahren die ganze NAS ab. Abgebrochen."; exit 1; }
+[ -d /etc/pve ] && { echo "Das ist der Proxmox-Server selbst – Herunterfahren würde alle VMs und Container mit abschalten. Den Netzplan bitte in einem eigenen Container oder einer VM betreiben (siehe ⚙ Installation). Abgebrochen."; exit 1; }
 command -v systemctl >/dev/null || { echo "Ohne systemd geht das nicht."; exit 1; }
 mkdir -p /etc/netzplan && echo "$ORDNER" > /etc/netzplan/eigener-server && chmod 644 /etc/netzplan/eigener-server
 cat > /etc/systemd/system/netzplan-befehl.path <<UNIT

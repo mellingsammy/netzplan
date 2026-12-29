@@ -561,7 +561,7 @@ function installHTML(){
   const linux=`<p class="sub" style="margin-top:0">Debian, Ubuntu oder Raspberry Pi OS – per SSH am Server, nacheinander:</p>
       <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
       <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li>
-      <li><i>Nur wenn der Server allein für den Netzplan da ist:</i> Neustart und Herunterfahren aus dem Netzplan erlauben (danach unter Version &amp; Update):${box('sudo bash /var/www/html/tools/eigener_server.sh')}</li></ol>`;
+      <li><i>Nur wenn das Gerät allein für den Netzplan da ist</i> (z. B. ein Raspberry Pi nur dafür – nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen): Neustart und Herunterfahren aus dem Netzplan erlauben, danach unter Version &amp; Update. Rückgängig mit <span class="mono">--aus</span>:${box('sudo bash /var/www/html/tools/eigener_server.sh')}</li></ol>`;
   const umzug=`<ol class="steps">
       <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</li>
       <li>Den neuen Server mit einem der Wege oben einrichten, bis der Einrichtungsassistent erscheint.</li>
