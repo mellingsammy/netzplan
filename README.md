@@ -28,6 +28,10 @@ Root-Passwort, Netzwerk (feste IP oder DHCP, VLAN) und Speicher. Danach installi
 und den Netzplan, richtet den Netzwerk-Scan ein und zeigt die Adresse, die du im Browser öffnest.
 Dort führt der Einrichtungsassistent weiter.
 
+> **Am einfachsten zum Durchklicken:** [`dist/Netzplan-Installation.html`](dist/Netzplan-Installation.html) herunterladen
+> (auf der Seite „Download raw file“) und per Doppelklick im Browser öffnen. Sie führt Schritt für Schritt durch
+> Synology, Proxmox, Linux und Umzug und enthält die Installer-Datei.
+
 ### Synology NAS
 
 1. Paket-Zentrum: **Web Station** installieren.

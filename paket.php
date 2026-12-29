@@ -102,22 +102,14 @@ if (isset($_GET['sicherung'])) {
 }
 
 $v = np_version();
-$vorlage = (string)@file_get_contents(__DIR__ . '/tools/installer-vorlage.php');
-if ($vorlage === '' || !str_contains($vorlage, '__HALT_COMPILER();')) { http_response_code(500); exit('tools/installer-vorlage.php fehlt.'); }
-$zl = false;   // immer ungepackt: läuft so auch ohne die PHP-Erweiterung zlib (auf Synology standardmäßig aus)
-$dateien = []; $sha = [];
-foreach (np_programm_dateien() as $rel) {
-    $inhalt = (string)file_get_contents(__DIR__ . '/' . $rel);
-    $dateien[$rel] = base64_encode($zl ? gzdeflate($inhalt, 9) : $inhalt);
-    $sha[$rel] = hash('sha256', $inhalt);
-}
-$kopf = strtr(substr($vorlage, 0, strrpos($vorlage, '__HALT_COMPILER();') + strlen('__HALT_COMPILER();')), ['{{VERSION}}' => $v['version'], '{{DATUM}}' => $v['datum']]);
-$paket = json_encode(['version' => $v['version'], 'datum' => $v['datum'], 'aenderungen' => $v['aenderungen'], 'kodierung' => $zl ? 'deflate' : 'roh', 'gebaut' => date('c'), 'dateien' => $dateien, 'sha256' => $sha], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-np_protokoll($ich['name'], 'Installer ' . $v['version'] . ' heruntergeladen', true);
-
-$name = 'netzplan-installer-' . preg_replace('/[^0-9A-Za-z.-]/', '', $v['version']) . '.php';
+try { $inst = np_installer_text(); } catch (RuntimeException $e) { http_response_code(500); exit($e->getMessage()); }
+$hilfe = isset($_GET['installhilfe']);
+if ($hilfe) { try { $inst = np_installhilfe_html($inst); } catch (RuntimeException $e) { http_response_code(500); exit($e->getMessage()); } }
+np_protokoll($ich['name'], ($hilfe ? 'Installationshilfe ' : 'Installer ') . $v['version'] . ' heruntergeladen', true);
+$vs = preg_replace('/[^0-9A-Za-z.-]/', '', $v['version']);
+$name = $hilfe ? "Netzplan-Installation-$vs.html" : "netzplan-installer-$vs.php";
 header('Content-Type: application/octet-stream');
 header('Content-Disposition: attachment; filename="' . $name . '"');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-echo $kopf, "\n", $paket;
+echo $inst;

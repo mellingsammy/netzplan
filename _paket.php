@@ -187,6 +187,25 @@ function np_sicherung_dateien(bool $geheim): array {
 }
 
 /** Installer-Datei lesen (ohne sie auszuführen): Paket prüfen und alle Dateien entpacken → [Paket-Infos, [Pfad => Inhalt]] */
+/** Die Installer-Datei (PHP) aus dem laufenden Programm bauen – ohne Daten, ungepackt (läuft auch ohne zlib) */
+function np_installer_text(): string {
+    $d = __DIR__; $v = np_version();
+    $vorlage = (string)@file_get_contents("$d/tools/installer-vorlage.php");
+    if ($vorlage === '' || !str_contains($vorlage, '__HALT_COMPILER();')) throw new RuntimeException('tools/installer-vorlage.php fehlt.');
+    $dateien = []; $sha = [];
+    foreach (np_programm_dateien() as $rel) { $i = (string)file_get_contents("$d/$rel"); $dateien[$rel] = base64_encode($i); $sha[$rel] = hash('sha256', $i); }
+    $kopf = strtr(substr($vorlage, 0, strrpos($vorlage, '__HALT_COMPILER();') + 18), ['{{VERSION}}' => $v['version'], '{{DATUM}}' => $v['datum']]);
+    return $kopf . "\n" . json_encode(['version' => $v['version'], 'datum' => $v['datum'], 'aenderungen' => $v['aenderungen'], 'kodierung' => 'roh', 'gebaut' => date('c'), 'dateien' => $dateien, 'sha256' => $sha], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
+/** Installationshilfe: eine HTML-Datei, die man per Doppelklick im Browser öffnet – führt Schritt für Schritt durch
+ *  die Installation und enthält die Installer-Datei zum Speichern (tools/installhilfe-vorlage.html) */
+function np_installhilfe_html(string $installer): string {
+    $v = np_version();
+    $vorlage = (string)@file_get_contents(__DIR__ . '/tools/installhilfe-vorlage.html');
+    if ($vorlage === '') throw new RuntimeException('tools/installhilfe-vorlage.html fehlt.');
+    return strtr($vorlage, ['{{VERSION}}' => htmlspecialchars($v['version']), '{{DATUM}}' => htmlspecialchars(date('d.m.Y', strtotime($v['datum']) ?: time())),
+        '{{INSTALLER_B64}}' => base64_encode($installer)]);
+}
 function np_installer_lesen(string $raw): array {
     $p = strpos($raw, '__HALT_COMPILER();');
     if (!str_starts_with($raw, '<?php') || $p === false) throw new Exception('Das ist keine Netzplan-Installer-Datei.');

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netzplan installieren</title>
+<!-- Netzplan – Installationshilfe {{VERSION}}. Per Doppelklick im Browser öffnen; enthält die Installer-Datei. -->
+<style>
+:root{--bg:#f5f5f2;--panel:#fff;--line:#e2e1dc;--text:#1f1f1d;--muted:#6b6a65;--accent:#2f6fd6;--ok:#1f9d55;--chip:#efeee9;color-scheme:light;accent-color:var(--accent)}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--panel:#1f1f1e;--line:#34342f;--text:#ecebe6;--muted:#9c9b95;--accent:#6ea0ff;--ok:#34c26f;--chip:#2c2c29;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 18px 60px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:19px;margin:0 0 6px}
+.sub{color:var(--muted)}.klein{font-size:13px}
+.mono,code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+.wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0}
+.wahl button{all:unset;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:4px;transition:border-color .15s,transform .15s}
+.wahl button:hover,.wahl button:focus-visible{border-color:var(--accent);transform:translateY(-1px)}
+.wahl b{font-size:16px}.wahl .sub{font-size:13.5px}
+.empf{display:inline-block;font-size:11.5px;font-weight:600;color:var(--accent);margin-left:6px}
+.kopf{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+.zurueck{all:unset;cursor:pointer;color:var(--accent);font-size:14px}
+.fort{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0 4px}.fort i{display:block;height:100%;background:var(--accent);transition:width .25s}
+ol.schritte{list-style:none;padding:0;margin:16px 0;counter-reset:s}
+ol.schritte>li{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 54px;margin:0 0 10px;position:relative;counter-increment:s}
+ol.schritte>li::before{content:counter(s);position:absolute;left:16px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-weight:600;font-size:13px}
+ol.schritte>li.fertig{opacity:.6}ol.schritte>li.fertig::before{content:"✓";background:var(--ok);color:#fff}
+.st{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.st b{font-size:15.5px}.st label{flex:none;font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
+.st input{width:18px;height:18px;margin:0}
+li p{margin:6px 0 0}li ul{margin:6px 0 0;padding-left:18px}li ul li{margin:2px 0}
+.cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0 0}
+.cmd code{flex:1;min-width:0;background:var(--chip);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:nowrap;display:block}
+button.k{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer;flex:none}
+button.k:hover{border-color:var(--accent)}button.k.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:9px 16px}
+button.k:active{filter:brightness(.92)}
+.feld{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.feld label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.feld input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--bg);color:var(--text);width:180px}
+.feld input.kurz{width:90px}
+a{color:var(--accent)}.los{display:inline-block;margin-top:8px;font-weight:600}
+.hinweis{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.opt{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px}
+footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.an{opacity:1}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<!-- die Installer-Datei (netzplan-installer.php), Base64 -->
+<script type="text/plain" id="installer">{{INSTALLER_B64}}</script>
+<script>
+"use strict";
+const VERSION='{{VERSION}}', DATUM='{{DATUM}}';
+const PROXMOX='bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"';
+const INST_URL='https://github.com/mellingsammy/netzplan/raw/main/dist/netzplan-installer.php';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lade=(k,d)=>{try{const v=localStorage.getItem('npinst-'+k);return v==null?d:JSON.parse(v);}catch{return d;}};
+const merke=(k,v)=>{try{localStorage.setItem('npinst-'+k,JSON.stringify(v));}catch{}};
+let weg=lade('weg',null), werte=lade('werte',{ip:'',port:'7777',ordner:'/volume1/web/Netzplan'});
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('an');clearTimeout(toast.z);toast.z=setTimeout(()=>e.classList.remove('an'),2200);};
+const cmd=(t,id)=>`<div class="cmd"><code${id?` id="${id}"`:''}>${esc(t)}</code><button class="k" data-kopie="${id?'#'+id:esc(t)}">Kopieren</button></div>`;
+const speichernKnopf=`<p><button class="k p" data-speichern>Installer-Datei speichern</button> <span class="sub klein">netzplan-installer.php · Version ${esc(VERSION)}</span></p>`;
+
+/* ---------- die Wege ---------- */
+const WEGE={
+ synology:{titel:'Synology NAS',kurz:'mit der Web Station · etwa 10 Minuten',schritte:()=>[
+  {t:'Web Station installieren',h:'<p>DSM → <b>Paket-Zentrum</b> → „Web Station“ suchen und installieren. Sie bringt den Webserver (Apache) und PHP mit.</p>'},
+  {t:'Ordner für den Netzplan anlegen',h:`<p><b>File Station</b> → im Ordner <code>web</code> einen neuen Ordner anlegen, z. B. <code>Netzplan</code>.</p>
+     <p>Dann Rechtsklick auf den Ordner → <b>Eigenschaften → Berechtigung → Erstellen</b>: Benutzer <b>http</b>, <b>Lesen und Schreiben</b> erlauben, „auf Unterordner und Dateien anwenden“ anhaken.</p>`},
+  {t:'Webseite in der Web Station einrichten',h:`<p><b>Web Station → Webdienst-Portal → Erstellen → Webdienst-Portal</b>:</p>
+     <ul><li>Dienst: <b>Apache 2.4</b> mit <b>PHP 8.2</b> oder neuer (ggf. vorher unter „Skriptsprachen-Einstellungen“ ein PHP-Profil anlegen; dort die Erweiterung <b>curl</b> einschalten, falls aus – nötig für Updates von GitHub)</li>
+     <li>Dokument-Stammordner: der neue Ordner</li><li>Port: ein freier, z. B. <b>7777</b></li></ul>`},
+  {t:'Installer-Datei speichern und hochladen',h:`${speichernKnopf}<p>Die gespeicherte Datei mit der <b>File Station</b> in den Netzplan-Ordner hochladen.</p>`},
+  {t:'Installer im Browser öffnen',h:`<div class="feld"><label>IP-Adresse der NAS<input data-wert="ip" value="${esc(werte.ip)}" placeholder="192.168.1.10"></label><label>Port<input class="kurz" data-wert="port" value="${esc(werte.port)}"></label></div>
+     <p><a class="los" id="instlink" target="_blank" rel="noopener"></a></p><p class="sub klein">Dort auf <b>„Installieren“</b> klicken – danach startet der Einrichtungsassistent und führt durch den Rest (Konto, Netze, Datenquellen …).</p>`},
+  {t:'Netzwerk-Scan einrichten',h:`<p>Damit gibt es Online-Punkte, Datenquellen, Sicherungen und automatische Updates – auch wenn kein PC an ist.</p>
+     <p><b>Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b></p>
+     <ul><li>Reiter Allgemein: Benutzer <b>root</b></li><li>Reiter Zeitplan: täglich, erste Ausführung 00:00, <b>alle 10 Minuten</b>, letzte 23:50</li><li>Reiter Aufgabeneinstellungen → Befehl:</li></ul>
+     <div class="feld"><label>Netzplan-Ordner<input data-wert="ordner" value="${esc(werte.ordner)}" style="width:260px"></label></div>${cmd('','scanbefehl')}`},
+  {t:'HTTPS mit eigenem Namen',opt:true,h:`<p><b>Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>: Quelle z. B. <code>https://netzplan.beispiel.de</code>, Ziel <code>http://localhost:7777</code>. Dann unter <b>Sicherheit → Zertifikat</b> ein Zertifikat zuweisen.</p>
+     <p class="sub klein">Nur im Heimnetz nutzen – im Router <b>nicht</b> nach außen freigeben.</p>`}]},
+ proxmox:{titel:'Proxmox',kurz:'eigener Container oder VM per Einzeiler · etwa 5 Minuten',empf:true,schritte:()=>[
+  {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'},
+  {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'},
+  {t:'Die Fragen beantworten',h:`<ul><li><b>Container oder VM</b> – Container reicht, ist kleiner und schneller</li><li><b>ID</b> und <b>Name</b> – die Vorschläge passen meist</li>
+     <li><b>Root-Passwort</b> (zweimal) – für die Anmeldung an der Konsole</li><li><b>Bridge</b> – das Netz, dessen Geräte der Netzplan sehen soll</li>
+     <li><b>Feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP · optional <b>VLAN</b></li><li><b>Speicher</b> und <b>Größe</b></li></ul>
+     <p>Nach der Zusammenfassung „Ja“: Container bzw. VM wird angelegt, startet künftig automatisch mit, der Netzplan wird installiert und der Netzwerk-Scan eingerichtet.</p>`},
+  {t:'Netzplan im Browser öffnen',h:'<p>Das Skript zeigt am Ende die Adresse, z. B. <code>http://192.168.1.50/</code> – öffnen, der Einrichtungsassistent führt durch den Rest.</p>'},
+  {t:'Sicherung über Proxmox',opt:true,h:'<p>Sicherst du schon „alle“ Gäste (Rechenzentrum → Backup), ist der Netzplan automatisch dabei. Sonst dort eine Backup-Aufgabe anlegen. Zusätzlich im Netzplan unter ⚙ Sicherung den Vorschlag übernehmen.</p>'}]},
+ linux:{titel:'Linux-Server oder Raspberry Pi',kurz:'Debian, Ubuntu oder Raspberry Pi OS',schritte:()=>[
+  {t:'Per SSH am Server anmelden',h:'<p>z. B. <code>ssh benutzer@192.168.1.20</code> – die folgenden Befehle nacheinander ausführen.</p>'},
+  {t:'Programme installieren',h:cmd('sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron')},
+  {t:'.htaccess erlauben',h:cmd("sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf")},
+  {t:'Installer holen',h:cmd(`wget -O /tmp/netzplan-installer.php ${INST_URL}`)+`<p class="sub klein">Ohne Internet am Server: Datei hier speichern und z. B. mit <code>scp netzplan-installer.php benutzer@server:/tmp/</code> hinüberkopieren.</p>${speichernKnopf}`},
+  {t:'Netzplan installieren',h:cmd('sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html')},
+  {t:'Rechte setzen, Webserver neu starten',h:cmd('sudo chown -R www-data:www-data /var/www/html && sudo systemctl restart apache2')},
+  {t:'Netzwerk-Scan alle 10 Minuten',h:cmd("echo '0-59/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan")},
+  {t:'Netzplan im Browser öffnen',h:'<p><code>http://&lt;IP-des-Servers&gt;/</code> öffnen → Einrichtungsassistent.</p>'},
+  {t:'Neustart und Herunterfahren aus dem Netzplan',opt:true,h:'<p>Nur wenn das Gerät allein für den Netzplan da ist (nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen):</p>'+cmd('sudo bash /var/www/html/tools/eigener_server.sh')}]},
+ umzug:{titel:'Auf einen anderen Server umziehen',kurz:'Plan, Bilder und Konten mitnehmen',schritte:()=>[
+  {t:'Sicherung im alten Netzplan herunterladen',h:'<p>Im alten Netzplan: <b>⚙ Einstellungen → Sicherung → Herunterladen</b> (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</p>'},
+  {t:'Neuen Server einrichten',h:'<p>Einen der anderen Wege durchgehen, bis der <b>Einrichtungsassistent</b> erscheint: <a href="#" data-weg="proxmox">Proxmox</a> · <a href="#" data-weg="synology">Synology</a> · <a href="#" data-weg="linux">Linux</a></p>'},
+  {t:'Sicherung einspielen',h:'<p>Im Assistenten gleich am Anfang <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</p>'},
+  {t:'Alten Netzplan abschalten',h:'<p>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</p>'}]},
+ update:{titel:'Bestehenden Netzplan aktualisieren',kurz:'wenn er schon läuft',schritte:()=>[
+  {t:'Am einfachsten: im Netzplan selbst',h:'<p><b>⚙ Einstellungen → Version &amp; Update → „Nach Updates suchen“</b> – holt die neueste Version von GitHub und spielt sie ein. Dort lassen sich Updates auch automatisch einspielen.</p>'},
+  {t:'Ohne Internet am Server',opt:true,h:`${speichernKnopf}<p>Dann im Netzplan <b>⚙ Version &amp; Update → „Update aus Datei“</b> und die gespeicherte Datei auswählen. Deine Daten bleiben unberührt.</p>`}]}
+};
+
+/* ---------- Anzeige ---------- */
+function zeichne(){
+  const app=document.getElementById('app');
+  if(!weg||!WEGE[weg]){
+    app.innerHTML=`<h1>Netzplan installieren</h1><p class="sub">Version ${esc(VERSION)} vom ${esc(DATUM)} · Wo soll der Netzplan laufen?</p>
+      <div class="wahl">${Object.entries(WEGE).map(([k,w])=>`<button data-weg="${k}"><b>${esc(w.titel)}${w.empf?'<span class="empf">am einfachsten</span>':''}</b><span class="sub">${esc(w.kurz)}</span></button>`).join('')}</div>
+      <div class="hinweis">Der Netzplan ist für dein Heimnetz gedacht und sollte nicht aus dem Internet erreichbar sein. Er braucht einen Server, der immer läuft – eine NAS, einen Proxmox-Server oder einen kleinen Rechner wie einen Raspberry Pi.</div>
+      <footer>Netzplan · <a href="https://github.com/mellingsammy/netzplan" target="_blank" rel="noopener">github.com/mellingsammy/netzplan</a> · Diese Datei enthält die Installer-Datei – sie funktioniert auch ohne Internet.</footer>`;
+    return;
+  }
+  const w=WEGE[weg], S=w.schritte(), erl=lade('erl-'+weg,[]), pflicht=S.filter(s=>!s.opt).length, fertig=S.filter((s,i)=>!s.opt&&erl.includes(i)).length;
+  app.innerHTML=`<div class="kopf"><button class="zurueck" data-weg="">‹ Anderer Weg</button></div>
+    <h1>${esc(w.titel)}</h1><p class="sub">${esc(w.kurz)} · Version ${esc(VERSION)}</p>
+    <div class="fort"><i style="width:${Math.round(fertig/pflicht*100)}%"></i></div><p class="sub klein">${fertig===pflicht?'✓ Alles erledigt – viel Spaß mit dem Netzplan!':`${fertig} von ${pflicht} Schritten erledigt`}</p>
+    <ol class="schritte">${S.map((s,i)=>`<li class="${erl.includes(i)?'fertig':''}"><div class="st"><b>${esc(s.t)}${s.opt?'<span class="opt">optional</span>':''}</b><label><input type="checkbox" data-erl="${i}"${erl.includes(i)?' checked':''}> erledigt</label></div>${s.h}</li>`).join('')}</ol>
+    <footer>Häkchen werden in diesem Browser gemerkt. · <a href="https://github.com/mellingsammy/netzplan" target="_blank" rel="noopener">github.com/mellingsammy/netzplan</a></footer>`;
+  aktualisiere();
+}
+function aktualisiere(){
+  const l=document.getElementById('instlink');
+  if(l){ const ip=werte.ip.trim(), port=werte.port.trim(); if(ip){ const u=`http://${ip}${port&&port!=='80'?':'+port:''}/netzplan-installer.php`; l.href=u; l.textContent=u+' öffnen ›'; } else { l.removeAttribute('href'); l.textContent='Erst oben die IP-Adresse der NAS eintragen'; } }
+  const sb=document.getElementById('scanbefehl'); if(sb) sb.textContent=`bash ${werte.ordner.trim().replace(/\/+$/,'')||'/volume1/web/Netzplan'}/tools/netzplan_scan.sh`;
+}
+document.addEventListener('click',e=>{
+  const w=e.target.closest('[data-weg]'); if(w){ e.preventDefault(); weg=w.dataset.weg||null; merke('weg',weg); zeichne(); scrollTo(0,0); return; }
+  const k=e.target.closest('[data-kopie]'); if(k){ const v=k.dataset.kopie.startsWith('#')?document.querySelector(k.dataset.kopie).textContent:k.dataset.kopie;
+    const ok=()=>toast('Kopiert'); if(navigator.clipboard&&window.isSecureContext!==false) navigator.clipboard.writeText(v).then(ok,()=>altKopie(v)); else altKopie(v); return; }
+  if(e.target.closest('[data-speichern]')) speichern();
+});
+function altKopie(v){ const t=document.createElement('textarea'); t.value=v; document.body.appendChild(t); t.select(); try{document.execCommand('copy'); toast('Kopiert');}catch{toast('Bitte von Hand markieren und kopieren');} t.remove(); }
+document.addEventListener('change',e=>{ const c=e.target.closest('[data-erl]'); if(!c) return; const i=+c.dataset.erl; let erl=lade('erl-'+weg,[]); erl=c.checked?[...new Set([...erl,i])]:erl.filter(x=>x!==i); merke('erl-'+weg,erl); zeichne(); });
+document.addEventListener('input',e=>{ const f=e.target.closest('[data-wert]'); if(!f) return; werte[f.dataset.wert]=f.value; merke('werte',werte); aktualisiere(); });
+function speichern(){
+  const b64=document.getElementById('installer').textContent.trim();
+  if(!b64||b64.startsWith('{{')){ toast('In dieser Datei steckt kein Installer'); return; }
+  const bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([u],{type:'application/octet-stream'})); a.download='netzplan-installer.php';
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); toast('Installer-Datei wird gespeichert');
+}
+zeichne();
+</script>
+</body>
+</html>

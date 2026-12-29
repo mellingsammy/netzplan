@@ -592,7 +592,9 @@ function installHTML(){
       <li>Konten anzeigen:${box(`sudo python3 ${ord}/tools/notfall_zugang.py`)}</li>
       <li>Notfall-Code für dein Konto erzeugen (NAME ersetzen, 1 Stunde gültig):${box(`sudo python3 ${ord}/tools/notfall_zugang.py NAME`)}<span class="sub">Nur gesperrt nach Fehlversuchen? Dann reicht <span class="mono">--entsperren</span> statt NAME.</span></li>
       <li>Im Browser <span class="mono">…/anmelden.php?notfall</span> öffnen, den Code eingeben, neues Passwort setzen und die Code-App neu einrichten.</li></ol>`;
-  return sKopf('Installation','Anleitungen für alle Wege, den Netzplan einzurichten oder umzuziehen. Abschnitt antippen zum Aufklappen.')+
+  const hilfe=KONTO.admin&&!KONTO.qr?sKarte([sZeile('Installationshilfe','eine Datei zum Doppelklicken: führt Schritt für Schritt durch die Installation und enthält den Installer – auch ohne Internet','',
+      `<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`)]):'';
+  return sKopf('Installation','Anleitungen für alle Wege, den Netzplan einzurichten oder umzuziehen. Abschnitt antippen zum Aufklappen.')+hilfe+
     sMehr('Proxmox – Container oder VM (am einfachsten)',proxmox)+
     sMehr('Synology NAS',synology)+
     sMehr('Linux-Server oder Raspberry Pi',linux)+

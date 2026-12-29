@@ -1,9 +1,10 @@
 {
-  "version": "1.4.4",
+  "version": "1.5.0",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Neue Installationshilfe: eine HTML-Datei zum Doppelklicken, die Schritt für Schritt durch Synology, Proxmox, Linux, Umzug und Update führt – mit Häkchen, Fortschritt, Kopieren-Knöpfen und der Installer-Datei zum Speichern",
+    "Download unter ⚙ Installation (Admins) und auf GitHub",
     "Meldungen unter Knöpfen (z. B. „wiederhergestellt“, „Ziel getestet“) haben wieder Abstand zu den Knöpfen – auf allen Seiten",
-    "Zeitangaben überall lesbarer: „gestern, 03:00“, „vor 3 Tagen“, „am 22.12.26“ – und kein doppeltes Datum mehr, wo es schon danebensteht (z. B. Liste der Sicherungen)",
-    "Die Meldung „wiederhergestellt“ verschwindet nach 3 Tagen"
+    "Zeitangaben überall lesbarer: „gestern, 03:00“, „vor 3 Tagen“, „am 22.12.26“ – und kein doppeltes Datum mehr, wo es schon danebensteht (z. B. Liste der Sicherungen)"
   ]
 }
