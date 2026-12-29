@@ -699,3 +699,7 @@ dialog.dlg{overflow-x:hidden}
 /* Handy: keine blaue Antipp-Fläche des Browsers – stattdessen kurz etwas dunkler beim Drücken */
 *{-webkit-tap-highlight-color:transparent}
 @media (hover:none){button:active,.btn:active,a.btn:active,.tabs button:active,.setnav button:active{filter:brightness(.92)}}
+/* Meldungen direkt unter Knöpfen: Abstand nach oben (sonst kleben sie an den Knöpfen) */
+.btns+.okbox,.btns+.errbox,.btns+.infobox,.btns+.warnbox,
+.setmain>.btns+.okbox,.setmain>.btns+.errbox,.setmain>.btns+.infobox,.setmain>.btns+.warnbox{margin-top:14px}
+.okbox+.okbox,.okbox+.errbox,.okbox+.infobox,.errbox+.okbox,.errbox+.infobox,.infobox+.okbox,.infobox+.errbox,.infobox+.infobox,.errbox+.errbox{margin-top:8px}

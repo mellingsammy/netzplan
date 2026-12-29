@@ -1,10 +1,9 @@
 {
-  "version": "1.4.3",
+  "version": "1.4.4",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Meldungen unter Knöpfen (z. B. „wiederhergestellt“, „Ziel getestet“) haben wieder Abstand zu den Knöpfen – auf allen Seiten",
     "Zeitangaben überall lesbarer: „gestern, 03:00“, „vor 3 Tagen“, „am 22.12.26“ – und kein doppeltes Datum mehr, wo es schon danebensteht (z. B. Liste der Sicherungen)",
-    "Die Meldung „wiederhergestellt“ verschwindet nach 3 Tagen",
-    "Sicherung: der Netzplan erkennt, wo er läuft, schlägt einen passenden Ordner vor – „Übernehmen“ richtet die tägliche Sicherung ein und sichert gleich einmal",
-    "Passende Beispiele statt überall des Synology-Pfads; Hinweis, wenn das Ziel im Container bzw. in der VM liegt"
+    "Die Meldung „wiederhergestellt“ verschwindet nach 3 Tagen"
   ]
 }
