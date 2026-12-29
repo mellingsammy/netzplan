@@ -36,8 +36,8 @@ Dort führt der Einrichtungsassistent weiter.
 
 1. Paket-Zentrum: **Web Station** installieren.
 2. File Station: im Ordner `web` einen Ordner anlegen (z. B. `Netzplan`) → Eigenschaften → Berechtigung → Benutzer **http**: Lesen + Schreiben (auf Unterordner anwenden).
-3. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + Apache, Dokument-Stammordner = der neue Ordner.
-4. Web Station → **Webportal** → Erstellen: Dienst = der neue Webdienst, **Portbasiert**, HTTP-Port z. B. 7777. (PHP-Erweiterung **curl** im PHP-Profil anhaken, falls aus – für Updates von GitHub.)
+3. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + Apache, Dokument-Root = der neue Ordner, **HTTP-Backend-Server: Apache HTTP Server 2.4** (nicht Nginx).
+4. Web Station → **Webportal** → Erstellen → **Webdienstportal**: Dienst = der neue Webdienst, **Portbasiert**, HTTP-Port z. B. 7777. (PHP-Erweiterung **curl** im PHP-Profil anhaken, falls aus – für Updates von GitHub.)
 5. [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
 6. Im Browser `http://<NAS>:<Port>/netzplan-installer.php` öffnen → **Installieren** → Einrichtungsassistent.
 

@@ -22,12 +22,14 @@
    B) SYNOLOGY NAS
    ---------------------------------------------------------------------------------------
       1. Paket-Zentrum: „Web Station“ installieren (bringt Apache und PHP mit).
-      2. Web Station → Webdienst-Portal → Erstellen: Apache 2.4, PHP 8.2 oder neuer,
-         Dokument-Stammordner z. B. web/netzplan (Ordner vorher in der File Station anlegen).
-      3. File Station: Ordner → Rechtsklick → Eigenschaften → Berechtigung →
-         Benutzer „http“: Lesen + Schreiben, auf Unterordner anwenden.
-      4. Diese Datei in den Ordner kopieren.
-      5. Im Browser öffnen:  http://<IP-der-NAS>:<Port>/netzplan-installer-{{VERSION}}.php
+      2. File Station: im Ordner „web“ einen Ordner anlegen (z. B. Netzplan) → Rechtsklick →
+         Eigenschaften → Berechtigung → Benutzer „http“: Lesen + Schreiben, auf Unterordner anwenden.
+      3. Web Station → Webdienst → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + Apache,
+         Dokument-Root = der neue Ordner, HTTP-Backend-Server: „Apache HTTP Server 2.4“ (nicht Nginx!).
+      4. Web Station → Webportal → Erstellen → „Webdienstportal“: Dienst = der neue Webdienst,
+         Portaltyp „Portbasiert“, HTTP-Port z. B. 7777.
+      5. Diese Datei in den Ordner kopieren.
+      6. Im Browser öffnen:  http://<IP-der-NAS>:<Port>/netzplan-installer-{{VERSION}}.php
          → „Installieren“ → der Einrichtungsassistent führt durch den Rest.
 
    ---------------------------------------------------------------------------------------

@@ -18,11 +18,14 @@ var BSP_BILDER = {
     {feld: 'Dokument-Root', wert: '/web/Netzplan', zusatz: 'Durchsuchen', mark: true},
     {feld: 'HTTP-Backend-Server', wert: 'Apache HTTP Server 2.4', liste: true, mark: true, hinweis: 'nicht Nginx'},
     {text: 'Timeouts unverändert lassen'}], knopf: 'Weiter'},
-  syn_portal: {fenster: 'Webportal erstellen', zeilen: [
+  syn_portaltyp: {fenster: 'Portal-Erstellungsassistent', schritt: 'Portaltyp auswählen', zeilen: [
+    {wahl: 'Webdienstportal – für Dienste, die vom Web-Service erstellt wurden', an: true, mark: true},
+    {wahl: 'Alternatives Portal des Standardservers'}]},
+  syn_portal: {fenster: 'Portal-Erstellungsassistent', schritt: 'Webdienstportal', zeilen: [
     {feld: 'Dienst', wert: 'Netzplan', liste: true, mark: true},
     {feld: 'Portaltyp', wert: 'Portbasiert', liste: true, mark: true},
     {feld: 'HTTP', wert: '7777', mark: true}, {feld: 'HTTPS', wert: ''}], knopf: 'Erstellen'},
-  syn_curl: {fenster: 'PHP-Profil bearbeiten', schritt: 'Web Station → Skriptsprachen-Einstellungen → PHP → Bearbeiten → Erweiterungen', zeilen: [
+  syn_curl: {fenster: 'PHP-Profil bearbeiten', schritt: 'Web Station → Skript-Spracheinstellungen → PHP → Bearbeiten → Erweiterungen', zeilen: [
     {haken: 'bz2', an: false}, {haken: 'curl', an: true, mark: true}, {haken: 'exif', an: false}], knopf: 'Speichern'},
   syn_browser: {browser: 'http://192.168.1.10:7777/netzplan-installer.php', zeilen: [
     {titel: 'Netzplan installieren'}, {text: 'Version · Zielordner · Prüfung der Voraussetzungen'}, {gross: 'Installieren', mark: true}]},

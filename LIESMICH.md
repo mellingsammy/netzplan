@@ -37,7 +37,7 @@ Einstellungen, auf Wunsch die Passwörter der Datenquellen). Auf dem neuen Serve
 
 Voraussetzungen: PHP ab 8.1 mit json, session, mbstring, openssl; Apache mit `.htaccess` (bei nginx zeigt der
 Assistent die nötigen Sperr-Regeln). `zlib` nur zum Einspielen einer `.tar.gz`-Sicherung (Synology: Web Station →
-Skriptspracheneinstellungen → PHP-Profil → Erweiterungen). Windows-Server werden nicht unterstützt.
+Skript-Spracheinstellungen → PHP-Profil → Erweiterungen). Windows-Server werden nicht unterstützt.
 
 **Automatisch:** unter ⚙ Einstellungen → Version & Update „Automatisch aktualisieren“ einschalten – das Server-Skript
 (Netzwerk-Scan) prüft dann einmal am Tag zur gewählten Stunde GitHub und spielt neue Versionen ein (`tools/auto_update.py`).

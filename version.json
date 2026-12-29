@@ -1,9 +1,8 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Anleitungen mit Beispielbildern: zu jedem Schritt ein vereinfachtes Bild des Fensters, in dem markiert ist, was man auswählen muss – in der Installationshilfe und unter ⚙ Installation",
-    "Synology: Hinweis, dass der HTTP-Backend-Server auf Apache umgestellt werden muss (steht anfangs auf Nginx)",
-    "Anleitung Synology: Webdienst und Webportal als getrennte Schritte"
+    "Synology-Anleitung mit den genauen Bezeichnungen aus DSM: „Webdienstportal“ im Portal-Erstellungsassistenten (mit Beispielbild), „Skript-Spracheinstellungen“",
+    "Auch der Text in der Installer-Datei nennt Webdienst, Webportal und Apache als Backend"
   ]
 }
