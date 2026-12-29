@@ -2,7 +2,7 @@
 # ====================================================================
 # netzplan_scan.sh – sucht alle Geräte in deinen Netzen (wie ein IP-Scanner)
 # ====================================================================
-# Läuft auf der Synology per Aufgabenplanung (alle 10 Minuten, als root):
+# Läuft auf der Synology per Aufgabenplaner (alle 10 Minuten, als root):
 #   bash /volume1/web/Netzplan/tools/netzplan_scan.sh
 #
 # Ablauf: alle Adressen anpingen → MAC-Adressen aus der ARP-Tabelle →

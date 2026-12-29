@@ -123,6 +123,7 @@ button.link{width:auto}
 .vorschau .vk{width:5px;height:22px;border-radius:3px;background:var(--accent)}.vorschau div{flex:1}.vorschau small{display:block;color:var(--muted);font-size:12px}
 .vorschau .vb{background:var(--accent);color:#fff;border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600}
 .anleitung{padding-left:20px;margin:0}.anleitung li{margin:6px 0}
+.hinweisbox{border:1px solid #d97706;background:color-mix(in srgb,#d97706 12%,transparent);border-radius:8px;padding:8px 10px;margin:8px 0 2px;font-size:13.5px}
 .befehlzeile{display:flex;gap:8px;align-items:flex-start;margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 8px 8px 12px}
 .befehlzeile code{flex:1;font:13px/1.45 ui-monospace,Consolas,monospace;word-break:break-all;white-space:pre-wrap;padding-top:4px}.befehlzeile button{flex:none;padding:4px 10px;font-size:12.5px}
 .status.warte::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;border:2px solid var(--accent);border-right-color:transparent;animation:dreh 1s linear infinite;vertical-align:-1px}

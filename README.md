@@ -34,14 +34,14 @@ Dort führt der Einrichtungsassistent weiter.
 
 ### Synology NAS
 
-1. Paket-Zentrum: **Web Station** installieren.
-2. File Station: im Ordner `web` einen Ordner anlegen (z. B. `Netzplan`) → Eigenschaften → Berechtigung → Benutzer **http**: Lesen + Schreiben (auf Unterordner anwenden).
-3. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + Apache, Dokument-Root = der neue Ordner, **HTTP-Backend-Server: Apache HTTP Server 2.4** (nicht Nginx).
-4. Web Station → **Webportal** → Erstellen → **Webdienstportal**: Dienst = der neue Webdienst, **Portbasiert**, Haken bei **HTTP** setzen und Port z. B. 7777 eintragen. (PHP-Erweiterung **curl** im PHP-Profil anhaken, falls aus – für Updates von GitHub.)
-5. [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
+1. Paket-Zentrum: **Web Station** installieren. In der Web Station unter **Überblick** prüfen, dass „Apache HTTP Server 2.4“ und „PHP 8.2“ auf „Normal“ stehen.
+2. File Station: in `web` → Erstellen → **Ordner erstellen** (z. B. `Netzplan`) → Eigenschaften → Berechtigung → Erstellen: Gruppe **http**, Zulassen, Anwenden auf Alle, **Lesen + Schreiben** → unten „Auf diesen Ordner, die Unterordner und Dateien anwenden“ → Speichern.
+3. Web Station → **Skript-Spracheinstellungen** → PHP → Profil (z. B. „Default Profile“) bearbeiten → Erweiterungen: **curl** anhaken.
+4. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + dieses PHP-Profil, Dokument-Root `web/Netzplan`, **HTTP-Backend-Server: Apache HTTP Server 2.4** (nicht Nginx). Frage nach der Leseberechtigung der HTTP-Gruppe mit OK bestätigen.
+5. Web Station → **Webportal** → Erstellen → **Webdienstportal**: Dienst = der neue Webdienst, **Portbasiert**, Haken bei **HTTP** setzen und Port z. B. 7777 eintragen. Dann [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
 6. Im Browser `http://<NAS>:<Port>/netzplan-installer.php` öffnen → **Installieren** → Einrichtungsassistent.
 
-Der Assistent zeigt, wie du den Netzwerk-Scan in der Aufgabenplanung einträgst.
+Der Assistent zeigt, wie du den Netzwerk-Scan im Aufgabenplaner einträgst.
 
 ### Anderer Linux-Server (Debian, Ubuntu, Raspberry Pi OS)
 

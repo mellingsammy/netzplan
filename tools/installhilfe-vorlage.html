@@ -39,6 +39,12 @@ button.k:active{filter:brightness(.92)}
 .feld input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--bg);color:var(--text);width:180px}
 .feld input.kurz{width:90px}
 a{color:var(--accent)}.los{display:inline-block;margin-top:8px;font-weight:600}
+.warnung{border:1px solid #d97706;background:color-mix(in srgb,#d97706 12%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.pfadkasten{border:2px solid var(--accent);border-radius:12px;padding:12px 14px;margin:10px 0;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.pfadkasten .nr{font-weight:700;display:flex;align-items:center;gap:8px;margin:4px 0 6px}.pfadkasten .nr+.nr,.pfadkasten p+.nr{margin-top:12px}
+.pfadkasten .nr span{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12.5px;flex:none}
+.pfadkasten input{font:14px ui-monospace,Consolas,monospace;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel);color:var(--text)}
+.pfadkasten p{margin:6px 0 0}
 .hinweis{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 .opt{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px}
 footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
@@ -67,27 +73,45 @@ const speichernKnopf=`<p><button class="k p" data-speichern>Installer-Datei spei
 /* ---------- die Wege ---------- */
 const WEGE={
  synology:{titel:'Synology NAS',kurz:'mit der Web Station · etwa 10 Minuten',schritte:()=>[
-  {t:'Web Station installieren',h:'<p>DSM → <b>Paket-Zentrum</b> → „Web Station“ suchen und installieren. Sie bringt den Webserver (Apache) und PHP mit.</p>'+bspBild('syn_paket')},
-  {t:'Ordner für den Netzplan anlegen',h:`<p><b>File Station</b> → im Ordner <code>web</code> einen neuen Ordner anlegen, z. B. <code>Netzplan</code>.</p>
-     <p>Dann Rechtsklick auf den Ordner → <b>Eigenschaften → Berechtigung → Erstellen</b>: Benutzer <b>http</b>, <b>Lesen und Schreiben</b> erlauben, „auf Unterordner und Dateien anwenden“ anhaken.</p>`+bspBild('syn_rechte')},
-  {t:'Webdienst anlegen',h:`<p><b>Web Station → Webdienst → Erstellen</b>:</p>
-     <ul><li>Diensttyp: <b>„Website für native Skript-Sprachen“</b> (nicht „Statische Website“)</li>
-     <li>Dienst: <b>PHP 8.2</b> (oder neuer) und <b>Apache</b> → Weiter</li>
-     <li>Name: z. B. <code>Netzplan</code> · <b>Dokument-Root</b>: „Durchsuchen“ → den neuen Ordner <code>web/Netzplan</code> wählen</li>
-     <li><b>HTTP-Backend-Server: „Apache HTTP Server 2.4“</b> – steht anfangs auf Nginx und muss umgestellt werden: Nur Apache beachtet die Schutzregeln (.htaccess), die die Daten des Netzplans vor fremden Blicken schützen</li>
-     <li>Timeouts unverändert lassen → Weiter → Erstellen</li></ul>
-     <p class="sub klein">Für Updates von GitHub braucht PHP die Erweiterung <b>curl</b>: unter <b>Skript-Spracheinstellungen → PHP</b> das verwendete Profil bearbeiten und bei den Erweiterungen „curl“ anhaken, falls nicht schon an.</p>`+bspBild('syn_dienst1')+bspBild('syn_dienst2')+bspBild('syn_curl')},
+  {t:'Web Station installieren und prüfen',h:`<p>DSM → <b>Paket-Zentrum</b> → nach „web“ suchen → bei <b>Web Station</b> auf „Installieren“.</p>
+     <p>Dann <b>Web Station öffnen → Überblick</b>: Unter „Back-End-Pakete“ müssen <b>Apache HTTP Server 2.4</b> und <b>PHP 8.2</b> (oder neuer) auf „Normal“ stehen. Steht dort „Nicht installiert“, über das Symbol rechts in der Zeile im Paket-Zentrum installieren.</p>`+bspBild('syn_paket')+bspBild('syn_ueberblick')},
+  {t:'Ordner für den Netzplan anlegen',h:`<p><b>File Station</b> → links <code>web</code> anklicken → <b>Erstellen → Ordner erstellen</b> (nicht „Freigegebenen Ordner erstellen“) → Name z. B. <code>Netzplan</code> → OK.</p>`+bspBild('syn_ordner')},
+  {t:'Dem Webserver Schreibrechte geben',h:`<p>Rechtsklick auf den neuen Ordner → <b>Eigenschaften</b> → Reiter <b>Berechtigung</b> → <b>Erstellen</b>. Im Berechtigungs-Editor:</p>
+     <ul><li>Benutzer oder Gruppe: <b>http</b> · Typ: <b>Zulassen</b> · Anwenden auf: <b>Alle</b></li><li>Bei Berechtigung <b>Lesen</b> und <b>Schreiben</b> anhaken → <b>Fertig</b></li></ul>
+     <p>Zurück im Eigenschaften-Fenster unten <b>„Auf diesen Ordner, die Unterordner und Dateien anwenden“</b> anhaken → <b>Speichern</b>.</p>
+     <p class="sub klein">Steht „http“ dort schon mit „Lesen“, reicht das nicht – der Netzplan muss auch schreiben (Plan, Bilder, Sicherungen).</p>`+bspBild('syn_rechte')+bspBild('syn_rechte2')},
+  {t:'PHP-Erweiterung curl einschalten',h:`<p><b>Web Station → Skript-Spracheinstellungen</b> → Reiter <b>PHP</b> → das Profil markieren, das du gleich beim Webdienst wählst (auf einer frischen NAS „Default Profile“) → <b>Bearbeiten</b> → Reiter <b>Erweiterungen</b> → <b>curl</b> anhaken → <b>Speichern</b>.</p>
+     <p class="sub klein">Nötig für Updates von GitHub, Mails über Google und das Neustarten von Geräten. Willst du im Einrichtungsassistenten eine Sicherung einspielen, auch <b>zlib</b> anhaken.</p>`+bspBild('syn_curl')},
+  {t:'Webdienst anlegen',h:`<p><b>Web Station → Webdienst → Erstellen</b>, dann in drei Schritten:</p>
+     <ul><li><b>Diensttyp:</b> „Website für native Skript-Sprachen“ (nicht „Statische Website“) · Dienst: <b>PHP 8.2</b> und daneben das <b>PHP-Profil</b> aus dem vorigen Schritt → Weiter</li>
+     <li><b>Allgemeine Einstellungen:</b> Name z. B. <code>Netzplan</code> · Dokument-Root: „Durchsuchen“ → <code>web/Netzplan</code> · <b>HTTP-Backend-Server: „Apache HTTP Server 2.4“</b> – steht anfangs auf Nginx und muss umgestellt werden, denn nur Apache beachtet die Schutzregeln (.htaccess), die die Daten des Netzplans schützen · Timeouts so lassen → Weiter</li>
+     <li><b>Einstellungen bestätigen</b> → Erstellen. Meldet DSM, dass die HTTP-Gruppe Leseberechtigung braucht: <b>OK</b>.</li></ul>`+bspBild('syn_dienst1')+bspBild('syn_dienst2')+bspBild('syn_dienst3')},
   {t:'Webportal mit eigenem Port anlegen',h:`<p>Fragt DSM nach dem Webdienst gleich, ob ein Portal erstellt werden soll: <b>Ja</b>. Sonst <b>Web Station → Webportal → Erstellen</b> → im Portal-Erstellungsassistenten <b>„Webdienstportal“</b> wählen:</p>
-     <ul><li>Dienst: der eben angelegte <b>Netzplan</b></li><li>Portaltyp: <b>Portbasiert</b></li><li>Port: den <b>Haken bei „HTTP“</b> setzen und daneben einen freien Port eintragen, z. B. <b>7777</b> (HTTPS frei lassen)</li><li>HSTS, Zugangskontroll- und Fehlerseitenprofil unverändert lassen → <b>Erstellen</b></li></ul>`+bspBild('syn_portaltyp')+bspBild('syn_portal')},
+     <ul><li>Dienst: der eben angelegte <b>Netzplan</b></li><li>Portaltyp: <b>Portbasiert</b> (steht anfangs auf „Namensbasiert“)</li><li>Port: den <b>Haken bei „HTTP“</b> setzen und daneben einen freien Port eintragen, z. B. <b>7777</b> (HTTPS frei lassen)</li><li>HSTS, Zugangskontroll- und Fehlerseitenprofil unverändert lassen → <b>Erstellen</b></li></ul>`+bspBild('syn_portaltyp')+bspBild('syn_portal')},
   {t:'Installer-Datei speichern und hochladen',h:`${speichernKnopf}<p>Die gespeicherte Datei mit der <b>File Station</b> in den Netzplan-Ordner hochladen.</p>`},
   {t:'Installer im Browser öffnen',h:`<div class="feld"><label>IP-Adresse der NAS<input data-wert="ip" value="${esc(werte.ip)}" placeholder="192.168.1.10"></label><label>Port<input class="kurz" data-wert="port" value="${esc(werte.port)}"></label></div>
      <p><a class="los" id="instlink" target="_blank" rel="noopener"></a></p><p class="sub klein">Dort auf <b>„Installieren“</b> klicken – danach startet der Einrichtungsassistent und führt durch den Rest (Konto, Netze, Datenquellen …).</p>`+bspBild('syn_browser')},
   {t:'Netzwerk-Scan einrichten',h:`<p>Damit gibt es Online-Punkte, Datenquellen, Sicherungen und automatische Updates – auch wenn kein PC an ist.</p>
-     <p><b>Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b></p>
-     <ul><li>Reiter Allgemein: Benutzer <b>root</b></li><li>Reiter Zeitplan: täglich, erste Ausführung 00:00, <b>alle 10 Minuten</b>, letzte 23:50</li><li>Reiter Aufgabeneinstellungen → Befehl:</li></ul>
-     <div class="feld"><label>Netzplan-Ordner<input data-wert="ordner" value="${esc(werte.ordner)}" style="width:260px"></label></div>${cmd('','scanbefehl')}`+bspBild('syn_aufgabe1')+bspBild('syn_aufgabe2')+bspBild('syn_aufgabe3')},
-  {t:'HTTPS mit eigenem Namen',opt:true,h:`<p><b>Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>: Quelle z. B. <code>https://netzplan.beispiel.de</code>, Ziel <code>http://localhost:7777</code>. Dann unter <b>Sicherheit → Zertifikat</b> ein Zertifikat zuweisen.</p>
-     <p class="sub klein">Nur im Heimnetz nutzen – im Router <b>nicht</b> nach außen freigeben.</p>`+bspBild('syn_proxy')}]},
+     <ul><li><b>Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b></li>
+     <li>Reiter <b>Allgemein</b>: Vorgang z. B. „Netzplan-Scan“, Benutzer <b>root</b></li>
+     <li>Reiter <b>Zeitplan</b>: „An folgenden Tagen ausführen“ → Wiederholen <b>Täglich</b> · Start <b>00:00</b> · <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken · Wiederholen <b>Alle 10 Minuten</b> · <b>Letzte Ausführungszeit 23:50</b></li></ul>
+     <div class="warnung">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen.</b> Bleibt sie auf 00:00, läuft der Scan nur ein einziges Mal am Tag – dann fehlen Online-Punkte, Sicherungen und Updates.</div>
+     <p>Reiter <b>Aufgabeneinstellungen</b> → Feld „Benutzerdefiniertes Skript“:</p>
+     <div class="pfadkasten"><div class="nr"><span>1</span> Pfad deines Netzplan-Ordners eintragen</div>
+       <input data-wert="ordner" value="${esc(werte.ordner)}" spellcheck="false">
+       <p class="sub klein">Der Ordner aus Schritt 2, mit <code>/volume1/</code> davor – also wie beim Dokument-Root, z. B. <code>/volume1/web/Netzplan</code>. Liegt <code>web</code> auf einem anderen Volume, <code>volume2</code> usw.</p>
+       <div class="nr"><span>2</span> Diesen Befehl kopieren und in das Feld einfügen</div>${cmd('','scanbefehl')}</div>
+     <p>Mit <b>OK</b> speichern. DSM warnt dann vor Skripten mit Root-Berechtigung – mit <b>OK</b> bestätigen, das Skript braucht diese Rechte zum Pingen und Lesen der MAC-Adressen. Zum Testen die Aufgabe in der Liste markieren → <b>Ausführen</b>.</p>`+bspBild('syn_aufgabe0')+bspBild('syn_aufgabe1')+bspBild('syn_aufgabe2')+bspBild('syn_aufgabe3')+bspBild('syn_warnung')},
+  {t:'HTTPS mit eigenem Namen',opt:true,h:`<p>Statt <code>http://192.168.1.10:7777</code> dann z. B. <code>https://netzplan.beispiel.de</code> – mit Schloss im Browser. Dafür brauchst du eine eigene Domain (oder eine Synology-DDNS-Adresse). Vier Teile:</p>
+     <p><b>a) Der Name muss im Heimnetz auf die NAS zeigen.</b> Beim Domain-Anbieter einen Eintrag <code>netzplan</code> → IP der NAS (z. B. <code>192.168.1.10</code>) anlegen, oder im Router bzw. Pi-hole einen lokalen DNS-Eintrag. Bei einer FRITZ!Box den Namen unter Heimnetz → Netzwerk → Netzwerkeinstellungen → <b>DNS-Rebind-Schutz</b> als Ausnahme eintragen, sonst wird er nicht aufgelöst.</p>
+     <p><b>b) Zertifikat holen:</b> <b>Systemsteuerung → Sicherheit → Reiter Zertifikat → Hinzufügen</b> → „Neues Zertifikat hinzufügen“ → <b>„Zertifikat von Let’s Encrypt abrufen“</b> → Domainname <code>netzplan.beispiel.de</code>, deine E-Mail → Fertig.</p>
+     <p class="sub klein">Let’s Encrypt prüft dabei über <b>Port 80 aus dem Internet</b>, ob dir die Domain gehört – dafür muss Port 80 im Router zur NAS weitergeleitet sein (auch für die automatische Verlängerung alle 90 Tage). Der Netzplan selbst bleibt trotzdem nur im Heimnetz erreichbar, wenn du in c) das Zugangskontrollprofil setzt. Hast du schon ein Zertifikat für alle Unteradressen (<code>*.beispiel.de</code>), kannst du b) überspringen.</p>
+     <p><b>c) Reverse Proxy:</b> <b>Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>:</p>
+     <ul><li>Reverse-Proxy-Name: „Netzplan“</li><li><b>Quelle:</b> Protokoll HTTPS, Hostname <code>netzplan.beispiel.de</code>, Port 443, „HSTS aktivieren“ anhaken</li>
+     <li><b>Zugangskontrollprofil:</b> eines, das nur das Heimnetz zulässt (anlegen unter Anmeldeportal → Erweitert → Zugriffskontrollprofil: Zulassen für z. B. <code>192.168.1.0/24</code>, alles andere verweigern)</li>
+     <li><b>Ziel:</b> Protokoll HTTP, Hostname <code>localhost</code>, Port <b>7777</b> → Speichern</li></ul>
+     <p><b>d) Zertifikat zuweisen:</b> wieder <b>Sicherheit → Zertifikat → Einstellungen</b> → Reiter Konfigurieren → in der Zeile <code>netzplan.beispiel.de</code> (das ist der Reverse-Proxy-Eintrag) das neue Zertifikat auswählen → <b>OK</b>.</p>
+     <p class="sub klein">Im Router für Port 443 nichts nach außen freigeben. Der Netzplan prüft zusätzlich selbst, aus welchem Netz eine Anfrage kommt.</p>`+bspBild('syn_zert1')+bspBild('syn_zert2')+bspBild('syn_proxy')+bspBild('syn_zert3')}]},
  proxmox:{titel:'Proxmox',kurz:'eigener Container oder VM per Einzeiler · etwa 5 Minuten',empf:true,schritte:()=>[
   {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'+bspBild('px_shell')},
   {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'+bspBild('px_befehl')},

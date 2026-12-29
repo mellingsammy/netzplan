@@ -29,7 +29,7 @@ Der Netzplan kommt als **eine Datei**: `netzplan-installer-<Version>.php` (im Ne
    Der Installer entpackt alles, legt den Zugriffsschutz an (zunächst nur private Netze) und löscht sich danach selbst.
 4. Der **Einrichtungsassistent** führt weiter: Server prüfen → neu anfangen oder **Sicherung einspielen** (Umzug mit
    Plan, Bildern, Konten) → erstes Konto mit zweitem Faktor → Name und Farbe → eigenes Netz und aus welchen Netzen der
-   Netzplan erreichbar ist → Netzwerk-Scan einrichten (Synology-Aufgabenplanung oder cron) → freiwillig: Datenquellen,
+   Netzplan erreichbar ist → Netzwerk-Scan einrichten (Synology-Aufgabenplaner oder cron) → freiwillig: Datenquellen,
    Sicherung, Benachrichtigungen → Übersicht „Fertig“.
 
 **Umziehen:** Im alten Netzplan unter ⚙ Einstellungen → Daten → „Sicherung herunterladen“ (Plan, Bilder, Konten,
@@ -82,7 +82,7 @@ fehlende MAC per IP, leeres Modell aus einer Datenquelle – auch wenn niemand d
 derselben Sperre wie `save.php`, legt vorher eine Sicherung in `backups/` ab und trägt jede Änderung im Verlauf ein.
 Offene Fenster übernehmen den neuen Stand automatisch bzw. führen ihn beim Speichern zusammen.
 
-Einrichten (einmalig): Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe →
+Einrichten (einmalig): Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe →
 Benutzerdefiniertes Skript
 - Allgemein: Name `Netzplan-Scan`, Benutzer **root**
 - Zeitplan: Täglich, erste Ausführung 00:00, **Wiederholung alle 10 Minuten**, letzte 23:50

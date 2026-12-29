@@ -55,8 +55,8 @@ function np_pruefungen(): array {
     $l[] = [version_compare(PHP_VERSION, '8.1', '>=') ? 'ok' : 'nein', 'PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.1', '>=') ? '' : 'Mindestens PHP 8.1 nötig – in der Web Station bzw. beim Webserver ein neueres PHP-Profil wählen.'];
     foreach (['json' => 'JSON', 'session' => 'Sitzungen', 'mbstring' => 'mbstring (Umlaute)', 'openssl' => 'OpenSSL (Passkeys)'] as $x => $n)
         $l[] = [extension_loaded($x) ? 'ok' : 'nein', "PHP-Erweiterung $n", extension_loaded($x) ? '' : "Die Erweiterung „$x“ im PHP-Profil einschalten."];
-    $l[] = [extension_loaded('zlib') ? 'ok' : 'warn', 'PHP-Erweiterung zlib', extension_loaded('zlib') ? '' : 'Nur nötig, um im nächsten Schritt eine Sicherung (.tar.gz) einzuspielen. Synology: Web Station → Skriptspracheneinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken.'];
-    $l[] = [extension_loaded('curl') ? 'ok' : 'warn', 'PHP-Erweiterung cURL', extension_loaded('curl') ? '' : 'Nicht zwingend – ohne cURL geht der Mailversand über Google trotzdem, nur etwas langsamer.'];
+    $l[] = [extension_loaded('zlib') ? 'ok' : 'warn', 'PHP-Erweiterung zlib', extension_loaded('zlib') ? '' : 'Nur nötig, um im nächsten Schritt eine Sicherung (.tar.gz) einzuspielen. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken.'];
+    $l[] = [extension_loaded('curl') ? 'ok' : 'warn', 'PHP-Erweiterung cURL', extension_loaded('curl') ? '' : 'Für Updates von GitHub und das Neustarten von Geräten nötig. Synology: Web Station → Skript-Spracheinstellungen → PHP → Profil bearbeiten → Erweiterungen → „curl“ anhaken.'];
     $schreib = is_writable(__DIR__) && is_writable(__DIR__ . '/daten');
     $l[] = [$schreib ? 'ok' : 'nein', 'Schreibrechte im Netzplan-Ordner', $schreib ? '' : 'Der Webserver muss im Ordner ' . __DIR__ . ' schreiben dürfen (z. B. Synology: Ordner-Rechte für „http“).'];
     [$s, $t] = np_schutz_pruefen();
@@ -148,7 +148,7 @@ if ($schritt === 'start' && $aktion === 'sicherung') {
         $f = $_FILES['datei'] ?? null;
         if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new Exception(($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? 'Die Datei ist größer, als der Webserver annimmt (' . ini_get('upload_max_filesize') . ').' : 'Bitte zuerst eine Sicherung auswählen.');
         $roh = (string)file_get_contents($f['tmp_name']);
-        if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Synology: Web Station → Skriptspracheneinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken, dann hier erneut versuchen.');
+        if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken, dann hier erneut versuchen.');
         $alle = np_tar_lesen($roh);
         if (!isset($alle['netzplan.json']) || !is_array(json_decode($alle['netzplan.json'], true))) throw new Exception('In der Sicherung fehlt der Plan (netzplan.json).');
         $n = 0;
@@ -551,11 +551,12 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
   <div class="status<?= $laeuft ? ' ok' : ' warte' ?>" id="scanStatus"><?= $laeuft ? '✓ Der Scan läuft.' : 'Warte auf den ersten Scan …' ?></div>
   <?php $synoHtml = function () use ($e, $skript) { ?>
     <ol class="anleitung">
-      <li>DSM → <b>Systemsteuerung</b> → <b>Aufgabenplanung</b> → <b>Erstellen</b> → <b>Geplante Aufgabe</b> → <b>Benutzerdefiniertes Skript</b></li>
-      <li><b>Allgemein:</b> Name „Netzplan-Scan“, Benutzer <b>root</b></li>
-      <li><b>Zeitplan:</b> täglich · erste Ausführung 00:00 · <b>alle 10 Minuten</b> · letzte 23:50</li>
-      <li><b>Aufgabeneinstellungen</b> → Benutzerdefiniertes Skript:<div class="befehlzeile"><code><?= $e('bash ' . $skript) ?></code><button type="button" class="kopieren">Kopieren</button></div></li>
-      <li>Speichern, Aufgabe markieren, einmal <b>Ausführen</b> – hier oben erscheint dann ein grüner Haken.</li>
+      <li>DSM → <b>Systemsteuerung</b> → <b>Aufgabenplaner</b> → <b>Erstellen</b> → <b>Geplante Aufgabe</b> → <b>Benutzerdefiniertes Skript</b></li>
+      <li><b>Allgemein:</b> Vorgang „Netzplan-Scan“, Benutzer <b>root</b></li>
+      <li><b>Zeitplan:</b> Täglich · Start 00:00 · <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken · <b>Alle 10 Minuten</b> · <b>Letzte Ausführungszeit 23:50</b>
+        <div class="hinweisbox">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen</b> – bleibt sie auf 00:00, läuft der Scan nur einmal am Tag.</div></li>
+      <li><b>Aufgabeneinstellungen</b> → Feld „Benutzerdefiniertes Skript“: <b>diesen Befehl kopieren und einfügen</b> (der Ordner stimmt schon):<div class="befehlzeile"><code><?= $e('bash ' . $skript) ?></code><button type="button" class="kopieren">Kopieren</button></div></li>
+      <li><b>OK</b>, die Warnung zur Root-Berechtigung mit <b>OK</b> bestätigen, dann die Aufgabe markieren und einmal <b>Ausführen</b> – hier oben erscheint dann ein grüner Haken.</li>
     </ol>
   <?php };
   $linuxHtml = function () use ($e, $skript) { ?>

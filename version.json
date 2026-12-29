@@ -1,8 +1,11 @@
 {
-  "version": "1.6.2",
-  "datum": "2026-12-29",
+  "version": "1.7.0",
+  "datum": "2026-12-30",
   "aenderungen": [
-    "Synology-Anleitung: beim Webdienstportal den Haken bei „HTTP“ setzen und dann den Port eintragen – Text und Beispielbild an das echte Fenster angepasst",
-    "Synology-Anleitung mit den genauen Bezeichnungen aus DSM: „Webdienstportal“ im Portal-Erstellungsassistenten (mit Beispielbild), „Skript-Spracheinstellungen“"
+    "Synology-Anleitung komplett nach echten DSM-Fenstern überarbeitet: Web Station prüfen (Apache und PHP), Ordner und Schreibrechte, curl als eigener Schritt, PHP-Profil, Apache statt Nginx, Webdienstportal mit Haken bei HTTP",
+    "Netzwerk-Scan: genauer Zeitplan im Aufgabenplaner mit deutlichem Hinweis auf „Letzte Ausführungszeit 23:50“, Pfad und Befehl als nummerierte Schritte",
+    "HTTPS: Name im Heimnetz, Zertifikat von Let’s Encrypt, Reverse Proxy mit Zugangskontrollprofil, Zertifikat zuweisen – Schritt für Schritt",
+    "Mehr Beispielbilder (27), auch im Einrichtungsassistenten und auf der Seite Netzwerk-Scan bessere Anleitung",
+    "Einrichtungsassistent: Hinweis zu curl aktualisiert (nötig für Updates und Geräte-Neustarts)"
   ]
 }
