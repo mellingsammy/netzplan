@@ -277,6 +277,7 @@ function linkEditHTML(l){
   rows+=R('Kabel / SSID',TA('cable','Kabel / SSID',l.kind==='wlan'?'z. B. Heim, 5 GHz':''));
   if(l.kind==='wlan') rows+=R('Wechselnde Verbindung',`<label class="check" style="margin:0"><input type="checkbox" data-act="altToggle"${isAlt(l)?' checked':''}> nur zeigen, wenn ausgewählt</label>`);
   rows+=R('Geprüft',`<label class="check" style="margin:0"><input type="checkbox" data-f="checked"${l.checked?' checked':''}> stimmt so</label>`);
+  if(view==='topo') rows+=R('Linienweg',l.bend&&l.bend.m?`von Hand gelegt <button class="link" data-act="wegZurueck" title="Weg wieder automatisch suchen lassen">Zurücksetzen</button>`:'<span class="sub">automatisch – Griffe an der Linie ziehen zum Ändern</span>');
   h+=`<div class="rows erows">${rows}</div>`;
   h+=`<h3 class="sec"><span>Notizen</span></h3><textarea data-f="notes" class="iv ivnotes${l.notes?'':' empty'}" placeholder="— Notizen eintragen" aria-label="Notizen">${esc(l.notes??'')}</textarea>`;
   h+=`<h3 class="sec"><span>Geräte</span></h3>`+[a,b].filter(Boolean).map(d=>`<div class="conn" data-sel-dev="${esc(d.id)}"><span style="flex:1">${esc(d.name)}</span><span class="sub mono">${esc(d.ip||'')}</span></div>`).join('');
@@ -406,6 +407,7 @@ side.addEventListener('click',async e=>{
     if(!await uiConfirm(`Typ „${f.n}“ löschen?${used.length?` ${used.length} Gerät(e) bekommen dann „Sonstiges“.`:''}`)) return;
     for(const x of used) x.type='other'; data.customTypes=data.customTypes.filter(x=>x.id!==f.id); logEntry(`Typ gelöscht: ${f.n}`); typeForm=null; setDirty(true); renderCanvas(); renderSide(); return;}
   if(act==='close') select(null);
+  if(act==='wegZurueck'&&sel&&sel.t==='link'){ const l=link(sel.id); if(l){ delete l.bend; fixRoutes(new Set([l.id]),true); logEntry('Linienweg zurückgesetzt'); setDirty(true); renderCanvas(); renderSide(); } }
   if(act==='addDev') addDevice();
   if(act==='addIface'){const d=dev(sel.id); d.extra??=[]; if(!d.extra.length&&!d.ifname) d.ifname='LAN'; d.extra.push({id:uid('i'),name:d.extra.length?'':'WLAN',ip:'',mac:''}); logEntry(`${d.name}: weiterer Anschluss`); setDirty(true); renderSide(); return;}
   if(act==='addSite'){if(await addSite()){renderCanvas();renderSide();}}

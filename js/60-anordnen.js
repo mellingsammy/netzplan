@@ -22,7 +22,7 @@ const segHit=(p,q,r,pad=3)=>{const x0=r.x0-pad,x1=r.x1+pad,y0=r.y0-pad,y1=r.y1+p
   return false;};
 function routeScore(R,pts,obs,others){
   const skip=new Set([R.a.id,R.b.id,R.a.host,R.b.host].filter(Boolean));
-  let hit=0, cross=0, len=0, edge=0, prox=0;
+  let hit=0, cross=0, len=0, edge=0, prox=0, over=0;
   /* Kopfzeile des eigenen Host-Rahmens ist tabu: eine Leitung zu einer VM kommt von der Seite, nicht quer durch den Server-Kopf */
   const heads=[];
   for(const [g,o] of [[R.a,R.b],[R.b,R.a]]){ const H=g.host&&dev(g.host); if(!H||!isFramed(H)||o.id===H.id||o.host===H.id) continue;
@@ -37,8 +37,17 @@ function routeScore(R,pts,obs,others){
     for(const O of others){ if(O.l===R.l||O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b) continue;
       for(let j=1;j<O.pts.length;j++){const u=O.pts[j-1],v=O.pts[j];
         const [h1,h2,vv1,vv2]=p.y===q.y&&u.x===v.x?[p,q,u,v]:p.x===q.x&&u.y===v.y?[u,v,p,q]:[null];
-        if(h1&&vv1.x>Math.min(h1.x,h2.x)&&vv1.x<Math.max(h1.x,h2.x)&&h1.y>Math.min(vv1.y,vv2.y)&&h1.y<Math.max(vv1.y,vv2.y)) cross++;}}}
-  return {hit:hit+edge, score:hit*1000+edge*400+cross*12+len*0.02+prox*1.5};
+        if(h1&&vv1.x>Math.min(h1.x,h2.x)&&vv1.x<Math.max(h1.x,h2.x)&&h1.y>Math.min(vv1.y,vv2.y)&&h1.y<Math.max(vv1.y,vv2.y)) cross++;
+        /* auf einer fremden Linie entlanglaufen: sieht aus wie eine Verbindung, die es nicht gibt */
+        if(p.x===q.x&&u.x===v.x&&p.x===u.x&&Math.min(Math.max(p.y,q.y),Math.max(u.y,v.y))-Math.max(Math.min(p.y,q.y),Math.min(u.y,v.y))>2) over++;
+        if(p.y===q.y&&u.y===v.y&&p.y===u.y&&Math.min(Math.max(p.x,q.x),Math.max(u.x,v.x))-Math.max(Math.min(p.x,q.x),Math.min(u.x,v.x))>2) over++;}}}
+  /* eigener Knick auf einer fremden Linie (ohne gemeinsames Gerät): sieht aus wie eine Abzweigung dorthin */
+  let stoss=0;
+  for(const O of others){ if(O.l===R.l||O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b) continue;
+    for(let i=1;i<pts.length-1;i++){ const k=pts[i];
+      for(let j=1;j<O.pts.length;j++){ const u=O.pts[j-1], v=O.pts[j];
+        if((u.x===v.x&&k.x===u.x&&k.y>=Math.min(u.y,v.y)&&k.y<=Math.max(u.y,v.y))||(u.y===v.y&&k.y===u.y&&k.x>=Math.min(u.x,v.x)&&k.x<=Math.max(u.x,v.x))){ stoss++; break; } } } }
+  return {hit:hit+edge, score:hit*1000+edge*400+over*150+stoss*200+cross*60+Math.max(0,pts.length-2)*10+len*0.05+prox*1.5};
 }
 function routeCands(R){
   const [U,L]=R.A.y<=R.B.y?[R.A,R.B]:[R.B,R.A], c=[R.l.bend||null];
@@ -65,14 +74,22 @@ function routeCands(R){
 /* Prüft die Linien (alle oder nur bestimmte) und biegt sie um, wenn sie durch Geräte laufen. Liefert die Zahl der Linien, die sich nicht frei führen ließen. */
 function fixRoutes(only,optimize){
   const tv=view; view='topo'; calcHidden(); calcIfSlots(); calcPorts();
-  const obs=obstacles(); let routes=topoRoutes(), left=0;
-  for(const R of routes){
-    if(only&&!only.has(R.l.id)) continue; if(R.l.bend&&R.l.bend.m) continue;
-    const cur=routeScore(R,R.pts,obs,routes); if(!cur.hit&&!(optimize&&R.l.bend&&(R.l.bend.t==='lane'||R.l.kind==='vpn'))) continue;
-    let best=null;
-    for(const cand of routeCands(R)){const pts=route(R.A,R.B,cand).pts, sc=routeScore(R,pts,obs,routes); if(!best||sc.score<best.sc.score) best={cand,pts,sc};}
-    if(best&&(best.sc.hit<cur.hit||(!cur.hit&&!best.sc.hit&&best.sc.score<cur.score-20))){ if(best.cand) R.l.bend=best.cand; else delete R.l.bend; R.pts=best.pts; }
-    if((best?best.sc.hit:cur.hit)>0) left++;
+  const obs=obstacles(); const routes=topoRoutes(); let left=0;
+  /* beim Aufräumen alle Linien neu bewerten – kurze zuerst, damit lange Leitungen sich danach richten */
+  const reihe=optimize?[...routes].sort((p,q)=>(Math.abs(p.A.x-p.B.x)+Math.abs(p.A.y-p.B.y))-(Math.abs(q.A.x-q.B.x)+Math.abs(q.A.y-q.B.y))):routes;
+  for(const R of reihe){
+    if(only&&!only.has(R.l.id)) continue; if(R.l.bend&&R.l.bend.m) continue;   // von Hand gelegt: bleibt
+    const lage=[R.A.x,R.A.y,R.B.x,R.B.y].map(Math.round).join(','), wb=R.l.bend&&R.l.bend.t==='weg'?R.l.bend:null;
+    const verschoben=wb&&wb.ac!==lage;   // ein Endgerät wurde seit der Suche bewegt → Weg neu bewerten
+    const cur=routeScore(R,R.pts,obs,routes); if(!cur.hit&&!optimize&&!verschoben) continue;
+    let best={bend:R.l.bend||null,pts:R.pts,sc:cur};
+    const probe=bend=>{ const pts=route(R.A,R.B,bend).pts, sc=routeScore(R,pts,obs,routes); if(sc.score<best.sc.score-0.5) best={bend,pts,sc}; };
+    for(const cand of routeCands(R)) if(!(cand&&cand.t==='weg')) probe(cand);
+    if(!(R.l.bend&&R.l.bend.t==='weg')) probe(null);
+    const w=wegSuchen(R,obs,routes); if(w) probe(w);   // echte Wegsuche (65-wege.js)
+    if(best.bend&&best.bend.t==='weg') best.bend.ac=lage;
+    if(best.bend) R.l.bend=best.bend; else delete R.l.bend; R.pts=best.pts;
+    if(best.sc.hit>0) left++;
   }
   view=tv; return left;
 }

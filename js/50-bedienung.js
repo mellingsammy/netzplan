@@ -67,6 +67,14 @@ svg.addEventListener('pointerdown',e=>{
     drag={t:'zone',start:toWorld(e),origs,moved:false}; svg.setPointerCapture(e.pointerId); return;}
   const hEl=e.target.closest('[data-handle]'), dEl=e.target.closest('[data-dev]'), lEl=e.target.closest('[data-link]');
   if(hEl&&edit){drag={t:'bend',id:hEl.dataset.handle,moved:false};svg.setPointerCapture(e.pointerId);return;}
+  const wgEl=e.target.closest('[data-seg],[data-wend]');
+  if(wgEl&&edit&&view==='topo'){ const seg=wgEl.hasAttribute('data-seg'), [id,k]=wgEl.getAttribute(seg?'data-seg':'data-wend').split(':'), l=link(id), a=l&&dev(l.from), b=l&&dev(l.to);
+    if(l&&a&&b){ const A=epBox(l,a,box(a)), B=epBox(l,b,box(b)), w=wegAus(l,A,B);
+      if(seg){ const shown=route(A,B,l.bend).pts, q0=shown[+k], q1=shown[+k+1], m={x:(q0.x+q1.x)/2,y:(q0.y+q1.y)/2}, P=wegMitStummeln(A,B,w);
+        let i=P.findIndex((p,j)=>j<P.length-1&&(()=>{const q=P[j+1]; return p.x===q.x?Math.abs(m.x-p.x)<1&&m.y>=Math.min(p.y,q.y)-1&&m.y<=Math.max(p.y,q.y)+1:Math.abs(m.y-p.y)<1&&m.x>=Math.min(p.x,q.x)-1&&m.x<=Math.max(p.x,q.x)+1;})());
+        if(i<1) i=1; if(i>P.length-3) i=P.length-3;
+        if(i>=1){ drag={t:'seg',id,i,P,w,axis:P[i].x===P[i+1].x?'x':'y',moved:false}; svg.setPointerCapture(e.pointerId); return; } }
+      else { drag={t:'wend',id,k:+k,w,moved:false,last:''}; svg.setPointerCapture(e.pointerId); return; } } }
   if(dEl){const id=dEl.dataset.dev;
     if(linkFrom){if(linkFrom!==id) createLink(linkFrom,id); setLinkFrom(null); return;}
     if(edit&&(e.ctrlKey||e.metaKey||e.shiftKey||selMode)){ /* Auswahl ergänzen / verkleinern */
@@ -89,6 +97,17 @@ svg.addEventListener('pointermove',e=>{
   if(!drag) return;
   if(drag.t==='pan'){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
     cam[view].x=drag.ox+dx;cam[view].y=drag.oy+dy;renderCanvas();}
+  else if(drag.t==='seg'){ const l=link(drag.id); if(!l) return; const v=Math.round(toWorld(e)[drag.axis]/5)*5, P=drag.P.map(p=>({...p}));
+    if(!drag.moved&&Math.abs(v-P[drag.i][drag.axis])*cam[view].k<4) return;
+    P[drag.i][drag.axis]=v; P[drag.i+1][drag.axis]=v; drag.moved=true;
+    l.bend={...drag.w,m:1,p:P.slice(1,-1)}; renderCanvas(); }
+  else if(drag.t==='wend'){ const l=link(drag.id); if(!l) return; const g=dev(drag.k?l.to:l.from); if(!g) return;
+    const E=epBox(l,g,box(g)), w=toWorld(e), dx=w.x-E.x, dy=w.y-E.y;
+    const s=Math.abs(dy)/E.h>=Math.abs(dx)/E.w?(dy>0?'b':'t'):(dx>0?'r':'l'), o=Math.round((s==='t'||s==='b'?dx:dy)/5)*5, key=s+o;
+    if(key===drag.last) return; drag.last=key; drag.moved=true;
+    const opt={a:drag.w.a,ao:drag.w.ao,b:drag.w.b,bo:drag.w.bo}; if(drag.k){opt.b=s;opt.bo=o;} else {opt.a=s;opt.ao=o;}
+    const fest={fa:drag.w.fa,fb:drag.w.fb}; fest[drag.k?'fb':'fa']=1;
+    l.bend={...drag.w,m:1}; if(!wegNeu(l,opt)) l.bend={...drag.w,...opt,m:1}; Object.assign(l.bend,{m:1},fest); renderCanvas(); }
   else if(drag.t==='bend'){const l=link(drag.id),a=dev(l.from),b=dev(l.to);if(!l||!a||!b)return;
     const h=route(epBox(l,a,box(a)),epBox(l,b,box(b)),l.bend).handle, w=toWorld(e);
     let val=w[h.axis]; const s=snapValue(l.id,h.axis,val);
@@ -117,6 +136,15 @@ svg.addEventListener('pointermove',e=>{
 });
 svg.addEventListener('pointerup',()=>{
   if(!drag) return;
+  if(drag.t==='seg'||drag.t==='wend'){ const d0=drag; drag=null; const l=link(d0.id);
+    if(l&&d0.moved){
+      if(d0.t==='seg'){ /* durch ein Gerät gezogen: Weg über die losgelassene Stelle suchen */
+        const tv=view; view='topo'; const R=topoRoutes().find(x=>x.l===l), obs=obstacles(), sc=R&&routeScore(R,R.pts,obs,topoRoutes()); view=tv;
+        if(sc&&sc.hit){ const q=l.bend.p[d0.i-1], r=l.bend.p[d0.i], via=q&&r?{x:(q.x+r.x)/2,y:(q.y+r.y)/2}:null;
+          const f=l.bend, o={via}; if(f.fa){o.a=f.a;o.ao=f.ao;} if(f.fb){o.b=f.b;o.bo=f.bo;}   // nur selbst angedockte Enden bleiben
+          if(via&&wegNeu(l,o)){ l.bend.fa=f.fa; l.bend.fb=f.fb; l.bend.m=1; toast('Neuen Weg über diese Stelle gesucht'); } } }
+      logEntry('Linienweg von Hand gelegt'); setDirty(true); renderSide(); }
+    renderCanvas(); return; }
   if(drag.t==='bend'){snapped=false;renderCanvas();if(drag.moved){setDirty(true);renderSide();}}
   else if(drag.t==='fpt'){fsnap=-1; if(drag.moved){setDirty(true); renderCanvas(); renderSide();}}
   else if(drag.t==='zone'){if(drag.moved) setDirty(true);}

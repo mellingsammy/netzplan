@@ -687,3 +687,7 @@ a.btn{display:inline-block;background:var(--panel);border:1px solid var(--line);
   body:not(.imset) #page{padding-bottom:84px}
   #side .photos{grid-template-columns:repeat(2,1fr)}
 }
+/* Linienwege von Hand (js/65-wege.js) */
+.handle.y{cursor:ns-resize}
+.wend{fill:var(--accent);stroke:var(--panel);stroke-width:2.5;cursor:move}
+@media (hover:none){.handle{r:11px}.wend{transform-box:fill-box;transform-origin:center;transform:scale(1.4)}}

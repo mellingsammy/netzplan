@@ -1,9 +1,11 @@
 {
-  "version": "1.2.3",
+  "version": "1.3.0",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Handy: mit zwei Fingern zoomen in Topologie und Grundriss",
-    "Auswahllisten in Fenstern lassen sich am Handy wieder antippen (z. B. die Uhrzeit für automatische Updates)",
-    "Kein Fehler mehr direkt nach einem Update („np_nach_update“) – Dateien werden in sicherer Reihenfolge geschrieben"
+    "Aufräumen sucht für jede Linie einen sinnvollen Weg: kurz, wenig Ecken, keine Kreuzungen, gebündelt vom Switch",
+    "Linien von Hand verlegen: jedes Stück hat einen Griff – durch ein Gerät gezogen, sucht die Linie einen Weg über diese Stelle",
+    "Andocken: Linienende an eine andere Seite oder Stelle des Geräts ziehen",
+    "Von Hand gelegte Wege bleiben beim Aufräumen erhalten; „Zurücksetzen“ im Linienfenster",
+    "Handy: Zwei-Finger-Zoom, Auswahllisten in Fenstern, sicheres Update"
   ]
 }

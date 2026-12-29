@@ -37,6 +37,7 @@ function icon(d,x,y,s){const t=typeOf(d);return `<svg x="${x}" y="${y}" width="$
    bend = {t:Art, v:Versatz} – vom Nutzer gezogen bzw. Baum-Stil gewählt */
 const TRUNK=24;
 function route(A,B,bend){
+  if(bend&&bend.t==='weg') return {pts:wegPunkte(A,B,bend),handle:null};   // gesucht oder von Hand gelegt (65-wege.js)
   let flip=false;
   if(B.y<A.y){[A,B]=[B,A];flip=true;}
   const aBot=A.y+A.h/2, bTop=B.y-B.h/2, trunkX=A.x-A.w/2+TRUNK;
@@ -67,6 +68,17 @@ function route(A,B,bend){
     handle={x:(A.x+B.x)/2,y:my,axis:'y',t:'elbow',base:aBot};
   }
   return {pts:flip?pts.reverse():pts,handle};
+}
+/* Griffe einer gewählten Linie (Topologie, Bearbeiten): jedes Stück verschiebbar, beide Enden zum Andocken */
+function wegGriffe(l,pts){
+  if(drag&&drag.t==='wend'&&drag.id===l.id&&drag.zeig) pts=drag.zeig;
+  let h='';
+  for(let i=1;i<pts.length;i++){ const p=pts[i-1], q=pts[i], L=Math.abs(q.x-p.x)+Math.abs(q.y-p.y); if(L<18) continue;
+    const ax=p.x===q.x?'x':'y';
+    h+=`<circle class="handle ${ax}" data-seg="${esc(l.id)}:${i-1}" cx="${(p.x+q.x)/2}" cy="${(p.y+q.y)/2}" r="8"><title>Ziehen verschiebt dieses Stück – durch ein Gerät gezogen, sucht die Linie einen Weg über diese Stelle</title></circle>`; }
+  for(const [k,p] of [[0,pts[0]],[1,pts[pts.length-1]]])
+    h+=`<rect class="wend" data-wend="${esc(l.id)}:${k}" x="${p.x-6}" y="${p.y-6}" width="12" height="12" rx="3"><title>Ziehen, um die Linie an einer anderen Seite oder Stelle des Geräts anzuschließen</title></rect>`;
+  return h;
 }
 function labelAt(pts,end){ /* Port-Beschriftung kurz hinter dem Anfang bzw. vor dem Ende */
   const [p,q]=end?[pts[pts.length-1],pts[pts.length-2]]:[pts[0],pts[1]];
@@ -229,7 +241,7 @@ function renderCanvas(){
     const s=sel&&sel.t==='link'&&sel.id===l.id;
     if(!plan&&l.kind==='vpn'){ /* Tunnel als Röhre mit Schloss */
       const tr=route(A,B,l.bend), tpts=tr.pts, tp={d:roundD(tpts),mid:longMid(tpts)}, lab=l.tunnel||'VPN';
-      if(edit&&s) top+=`<circle class="handle ${tr.handle.axis}${snapped?' snap':''}" data-handle="${esc(l.id)}" cx="${tr.handle.x}" cy="${tr.handle.y}" r="9"/>`;
+      if(edit&&s) top+=wegGriffe(l,tpts);
       h+=`<g class="link tunnel${dim?' dim':''}${s?' sel':''}" data-link="${esc(l.id)}"><path class="hit" d="${tp.d}"/><path class="tube" d="${tp.d}"/><path class="core" d="${tp.d}"/>`+
          `<g transform="translate(${tp.mid.x},${tp.mid.y})"><circle class="lkbg" r="13"/>${LOCK}</g><text class="tlab" x="${tp.mid.x}" y="${tp.mid.y+28}">${esc(lab)}</text>`+
          (l.checked?'':`<g class="q"><circle cx="${tp.mid.x+16}" cy="${tp.mid.y-12}" r="8"/><text x="${tp.mid.x+16}" y="${tp.mid.y-12}">?</text></g>`)+`</g>`;
@@ -272,7 +284,7 @@ function renderCanvas(){
         top+=`<g><circle class="fins" data-fins="${esc(l.id)}:${i-1}" cx="${m.x}" cy="${m.y}" r="7"><title>Ziehen, um einen Knick einzufügen</title></circle><text x="${m.x}" y="${m.y}">+</text></g>`;}
       (l.fpts||[]).forEach((q,i)=>{top+=`<circle class="fpt${fsnap===i?' snap':''}" data-fpt="${esc(l.id)}:${i}" cx="${q.x}" cy="${q.y}" r="7"><title>Ziehen zum Verschieben · Doppelklick entfernt den Knick</title></circle>`;});
     }
-    if(r&&edit&&s) top+=`<circle class="handle ${r.handle.axis}${snapped?' snap':''}" data-handle="${esc(l.id)}" cx="${r.handle.x}" cy="${r.handle.y}" r="9"/>`;
+    if(r&&edit&&s) top+=wegGriffe(l,pts);
     h+='</g>';
   }
   h+=heads;
