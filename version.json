@@ -1,9 +1,9 @@
 {
-  "version": "1.3.7",
+  "version": "1.3.8",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Handy: keine blaue Fläche mehr beim Antippen von Knöpfen – stattdessen eine dezente Rückmeldung",
     "Neue Einstellungsseite „Installation“: Anleitungen für Proxmox, Synology, Linux-Server, Umzug und Notfall-Zugang – mit Befehlen zum Kopieren",
-    "Neues Recht „Updates“ unter Konten & Rechte: nach Updates suchen, von GitHub einspielen, automatisch aktualisieren – auch ohne Admin",
-    "Update aus eigener Datei, Installer und Sicherungen herunterladen bleiben Admins vorbehalten"
+    "Neues Recht „Updates“ unter Konten & Rechte: nach Updates suchen, von GitHub einspielen, automatisch aktualisieren – auch ohne Admin"
   ]
 }

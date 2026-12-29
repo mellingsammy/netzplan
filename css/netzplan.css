@@ -696,3 +696,6 @@ a.btn{display:inline-block;background:var(--panel);border:1px solid var(--line);
 /* Fenster: nie seitlich scrollen; am Handy (schmalerer Rand) die Fußleiste passend strecken */
 dialog.dlg{overflow-x:hidden}
 @media (max-width:860px){.dlgf .dlgfoot{margin:4px -14px -14px;padding:12px 14px}}
+/* Handy: keine blaue Antipp-Fläche des Browsers – stattdessen kurz etwas dunkler beim Drücken */
+*{-webkit-tap-highlight-color:transparent}
+@media (hover:none){button:active,.btn:active,a.btn:active,.tabs button:active,.setnav button:active{filter:brightness(.92)}}

@@ -26,6 +26,7 @@ function np_seite_anfang(string $seitentitel, bool|string $breit = false): void 
 <?php $fav = np_favicon(); ?><link rel="icon" <?= $fav ? 'href="' . $e($fav) . '"' : 'type="image/svg+xml" href="netzplan-icon.svg"' ?>>
 <script>try{var t=localStorage.getItem("netzplan-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
+*{-webkit-tap-highlight-color:transparent}:root{accent-color:var(--accent)}@media (hover:none){button:active,a.btn:active{filter:brightness(.92)}}
 :root{--bg:#f5f5f2;--panel:#fff;--line:#e2e1dc;--text:#1f1f1d;--muted:#6b6a65;--accent:<?= $e($akzent) ?>;--danger:#d64545;--ok:#1f9d55;color-scheme:light}
 :root[data-theme=dark]{--bg:#161615;--panel:#1f1f1e;--line:#34342f;--text:#ecebe6;--muted:#9c9b95;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161615;--panel:#1f1f1e;--line:#34342f;--text:#ecebe6;--muted:#9c9b95;color-scheme:dark}}
