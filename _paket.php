@@ -204,7 +204,7 @@ function np_installhilfe_html(string $installer): string {
     $vorlage = (string)@file_get_contents(__DIR__ . '/tools/installhilfe-vorlage.html');
     if ($vorlage === '') throw new RuntimeException('tools/installhilfe-vorlage.html fehlt.');
     return strtr($vorlage, ['{{VERSION}}' => htmlspecialchars($v['version']), '{{DATUM}}' => htmlspecialchars(date('d.m.Y', strtotime($v['datum']) ?: time())),
-        '{{INSTALLER_B64}}' => base64_encode($installer)]);
+        '{{INSTALLER_B64}}' => base64_encode($installer), '{{BEISPIELBILD_JS}}' => (string)@file_get_contents(__DIR__ . '/js/16-beispielbild.js')]);
 }
 function np_installer_lesen(string $raw): array {
     /* Installationshilfe (HTML) statt Installer? Der Installer steckt darin als Base64 */

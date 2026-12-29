@@ -557,22 +557,22 @@ function installHTML(){
     ['Rechte setzen, Webserver neu starten','sudo chown -R www-data:www-data /var/www/html && sudo systemctl restart apache2'],
     ['Netzwerk-Scan alle 10 Minuten',"echo '0-59/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan"]];
   const proxmox=`<ol class="steps">
-      <li>In Proxmox links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</li>
-      <li>Diese Zeile einfügen und Enter drücken:${box(NP_PROXMOX)}</li>
-      <li>Das Skript fragt nacheinander: <b>Container oder VM</b> (Container reicht, ist kleiner und schneller), <b>ID</b> und <b>Name</b> (die Vorschläge passen meist), <b>Root-Passwort</b> (zweimal – damit meldest du dich später an der Konsole an), <b>Bridge</b> (das Netz, dessen Geräte der Netzplan sehen soll), <b>feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP, optional <b>VLAN</b>, dann <b>Speicher</b> und <b>Größe</b>.</li>
+      <li>In Proxmox links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.${bspBild('px_shell')}</li>
+      <li>Diese Zeile einfügen und Enter drücken:${box(NP_PROXMOX)}${bspBild('px_befehl')}</li>
+      <li>Das Skript fragt nacheinander: <b>Container oder VM</b> (Container reicht, ist kleiner und schneller), <b>ID</b> und <b>Name</b> (die Vorschläge passen meist), <b>Root-Passwort</b> (zweimal – damit meldest du dich später an der Konsole an), <b>Bridge</b> (das Netz, dessen Geräte der Netzplan sehen soll), <b>feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP, optional <b>VLAN</b>, dann <b>Speicher</b> und <b>Größe</b>.${bspBild('px_frage')}</li>
       <li>Nach der Zusammenfassung „Ja“: Das Skript legt alles an, installiert den Netzplan, richtet den Netzwerk-Scan ein (alle 10 Minuten) und erlaubt, den Container bzw. die VM aus dem Netzplan neu zu starten und herunterzufahren.</li>
-      <li>Am Ende steht die Adresse da, z. B. <span class="mono">http://192.168.1.50/</span> – im Browser öffnen, der Einrichtungsassistent führt durch den Rest.</li></ol>
+      <li>Am Ende steht die Adresse da, z. B. <span class="mono">http://192.168.1.50/</span> – im Browser öffnen, der Einrichtungsassistent führt durch den Rest.${bspBild('px_fertig')}</li></ol>
     <p class="sub">Updates kommen danach wie gewohnt über <a href="#" data-setsec="version">Version &amp; Update</a>.</p>`;
   const synology=`<ol class="steps">
-      <li><b>Paket-Zentrum</b>: „Web Station“ installieren (bringt Apache und PHP mit).</li>
-      <li><b>File Station</b>: im Ordner <span class="mono">web</span> einen Ordner anlegen, z. B. <span class="mono">Netzplan</span>. Rechtsklick → Eigenschaften → Berechtigung → Benutzer <b>http</b>: Lesen und Schreiben, auf Unterordner anwenden.</li>
-      <li><b>Web Station → Webdienst → Erstellen</b>: Diensttyp <b>„Website für native Skript-Sprachen“</b> (nicht „Statisch“), Dienst <b>PHP 8.2</b> und <b>Apache</b> → Weiter → Name z. B. „Netzplan“, <b>Dokument-Stammordner</b> = der neue Ordner → Erstellen.</li>
-      <li><b>Webportal anlegen</b> (DSM fragt meist direkt danach, sonst Web Station → Webportal → Erstellen → Webportal): Dienst = „Netzplan“, Portaltyp <b>Portbasiert</b>, HTTP-Port z. B. <b>7777</b>.</li>
-      <li>Für Updates von GitHub: <b>Skriptsprachen-Einstellungen → PHP</b> → Profil bearbeiten → Erweiterung <b>curl</b> anhaken, falls nicht schon an.</li>
+      <li><b>Paket-Zentrum</b>: „Web Station“ installieren (bringt Apache und PHP mit).${bspBild('syn_paket')}</li>
+      <li><b>File Station</b>: im Ordner <span class="mono">web</span> einen Ordner anlegen, z. B. <span class="mono">Netzplan</span>. Rechtsklick → Eigenschaften → Berechtigung → Benutzer <b>http</b>: Lesen und Schreiben, auf Unterordner anwenden.${bspBild('syn_rechte')}</li>
+      <li><b>Web Station → Webdienst → Erstellen</b>: Diensttyp <b>„Website für native Skript-Sprachen“</b> (nicht „Statisch“), Dienst <b>PHP 8.2</b> und <b>Apache</b> → Weiter → Name z. B. „Netzplan“, <b>Dokument-Root</b> = der neue Ordner, <b>HTTP-Backend-Server auf „Apache HTTP Server 2.4“ umstellen</b> (steht anfangs auf Nginx – nur Apache beachtet die Schutzregeln des Netzplans) → Erstellen.${bspBild('syn_dienst1')}${bspBild('syn_dienst2')}</li>
+      <li><b>Webportal anlegen</b> (DSM fragt meist direkt danach, sonst Web Station → Webportal → Erstellen → Webportal): Dienst = „Netzplan“, Portaltyp <b>Portbasiert</b>, HTTP-Port z. B. <b>7777</b>.${bspBild('syn_portal')}</li>
+      <li>Für Updates von GitHub: <b>Skriptsprachen-Einstellungen → PHP</b> → Profil bearbeiten → Erweiterung <b>curl</b> anhaken, falls nicht schon an.${bspBild('syn_curl')}</li>
       <li>Die <a href="${esc(inst)}" target="_blank" rel="noopener">Installer-Datei von GitHub</a> herunterladen und mit der File Station in den Ordner legen.</li>
-      <li>Im Browser öffnen: <span class="mono">http://&lt;IP-der-NAS&gt;:&lt;Port&gt;/netzplan-installer.php</span> → „Installieren“ → Einrichtungsassistent.</li>
-      <li><b>Netzwerk-Scan einrichten</b> – ohne ihn gibt es keine Online-Punkte, Datenquellen, Sicherungen und automatischen Updates: Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Benutzer <b>root</b>, Zeitplan täglich ab 00:00 <b>alle 10 Minuten</b> bis 23:50, Befehl:${box(`bash ${ord}/tools/netzplan_scan.sh`)}<span class="sub">Ordnernamen anpassen, falls er anders heißt. Ausführlich unter <a href="#" data-setsec="scan">Netzwerk-Scan</a>.</span></li>
-      <li>Optional <b>HTTPS mit eigenem Namen</b>: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, z. B. <span class="mono">https://netzplan.beispiel.de</span> → <span class="mono">http://localhost:7777</span>, Zertifikat zuweisen. Nur im Heimnetz nutzen, im Router nicht nach außen freigeben.</li></ol>`;
+      <li>Im Browser öffnen: <span class="mono">http://&lt;IP-der-NAS&gt;:&lt;Port&gt;/netzplan-installer.php</span> → „Installieren“ → Einrichtungsassistent.${bspBild('syn_browser')}</li>
+      <li><b>Netzwerk-Scan einrichten</b> – ohne ihn gibt es keine Online-Punkte, Datenquellen, Sicherungen und automatischen Updates: Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Benutzer <b>root</b>, Zeitplan täglich ab 00:00 <b>alle 10 Minuten</b> bis 23:50, Befehl:${box(`bash ${ord}/tools/netzplan_scan.sh`)}<span class="sub">Ordnernamen anpassen, falls er anders heißt. Ausführlich unter <a href="#" data-setsec="scan">Netzwerk-Scan</a>.</span>${bspBild('syn_aufgabe1')}${bspBild('syn_aufgabe2')}${bspBild('syn_aufgabe3')}</li>
+      <li>Optional <b>HTTPS mit eigenem Namen</b>: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, z. B. <span class="mono">https://netzplan.beispiel.de</span> → <span class="mono">http://localhost:7777</span>, Zertifikat zuweisen. Nur im Heimnetz nutzen, im Router nicht nach außen freigeben.${bspBild('syn_proxy')}</li></ol>`;
   const linux=`<p class="sub" style="margin-top:0">Debian, Ubuntu oder Raspberry Pi OS – per SSH am Server, nacheinander:</p>
       <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
       <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li>
@@ -580,14 +580,14 @@ function installHTML(){
   const pxbak=`<p class="sub" style="margin-top:0">Am sichersten: Proxmox sichert den ganzen Container bzw. die ganze VM – samt Netzplan, Einstellungen und Konten. Läuft bei dir schon eine Sicherung „aller“ Gäste, ist der Netzplan automatisch dabei.</p>
     <ol class="steps">
       <li>Falls noch kein Sicherungsziel da ist: <b>Rechenzentrum → Speicher → Hinzufügen</b> → „SMB/CIFS“ (Synology-Freigabe) oder „NFS“, bei <b>Inhalt</b> „VZDump-Sicherungsdatei“ auswählen.</li>
-      <li><b>Rechenzentrum → Backup → Hinzufügen</b>: Speicher = dieses Ziel, Zeitplan z. B. täglich 02:00, Auswahl „Alle“ oder nur den Netzplan, Modus <b>Snapshot</b> (läuft ohne Unterbrechung).</li>
+      <li><b>Rechenzentrum → Backup → Hinzufügen</b>: Speicher = dieses Ziel, Zeitplan z. B. täglich 02:00, Auswahl „Alle“ oder nur den Netzplan, Modus <b>Snapshot</b> (läuft ohne Unterbrechung).${bspBild('px_backup')}</li>
       <li>Reiter <b>Aufbewahrung</b>: z. B. 7 tägliche und 4 wöchentliche behalten.</li>
       <li>Zurückholen: den Container bzw. die VM anklicken → <b>Backup</b> → Stand auswählen → <b>Wiederherstellen</b>.</li>
       <li>Zusätzlich lohnt die Netzplan-eigene <a href="#" data-setsec="backup">Sicherung</a> (dort „Übernehmen“ drücken): Mit ihr holst du einzelne ältere Stände des Plans zurück, ohne den ganzen Container zurückzusetzen.</li></ol>`;
   const umzug=`<ol class="steps">
-      <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</li>
+      <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).${bspBild('np_sicherung')}</li>
       <li>Den neuen Server mit einem der Wege oben einrichten, bis der Einrichtungsassistent erscheint.</li>
-      <li>Im Assistenten <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</li>
+      <li>Im Assistenten <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.${bspBild('np_einspielen')}</li>
       <li>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</li></ol>`;
   const notfall=`<ol class="steps">
       <li>Per SSH auf den Server (Synology: Systemsteuerung → Terminal &amp; SNMP → SSH aktivieren).</li>

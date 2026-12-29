@@ -49,6 +49,7 @@ footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
 <main id="app"></main>
 <div class="toast" id="toast"></div>
 <!-- die Installer-Datei (netzplan-installer.php), Base64 -->
+<script>{{BEISPIELBILD_JS}}</script>
 <script type="text/plain" id="installer">{{INSTALLER_B64}}</script>
 <script>
 "use strict";
@@ -66,34 +67,36 @@ const speichernKnopf=`<p><button class="k p" data-speichern>Installer-Datei spei
 /* ---------- die Wege ---------- */
 const WEGE={
  synology:{titel:'Synology NAS',kurz:'mit der Web Station · etwa 10 Minuten',schritte:()=>[
-  {t:'Web Station installieren',h:'<p>DSM → <b>Paket-Zentrum</b> → „Web Station“ suchen und installieren. Sie bringt den Webserver (Apache) und PHP mit.</p>'},
+  {t:'Web Station installieren',h:'<p>DSM → <b>Paket-Zentrum</b> → „Web Station“ suchen und installieren. Sie bringt den Webserver (Apache) und PHP mit.</p>'+bspBild('syn_paket')},
   {t:'Ordner für den Netzplan anlegen',h:`<p><b>File Station</b> → im Ordner <code>web</code> einen neuen Ordner anlegen, z. B. <code>Netzplan</code>.</p>
-     <p>Dann Rechtsklick auf den Ordner → <b>Eigenschaften → Berechtigung → Erstellen</b>: Benutzer <b>http</b>, <b>Lesen und Schreiben</b> erlauben, „auf Unterordner und Dateien anwenden“ anhaken.</p>`},
+     <p>Dann Rechtsklick auf den Ordner → <b>Eigenschaften → Berechtigung → Erstellen</b>: Benutzer <b>http</b>, <b>Lesen und Schreiben</b> erlauben, „auf Unterordner und Dateien anwenden“ anhaken.</p>`+bspBild('syn_rechte')},
   {t:'Webdienst anlegen',h:`<p><b>Web Station → Webdienst → Erstellen</b>:</p>
      <ul><li>Diensttyp: <b>„Website für native Skript-Sprachen“</b> (nicht „Statische Website“)</li>
      <li>Dienst: <b>PHP 8.2</b> (oder neuer) und <b>Apache</b> → Weiter</li>
-     <li>Name: z. B. <code>Netzplan</code> · <b>Dokument-Stammordner</b>: „Durchsuchen“ → den neuen Ordner <code>web/Netzplan</code> wählen → Weiter bzw. Erstellen</li></ul>
-     <p class="sub klein">Für Updates von GitHub braucht PHP die Erweiterung <b>curl</b>: unter <b>Skriptsprachen-Einstellungen → PHP</b> das verwendete Profil bearbeiten und bei den Erweiterungen „curl“ anhaken, falls nicht schon an.</p>`},
+     <li>Name: z. B. <code>Netzplan</code> · <b>Dokument-Root</b>: „Durchsuchen“ → den neuen Ordner <code>web/Netzplan</code> wählen</li>
+     <li><b>HTTP-Backend-Server: „Apache HTTP Server 2.4“</b> – steht anfangs auf Nginx und muss umgestellt werden: Nur Apache beachtet die Schutzregeln (.htaccess), die die Daten des Netzplans vor fremden Blicken schützen</li>
+     <li>Timeouts unverändert lassen → Weiter → Erstellen</li></ul>
+     <p class="sub klein">Für Updates von GitHub braucht PHP die Erweiterung <b>curl</b>: unter <b>Skriptsprachen-Einstellungen → PHP</b> das verwendete Profil bearbeiten und bei den Erweiterungen „curl“ anhaken, falls nicht schon an.</p>`+bspBild('syn_dienst1')+bspBild('syn_dienst2')+bspBild('syn_curl')},
   {t:'Webportal mit eigenem Port anlegen',h:`<p>Fragt DSM nach dem Webdienst gleich, ob ein Webportal erstellt werden soll: <b>Ja</b>. Sonst <b>Web Station → Webportal → Erstellen → Webportal</b>:</p>
-     <ul><li>Dienst: der eben angelegte <b>Netzplan</b></li><li>Portaltyp: <b>Portbasiert</b></li><li>HTTP-Port: ein freier, z. B. <b>7777</b> (HTTPS kann leer bleiben) → Erstellen</li></ul>`},
+     <ul><li>Dienst: der eben angelegte <b>Netzplan</b></li><li>Portaltyp: <b>Portbasiert</b></li><li>HTTP-Port: ein freier, z. B. <b>7777</b> (HTTPS kann leer bleiben) → Erstellen</li></ul>`+bspBild('syn_portal')},
   {t:'Installer-Datei speichern und hochladen',h:`${speichernKnopf}<p>Die gespeicherte Datei mit der <b>File Station</b> in den Netzplan-Ordner hochladen.</p>`},
   {t:'Installer im Browser öffnen',h:`<div class="feld"><label>IP-Adresse der NAS<input data-wert="ip" value="${esc(werte.ip)}" placeholder="192.168.1.10"></label><label>Port<input class="kurz" data-wert="port" value="${esc(werte.port)}"></label></div>
-     <p><a class="los" id="instlink" target="_blank" rel="noopener"></a></p><p class="sub klein">Dort auf <b>„Installieren“</b> klicken – danach startet der Einrichtungsassistent und führt durch den Rest (Konto, Netze, Datenquellen …).</p>`},
+     <p><a class="los" id="instlink" target="_blank" rel="noopener"></a></p><p class="sub klein">Dort auf <b>„Installieren“</b> klicken – danach startet der Einrichtungsassistent und führt durch den Rest (Konto, Netze, Datenquellen …).</p>`+bspBild('syn_browser')},
   {t:'Netzwerk-Scan einrichten',h:`<p>Damit gibt es Online-Punkte, Datenquellen, Sicherungen und automatische Updates – auch wenn kein PC an ist.</p>
      <p><b>Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b></p>
      <ul><li>Reiter Allgemein: Benutzer <b>root</b></li><li>Reiter Zeitplan: täglich, erste Ausführung 00:00, <b>alle 10 Minuten</b>, letzte 23:50</li><li>Reiter Aufgabeneinstellungen → Befehl:</li></ul>
-     <div class="feld"><label>Netzplan-Ordner<input data-wert="ordner" value="${esc(werte.ordner)}" style="width:260px"></label></div>${cmd('','scanbefehl')}`},
+     <div class="feld"><label>Netzplan-Ordner<input data-wert="ordner" value="${esc(werte.ordner)}" style="width:260px"></label></div>${cmd('','scanbefehl')}`+bspBild('syn_aufgabe1')+bspBild('syn_aufgabe2')+bspBild('syn_aufgabe3')},
   {t:'HTTPS mit eigenem Namen',opt:true,h:`<p><b>Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>: Quelle z. B. <code>https://netzplan.beispiel.de</code>, Ziel <code>http://localhost:7777</code>. Dann unter <b>Sicherheit → Zertifikat</b> ein Zertifikat zuweisen.</p>
-     <p class="sub klein">Nur im Heimnetz nutzen – im Router <b>nicht</b> nach außen freigeben.</p>`}]},
+     <p class="sub klein">Nur im Heimnetz nutzen – im Router <b>nicht</b> nach außen freigeben.</p>`+bspBild('syn_proxy')}]},
  proxmox:{titel:'Proxmox',kurz:'eigener Container oder VM per Einzeiler · etwa 5 Minuten',empf:true,schritte:()=>[
-  {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'},
-  {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'},
+  {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'+bspBild('px_shell')},
+  {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'+bspBild('px_befehl')},
   {t:'Die Fragen beantworten',h:`<ul><li><b>Container oder VM</b> – Container reicht, ist kleiner und schneller</li><li><b>ID</b> und <b>Name</b> – die Vorschläge passen meist</li>
      <li><b>Root-Passwort</b> (zweimal) – für die Anmeldung an der Konsole</li><li><b>Bridge</b> – das Netz, dessen Geräte der Netzplan sehen soll</li>
      <li><b>Feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP · optional <b>VLAN</b></li><li><b>Speicher</b> und <b>Größe</b></li></ul>
-     <p>Nach der Zusammenfassung „Ja“: Container bzw. VM wird angelegt, startet künftig automatisch mit, der Netzplan wird installiert und der Netzwerk-Scan eingerichtet.</p>`},
-  {t:'Netzplan im Browser öffnen',h:'<p>Das Skript zeigt am Ende die Adresse, z. B. <code>http://192.168.1.50/</code> – öffnen, der Einrichtungsassistent führt durch den Rest.</p>'},
-  {t:'Sicherung über Proxmox',opt:true,h:'<p>Sicherst du schon „alle“ Gäste (Rechenzentrum → Backup), ist der Netzplan automatisch dabei. Sonst dort eine Backup-Aufgabe anlegen. Zusätzlich im Netzplan unter ⚙ Sicherung den Vorschlag übernehmen.</p>'}]},
+     <p>Nach der Zusammenfassung „Ja“: Container bzw. VM wird angelegt, startet künftig automatisch mit, der Netzplan wird installiert und der Netzwerk-Scan eingerichtet.</p>`+bspBild('px_frage')},
+  {t:'Netzplan im Browser öffnen',h:'<p>Das Skript zeigt am Ende die Adresse, z. B. <code>http://192.168.1.50/</code> – öffnen, der Einrichtungsassistent führt durch den Rest.</p>'+bspBild('px_fertig')},
+  {t:'Sicherung über Proxmox',opt:true,h:'<p>Sicherst du schon „alle“ Gäste (Rechenzentrum → Backup), ist der Netzplan automatisch dabei. Sonst dort eine Backup-Aufgabe anlegen. Zusätzlich im Netzplan unter ⚙ Sicherung den Vorschlag übernehmen.</p>'+bspBild('px_backup')}]},
  linux:{titel:'Linux-Server oder Raspberry Pi',kurz:'Debian, Ubuntu oder Raspberry Pi OS',schritte:()=>[
   {t:'Per SSH am Server anmelden',h:'<p>z. B. <code>ssh benutzer@192.168.1.20</code> – die folgenden Befehle nacheinander ausführen.</p>'},
   {t:'Programme installieren',h:cmd('sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron')},
@@ -102,15 +105,15 @@ const WEGE={
   {t:'Netzplan installieren',h:cmd('sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html')},
   {t:'Rechte setzen, Webserver neu starten',h:cmd('sudo chown -R www-data:www-data /var/www/html && sudo systemctl restart apache2')},
   {t:'Netzwerk-Scan alle 10 Minuten',h:cmd("echo '0-59/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan")},
-  {t:'Netzplan im Browser öffnen',h:'<p><code>http://&lt;IP-des-Servers&gt;/</code> öffnen → Einrichtungsassistent.</p>'},
+  {t:'Netzplan im Browser öffnen',h:'<p><code>http://&lt;IP-des-Servers&gt;/</code> öffnen → Einrichtungsassistent.</p>'+bspBild('lx_browser')},
   {t:'Neustart und Herunterfahren aus dem Netzplan',opt:true,h:'<p>Nur wenn das Gerät allein für den Netzplan da ist (nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen):</p>'+cmd('sudo bash /var/www/html/tools/eigener_server.sh')}]},
  umzug:{titel:'Auf einen anderen Server umziehen',kurz:'Plan, Bilder und Konten mitnehmen',schritte:()=>[
-  {t:'Sicherung im alten Netzplan herunterladen',h:'<p>Im alten Netzplan: <b>⚙ Einstellungen → Sicherung → Herunterladen</b> (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</p>'},
+  {t:'Sicherung im alten Netzplan herunterladen',h:'<p>Im alten Netzplan: <b>⚙ Einstellungen → Sicherung → Herunterladen</b> (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</p>'+bspBild('np_sicherung')},
   {t:'Neuen Server einrichten',h:'<p>Einen der anderen Wege durchgehen, bis der <b>Einrichtungsassistent</b> erscheint: <a href="#" data-weg="proxmox">Proxmox</a> · <a href="#" data-weg="synology">Synology</a> · <a href="#" data-weg="linux">Linux</a></p>'},
-  {t:'Sicherung einspielen',h:'<p>Im Assistenten gleich am Anfang <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</p>'},
+  {t:'Sicherung einspielen',h:'<p>Im Assistenten gleich am Anfang <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</p>'+bspBild('np_einspielen')},
   {t:'Alten Netzplan abschalten',h:'<p>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</p>'}]},
  update:{titel:'Bestehenden Netzplan aktualisieren',kurz:'wenn er schon läuft',schritte:()=>[
-  {t:'Am einfachsten: im Netzplan selbst',h:'<p><b>⚙ Einstellungen → Version &amp; Update → „Nach Updates suchen“</b> – holt die neueste Version von GitHub und spielt sie ein. Dort lassen sich Updates auch automatisch einspielen.</p>'},
+  {t:'Am einfachsten: im Netzplan selbst',h:'<p><b>⚙ Einstellungen → Version &amp; Update → „Nach Updates suchen“</b> – holt die neueste Version von GitHub und spielt sie ein. Dort lassen sich Updates auch automatisch einspielen.</p>'+bspBild('np_update')},
   {t:'Ohne Internet am Server',opt:true,h:`${speichernKnopf}<p>Dann im Netzplan <b>⚙ Version &amp; Update → „Update aus Datei“</b> und die gespeicherte Datei auswählen. Deine Daten bleiben unberührt.</p>`}]}
 };
 
