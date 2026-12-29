@@ -39,6 +39,9 @@ Voraussetzungen: PHP ab 8.1 mit json, session, mbstring, openssl; Apache mit `.h
 Assistent die nötigen Sperr-Regeln). `zlib` nur zum Einspielen einer `.tar.gz`-Sicherung (Synology: Web Station →
 Skriptspracheneinstellungen → PHP-Profil → Erweiterungen). Windows-Server werden nicht unterstützt.
 
+**Automatisch:** unter ⚙ Einstellungen → Version & Update „Automatisch aktualisieren“ einschalten – das Server-Skript
+(Netzwerk-Scan) prüft dann einmal am Tag zur gewählten Stunde GitHub und spielt neue Versionen ein (`tools/auto_update.py`).
+
 **Update:** am einfachsten unter ⚙ Einstellungen → Daten → „Update einspielen …“ die neue Installer-Datei auswählen
 (der Server prüft sie, zeigt Version und Änderungen, nach Bestätigung wird eingespielt). Oder: die Datei in den Ordner
 des bestehenden Netzplans legen, als Admin angemeldet im Browser aufrufen → „Update starten“. Plan, Bilder, Konten und Einstellungen bleiben; das bisherige Programm wird vorher in `backups/`

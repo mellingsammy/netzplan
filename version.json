@@ -1,10 +1,8 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Nach Updates suchen: neue Versionen direkt von GitHub einspielen (Version & Update)",
-    "Proxmox: Container oder VM mit einem Befehl anlegen, alles wird eingerichtet",
-    "Installer-Datei erklärt sich selbst und lässt sich auch an der Konsole ausführen",
-    "Gemeinsame Adressen (Firewall, Reverse Proxy) unter Erreichbarkeit einstellbar"
+    "Automatisch aktualisieren: neue Versionen werden auf Wunsch nachts von selbst eingespielt (Version & Update)",
+    "Nach einem Update zeigt der Netzplan beim nächsten Öffnen die neue Version an"
   ]
 }

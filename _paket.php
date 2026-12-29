@@ -231,6 +231,7 @@ function np_update_einspielen(array $neu, string $version): string {
     foreach (array_slice($alle, 5) as $x) @unlink($x);   // die letzten 5 Programm-Sicherungen behalten
     np_ordner_schuetzen();
     np_htaccess_schreiben(np_zugriff_netze());
+    np_aendern('einrichtung', function (&$d) use ($version) { $d['schutz_fuer'] = $version; return true; }, []);
     return $b;
 }
 
@@ -259,4 +260,13 @@ function np_update_info(): array {
     $j = json_decode(np_url_laden(NP_UPDATE_QUELLE . '/version.json', 100000), true);
     if (!is_array($j) || !is_string($j['version'] ?? null) || !preg_match('/^\d+\.\d+\.\d+$/', $j['version'])) throw new Exception('Die Versionsangabe auf GitHub ist nicht lesbar.');
     return ['version' => $j['version'], 'datum' => (string)($j['datum'] ?? ''), 'aenderungen' => array_values(array_filter((array)($j['aenderungen'] ?? []), 'is_string'))];
+}
+
+/** Nach einem automatischen Update (vom Server-Skript eingespielt): Zugriffsregeln und Ordnerschutz einmal neu schreiben */
+function np_nach_update(): void {
+    $v = (string)(np_lesen('installiert', [])['version'] ?? '');
+    if ($v === '' || (np_lesen('einrichtung', [])['schutz_fuer'] ?? '') === $v) return;
+    np_ordner_schuetzen();
+    np_htaccess_schreiben(np_zugriff_netze());
+    np_aendern('einrichtung', function (&$d) use ($v) { $d['schutz_fuer'] = $v; return true; }, []);
 }

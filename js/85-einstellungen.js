@@ -258,7 +258,15 @@ function protZusammen(L){ const out=[]; const neu=[];
   for(const n of neu){ const a=out.find(y=>!y.neu&&Math.abs(y.zeit-n.zeit)<=15&&y.ip===n.ip&&(y.name===n.name||!n.name)&&/angemeldet/i.test(y.text)); if(a) a.neu=true; else out.push({...n}); }
   return out.sort((a,b)=>b.zeit-a.zeit); }
 const protTitel=x=>`${x.ok?'':'<span class="tag warn">✗</span> '}${esc((x.text||'').charAt(0).toUpperCase()+(x.text||'').slice(1))}${x.neu?' <span class="tag">neues Gerät</span>':''}`;
-let updSuche=null;
+let updSuche=null, autoUpd=null, autoUpdLaedt=false;
+async function ladeAutoUpd(){ if(autoUpdLaedt) return; autoUpdLaedt=true; try{ const r=await fetch('paket.php?auto',{credentials:'same-origin'}); const j=await r.json(); if(j.ok) autoUpd=j; }catch{} autoUpdLaedt=false; if(view==='settings'&&setSec==='version'&&autoUpd) renderPage(); }
+page.addEventListener('click',async e=>{ if(!e.target.closest('[data-updauto]')||!autoUpd) return; const c=autoUpd.cfg;
+  const v=await uiDialog({title:'Automatisch aktualisieren',text:'Neue Versionen von github.com/mellingsammy/netzplan werden einmal am Tag zur gewählten Uhrzeit eingespielt – das Server-Skript (Netzwerk-Scan) erledigt das, auch wenn niemand den Netzplan offen hat. Das bisherige Programm wird vorher gesichert, deine Daten bleiben unberührt.',
+    html:`<label style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">Uhrzeit</label><select name="stunde" style="width:auto">${Array.from({length:24},(_,h)=>`<option value="${h}"${+c.stunde===h?' selected':''}>${String(h).padStart(2,'0')}:00 Uhr</option>`).join('')}</select>`,
+    checks:[{k:'auto',l:'Updates automatisch installieren',checked:!!c.auto}],ok:'Speichern'});
+  if(!v) return;
+  try{ const r=await fetch('paket.php?auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auto:!!v.auto,stunde:+v.stunde})}); const j=await r.json(); if(!j.ok) throw new Error(j.error||'Fehler'); autoUpd=j; toast(j.cfg.auto?'Automatische Updates an':'Automatische Updates aus'); }
+  catch(err){ if(err.message) toast(err.message,true); } renderPage(); });
 page.addEventListener('click',async e=>{
   if(e.target.closest('[data-updsuche]')){ updSuche={laeuft:true}; renderPage();
     try{ const r=await fetch('paket.php?update_suchen',{credentials:'same-origin'}); updSuche=await r.json(); }catch{ updSuche={ok:false,error:'Server nicht erreichbar'}; } renderPage(); return; }
@@ -313,6 +321,10 @@ function setSeite(k){
       sZeile('Neue Version',updSuche&&updSuche.ok&&updSuche.vergleich>0&&updSuche.neu.aenderungen.length?esc(updSuche.neu.aenderungen.slice(0,3).join(' · ')):'von github.com/mellingsammy/netzplan',
         !updSuche?'<span class="sub">noch nicht gesucht</span>':updSuche.laeuft?'<span class="sub">wird gesucht …</span>':!updSuche.ok?`<span class="warnt">${esc(updSuche.error)}</span>`:updSuche.vergleich>0?`${sTag(false,'Version '+esc(updSuche.neu.version)+' verfügbar')}`:sTag(true,'aktuell'),
         updSuche&&updSuche.ok&&updSuche.vergleich>0?sKnopf('data-updgh','Jetzt aktualisieren','primary'):sKnopf('data-updsuche','Nach Updates suchen','')),
+      autoUpd?sZeile('Automatisch aktualisieren',autoUpd.cfg.auto?'neue Versionen von GitHub werden nachts von selbst eingespielt':'aus – du spielst Updates selbst ein',
+        autoUpd.cfg.auto?`${sTag(true,'an')} täglich ${String(autoUpd.cfg.stunde).padStart(2,'0')}:00 Uhr`:'aus',sKnopf('data-updauto')):(ladeAutoUpd(),sZeile('Automatisch aktualisieren','','<span class="sub">wird geladen …</span>','')),
+      autoUpd&&autoUpd.status&&autoUpd.status.geprueft?sZeile('Zuletzt automatisch',autoUpd.status.meldung==='aktualisiert'?`von ${esc(autoUpd.status.von)} auf ${esc(autoUpd.status.nach)}`:'',
+        autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
       sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')),
       sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`)])+
       sMehr('Auf einen anderen Server umziehen',`<ol class="steps"><li>Hier den Installer herunterladen und unter <a href="#" data-setsec="backup">Sicherung</a> „Herunterladen“ wählen.</li><li>Auf dem neuen Server die Installer-Datei in einen leeren Web-Ordner legen und im Browser öffnen.</li><li>Im Einrichtungsassistenten „Sicherung einspielen“ wählen – Plan, Bilder und Konten sind dann wieder da.</li></ol>`);

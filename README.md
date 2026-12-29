@@ -55,7 +55,7 @@ Dann `http://<Server>/` im Browser öffnen.
 
 ## Updates
 
-Im Netzplan: **⚙ Einstellungen → Version & Update → Nach Updates suchen**. Plan, Konten und Einstellungen
+Im Netzplan: **⚙ Einstellungen → Version & Update → Nach Updates suchen** – oder dort **Automatisch aktualisieren** einschalten, dann spielt der Server neue Versionen nachts selbst ein. Plan, Konten und Einstellungen
 bleiben, das bisherige Programm wird vorher gesichert. Ohne Internet geht es mit „Update aus Datei“ und der
 Installer-Datei aus `dist/`.
 

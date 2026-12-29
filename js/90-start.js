@@ -185,4 +185,8 @@ function updateEinspielen(){
     try{ sessionStorage.setItem('np-update-ok',k.version); }catch{}
     location.reload(); };
   inp.click(); }
+/* Nach einem Update (auch automatisch in der Nacht): einmal zeigen, dass eine neue Version läuft */
+try{ const zuletzt=localStorage.getItem('np-version'), jetzt=KONTO&&KONTO.version;
+  if(jetzt&&zuletzt&&zuletzt!==jetzt&&!sessionStorage.getItem('np-update-ok')) setTimeout(()=>toast(`Netzplan läuft jetzt in Version ${jetzt} – was neu ist: ⚙ Einstellungen → Version & Update`),900);
+  if(jetzt) localStorage.setItem('np-version',jetzt); }catch{}
 try{ const v=sessionStorage.getItem('np-update-ok'); if(v){ sessionStorage.removeItem('np-update-ok'); setTimeout(()=>toast(`Update auf Version ${v} eingespielt`),600); } }catch{}

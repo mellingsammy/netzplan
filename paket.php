@@ -15,6 +15,20 @@ $ich = np_aktuell();
 if (!$ich || empty($ich['admin']) || np_qr_ist_sitzung()) { http_response_code(403); exit('Nur für Admins.'); }
 /* Update über die Einstellungen: Installer-Datei hochladen → prüfen → anzeigen → einspielen (die Datei wird nie ausgeführt) */
 $warteDatei = __DIR__ . '/daten/update-wartet.dat';
+/* Automatisch aktualisieren: Einstellung und Stand (das Einspielen macht tools/auto_update.py mit dem Scan) */
+if (isset($_GET['auto'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (!np_csrf_ok($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) { http_response_code(403); exit('{"ok":false,"error":"Sicherheits-Token fehlt"}'); }
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        $neu = ['auto' => !empty($in['auto']), 'stunde' => max(0, min(23, (int)($in['stunde'] ?? 4)))];
+        if ($neu['auto']) np_bestaetigung_noetig();
+        np_schreiben('update', $neu);
+        np_protokoll($ich['name'], 'Automatische Updates ' . ($neu['auto'] ? 'an (täglich ' . $neu['stunde'] . ' Uhr)' : 'aus'), true);
+    }
+    echo json_encode(['ok' => true, 'cfg' => array_merge(['auto' => false, 'stunde' => 4], np_lesen('update', [])), 'status' => np_lesen('update-status', [])], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 /* Nach Updates suchen (GitHub) und von dort einspielen */
 if (isset($_GET['update_suchen'])) {
     header('Content-Type: application/json; charset=utf-8');

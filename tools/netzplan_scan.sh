@@ -263,5 +263,8 @@ chmod 644 "$ZIEL/scan.json"
 # ---------- 6. Backup (⚙ Einstellungen → Daten): täglich automatisch oder auf Anforderung aus dem Browser ----------
 [ -n "$PY" ] && [ -f "$TOOLS/backup.py" ] && timeout 600 "$PY" "$TOOLS/backup.py" "$ZIEL" 2>/dev/null
 
+# ---------- 7. Automatische Updates (⚙ Einstellungen → Version & Update), nur wenn eingeschaltet, einmal am Tag ----------
+[ -n "$PY" ] && [ -f "$TOOLS/auto_update.py" ] && timeout 300 "$PY" "$TOOLS/auto_update.py" "$ZIEL" >/dev/null 2>&1
+
 [ "$1" = "--zeigen" ] && { echo "Online: $(wc -l < "$TMP/aktuell") Geräte  (IP | MAC | Name | Hersteller | Ping)"; while IFS='|' read -r ip mac name ping; do echo "$ip | $mac | ${name:--} | ${mac:+${VENDOR[$mac]}} | Ping $ping"; done < <(tr '\t' '|' < "$TMP/aktuell"); }
 exit 0

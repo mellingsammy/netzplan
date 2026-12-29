@@ -7,6 +7,7 @@ declare(strict_types=1);
 require __DIR__ . '/_konto.php';
 require __DIR__ . '/_passkey.php';
 require __DIR__ . '/_paket.php';
+np_nach_update();
 
 $k = np_aktuell();
 $einrichtung = np_lesen('einrichtung', []);
