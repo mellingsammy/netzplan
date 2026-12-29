@@ -1,11 +1,8 @@
 {
-  "version": "1.3.0",
+  "version": "1.3.1",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Aufräumen sucht für jede Linie einen sinnvollen Weg: kurz, wenig Ecken, keine Kreuzungen, gebündelt vom Switch",
-    "Linien von Hand verlegen: jedes Stück hat einen Griff – durch ein Gerät gezogen, sucht die Linie einen Weg über diese Stelle",
-    "Andocken: Linienende an eine andere Seite oder Stelle des Geräts ziehen",
-    "Von Hand gelegte Wege bleiben beim Aufräumen erhalten; „Zurücksetzen“ im Linienfenster",
-    "Handy: Zwei-Finger-Zoom, Auswahllisten in Fenstern, sicheres Update"
+    "Häkchen und Auswahlknöpfe erscheinen in der Hauptfarbe",
+    "Fenster am Handy ohne grauen Rand (Fußleiste stand über)"
   ]
 }

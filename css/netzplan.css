@@ -691,3 +691,8 @@ a.btn{display:inline-block;background:var(--panel);border:1px solid var(--line);
 .handle.y{cursor:ns-resize}
 .wend{fill:var(--accent);stroke:var(--panel);stroke-width:2.5;cursor:move}
 @media (hover:none){.handle{r:11px}.wend{transform-box:fill-box;transform-origin:center;transform:scale(1.4)}}
+/* Häkchen und Auswahlknöpfe in der Hauptfarbe statt in der Systemfarbe des Browsers */
+:root{accent-color:var(--accent)}
+/* Fenster: nie seitlich scrollen; am Handy (schmalerer Rand) die Fußleiste passend strecken */
+dialog.dlg{overflow-x:hidden}
+@media (max-width:860px){.dlgf .dlgfoot{margin:4px -14px -14px;padding:12px 14px}}
