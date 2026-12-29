@@ -10,7 +10,7 @@ require __DIR__ . '/_konto.php';
 
 // ---- Einstellungen ------------------------------------------------------
 $ALLOWED_NETS   = [];                       // optional fest zusätzlich erlaubt, z. B. ['10.8.0.0/24'] (VPN)
-// Sonst gilt, was im Netzplan unter ⚙ Einstellungen → Allgemein → „Bearbeiten erlaubt aus“ angehakt ist
+// Sonst gilt, was im Netzplan unter ⚙ Einstellungen → Erreichbarkeit → „Bearbeiten erlaubt aus“ angehakt ist
 // (Standard: das oberste Netz = Hauptnetz). Gibt es noch gar keine Netze, sind alle privaten Netze erlaubt.
 $PRIVATE_NETS   = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8'];
 $TRUSTED_PROXIES = ['127.0.0.1', '::1'];    // DSM-Reverse-Proxy: dann zählt die echte Client-IP aus X-Forwarded-For
@@ -90,7 +90,7 @@ $dir = __DIR__;
 $ip = client_ip($TRUSTED_PROXIES);
 $current = json_decode((string)@file_get_contents("$dir/netzplan.json"), true);
 if (!ip_allowed($ip, allowed_nets($current, $ALLOWED_NETS, $PRIVATE_NETS))) {
-    out(403, ['ok' => false, 'error' => "Speichern von $ip aus ist nicht erlaubt (Einstellungen → Allgemein → „Bearbeiten erlaubt aus“)"]);
+    out(403, ['ok' => false, 'error' => "Speichern von $ip aus ist nicht erlaubt (Einstellungen → Erreichbarkeit → „Bearbeiten erlaubt aus“)"]);
 }
 $action = $_GET['action'] ?? '';
 
@@ -239,6 +239,8 @@ if ($action === 'backup') {
         $teile = array_values(array_intersect(['plan', 'bilder', 'geheim', 'programm'], is_array($in['teile'] ?? null) ? $in['teile'] : []));
         if (!preg_match('/^netzplan-backup-\d{8}-\d{6}\.tar\.gz$/', $datei)) out(400, ['ok' => false, 'error' => 'Ungültige Sicherung']);
         if (!$teile) out(400, ['ok' => false, 'error' => 'Nichts zum Wiederherstellen ausgewählt']);
+        // Konten/Zugangsdaten und Programm zurückholen kann Rechte verschaffen (alte Konten, alte Programmstände) – nur Admins
+        if (array_intersect($teile, ['geheim', 'programm']) && empty($konto['admin'])) out(403, ['ok' => false, 'error' => 'Konten, Zugangsdaten und Programm darf nur ein Admin wiederherstellen.']);
         $anfrage['datei'] = $datei; $anfrage['teile'] = $teile;
     }
     if (file_put_contents("$dir/backup-anfrage.json", json_encode($anfrage)) === false) {

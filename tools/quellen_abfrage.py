@@ -379,6 +379,13 @@ def _snmp_v3_walk(host, port, q, geheim, base):
     user = q.get('user') or ''
     auth = (q.get('auth') or 'SHA').upper()
     priv = (q.get('priv') or 'AES').upper()
+    # Werte gehen als Argumente an snmpwalk: nur bekannte Verfahren, kein Benutzer mit Steuerzeichen
+    if auth not in ('SHA', 'MD5', 'SHA-224', 'SHA-256', 'SHA-384', 'SHA-512'):
+        raise ValueError(f'unbekanntes Auth-Verfahren „{auth[:20]}“')
+    if priv not in ('AES', 'DES', 'AES-192', 'AES-256', 'KEINE'):
+        raise ValueError(f'unbekannte Verschlüsselung „{priv[:20]}“')
+    if not user or re.search(r'[\x00-\x1f]', user):
+        raise ValueError('kein gültiger SNMPv3-Benutzer eingetragen')
     a, p = geheim(''), geheim('-priv') or geheim('')
     if priv == 'KEINE':
         cmd = [prog, '-v3', '-l', 'authNoPriv', '-u', user, '-a', auth, '-A', a]
@@ -405,7 +412,10 @@ def snmp(q, geheim):
     port = 161
     if ':' in host:
         host, port = host.rsplit(':', 1)
-        port = int(port)
+        port = int(port) if port.isdigit() else 0
+    # nur Rechnername oder IPv4 – beginnt nie mit „-“, sonst könnte snmpwalk die Adresse als Option lesen
+    if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})', host) or not 0 < port < 65536:
+        raise ValueError(f'„{host[:60]}“ ist keine gültige Adresse')
     v3 = str(q.get('version') or '2c') == '3'
     walk = (lambda b: _snmp_v3_walk(host, port, q, geheim, b)) if v3 else \
            (lambda b: _snmp_v2c_walk(host, port, geheim('') or 'public', b))

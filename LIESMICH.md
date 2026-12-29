@@ -52,7 +52,7 @@ Der Plan verrät den kompletten Aufbau deines Netzes. Deshalb:
 - **Lesen:** Der Ordner sollte nur aus dem LAN/VPN erreichbar sein. Die mitgelieferte `.htaccess` macht das,
   **wenn** die Web Station mit **Apache 2.4** läuft. Bei nginx gilt sie nicht – dann den Pfad im DSM-Reverse-Proxy
   bzw. in der Firewall für den Zugriff von außen sperren (oder nur über VPN aufrufen).
-- **Schreiben:** `save.php` akzeptiert nur Anfragen aus den Netzen, die unter ⚙ Einstellungen → Allgemein →
+- **Schreiben:** `save.php` akzeptiert nur Anfragen aus den Netzen, die unter ⚙ Einstellungen → Erreichbarkeit →
   „Bearbeiten erlaubt aus“ angehakt sind (Standard: das oberste Netz unter „Netze“). Ein VPN-Netz, aus dem du
   unterwegs bearbeiten willst, als Netz anlegen und dort anhaken – oder fest in `save.php` (`$ALLOWED_NETS`)
   eintragen. Die `.htaccess` (nur Apache) enthält das Netz für den Lesezugriff fest – bei einem anderen
@@ -114,7 +114,7 @@ im Bearbeiten-Modus ein (0 = nie). Eingetragene Geräte werden nie automatisch e
 Der Ordner lässt sich 1:1 auf einen anderen Webserver mit PHP kopieren (ohne `netzplan.json`,
 `quellen-geheim.php`, `scan.json`, `backups/` und `tools/seen.tsv` – die sind nur für dieses Netz).
 Beim ersten Öffnen erscheinen neutrale Beispieldaten; nach dem ersten Speichern gibt es die eigene `netzplan.json`.
-Anpassen: Netze (Reiter „Netze“), Datenquellen (⚙ Einstellungen), erlaubte Netze (⚙ Einstellungen → Allgemein),
+Anpassen: Netze (Reiter „Netze“), Datenquellen (⚙ Einstellungen), erlaubte Netze (⚙ Einstellungen → Erreichbarkeit),
 bei Apache die `.htaccess`, und den Scan als geplante Aufgabe einrichten (siehe oben).
 
 ## Backup
@@ -133,7 +133,7 @@ geändert, diese Nummer erhöhen – sonst zeigt der Browser eventuell noch die 
 Bei jeder Änderung auch `version.json` hochzählen (Version, Datum, Änderungen) – daraus entsteht der Installer.
 
 ## Darstellung
-⚙ Einstellungen → Allgemein → Darstellung: Hell/Dunkel/Automatisch (gilt pro Gerät/Browser), Hauptfarbe und Logo
+⚙ Einstellungen → Darstellung: Hell/Dunkel/Automatisch (gilt pro Gerät/Browser), Hauptfarbe und Logo
 (Kopfzeile, Browser-Tab, Ausdruck – gilt für alle). Die Anleitung zum Einrichten des Skripts steht unter
 ⚙ Einstellungen → Server-Skript.
 

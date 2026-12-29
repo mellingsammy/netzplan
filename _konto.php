@@ -491,3 +491,22 @@ function np_favicon(): string {
 }
 
 require_once __DIR__ . '/_mail.php';
+
+/* ---------- „Erreichbar aus“ auch hinter einem Reverse-Proxy durchsetzen ----------
+ * Die .htaccess lässt 127.0.0.1/::1 immer durch – sonst gingen Skripte auf dem Server nicht. Läuft davor ein
+ * Reverse-Proxy auf demselben Rechner (z. B. der von DSM), käme dadurch jede weitergeleitete Anfrage durch, auch
+ * aus dem Internet. Deshalb hier die echte Adresse aus X-Forwarded-For gegen die erlaubten Netze prüfen. */
+function np_erreichbar_pruefen(): void {
+    $direkt = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (PHP_SAPI === 'cli' || !in_array($direkt, ['127.0.0.1', '::1'], true) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) return;
+    $ip = np_ip();
+    if (in_array($ip, ['127.0.0.1', '::1'], true)) return;
+    $e = np_lesen('einrichtung', []);
+    $netze = (!empty($e['netze']) && is_array($e['netze'])) ? $e['netze'] : ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
+    foreach ($netze as $n) if (is_string($n) && np_ip_in_net($ip, $n)) return;
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    exit('Der Netzplan ist von hier aus nicht erreichbar.');
+}
+np_erreichbar_pruefen();

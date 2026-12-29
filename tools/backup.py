@@ -55,9 +55,14 @@ def ziel_pruefen(ziel):
     z = os.path.realpath(ziel)
     if z == ORDNER or z.startswith(ORDNER + os.sep):
         return False, 'Der Zielordner darf nicht im Netzplan-Ordner selbst liegen.', ''
+    # Die Sicherung enthält Konten und Passwörter und wird als root geschrieben: nie in einen Web-Ordner
+    # (dort wäre sie womöglich über den Browser abrufbar) und nie in Systemordner.
+    web = os.path.dirname(ORDNER)
+    if z == web or z.startswith(web + os.sep) or re.search(r'/(web|www|html|htdocs|public_html)(/|$)', z + '/'):
+        return False, 'Der Zielordner liegt in einem Web-Ordner – dort könnten die Sicherungen über den Browser abrufbar sein. Bitte einen Ordner außerhalb wählen, z. B. /volume1/Backup/Netzplan.', ''
+    if z == '/' or re.match(r'^/(etc|bin|sbin|usr|lib|lib64|boot|dev|proc|sys|run|root|var/lib|var/spool|var/run|var/log)(/|$)', z):
+        return False, f'„{z}“ ist ein Systemordner. Bitte einen eigenen Ordner für Sicherungen wählen, z. B. /volume1/Backup/Netzplan.', ''
     hinweis = ''
-    if '/web/' in z + '/':
-        hinweis = 'Der Zielordner liegt im Web-Ordner – die Sicherungen könnten über den Browser abrufbar sein. Besser einen Ordner außerhalb wählen.'
     try:
         os.makedirs(z, exist_ok=True)
         probe = os.path.join(z, '.netzplan-schreibtest')
@@ -188,6 +193,9 @@ def wiederherstellen(cfg, anfrage):
         raise ValueError('ungültiger Dateiname')
     if not teile:
         raise ValueError('nichts zum Wiederherstellen ausgewählt')
+    ok, fehler, _ = ziel_pruefen(cfg.get('ziel') or '')
+    if not ok:
+        raise ValueError(fehler)
     pfad = os.path.join(os.path.realpath(cfg.get('ziel') or '/nicht-da'), datei)
     if not os.path.isfile(pfad):
         raise ValueError(f'Die Sicherung {datei} gibt es im Zielordner nicht mehr')

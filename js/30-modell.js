@@ -90,16 +90,6 @@ function findDropSite(d,p){
 function setSite(d,sk){ if(siteOf(d)===sk) return; if(sk==='home') delete d.site; else d.site=sk; logEntry(`${d.name}: Standort → ${siteName(sk)}`); }
 async function addSite(){const n=(await uiPrompt('Name des neuen Standorts (z. B. Büro):')||'').trim(); if(!n) return null;
   const s={id:uid('s'),name:n}; data.sites.push(s); logEntry(`Standort angelegt: ${n}`); setDirty(true); return s.id;}
-/* VPN-Tunnel: geschwungene Linie von Kante zu Kante */
-function tunnelPath(A,B){
-  const dx=B.x-A.x, dy=B.y-A.y; let p0,p1,c0,c1;
-  if(Math.abs(dx)>=Math.abs(dy)){const s=Math.sign(dx)||1; p0={x:A.x+s*A.w/2,y:A.y}; p1={x:B.x-s*B.w/2,y:B.y};
-    const k=Math.max(40,Math.abs(p1.x-p0.x)*0.45); c0={x:p0.x+s*k,y:p0.y}; c1={x:p1.x-s*k,y:p1.y};}
-  else{const s=Math.sign(dy)||1; p0={x:A.x,y:A.y+s*A.h/2}; p1={x:B.x,y:B.y-s*B.h/2};
-    const k=Math.max(40,Math.abs(p1.y-p0.y)*0.45); c0={x:p0.x,y:p0.y+s*k}; c1={x:p1.x,y:p1.y-s*k};}
-  const mid={x:(p0.x+3*c0.x+3*c1.x+p1.x)/8,y:(p0.y+3*c0.y+3*c1.y+p1.y)/8};
-  return {d:`M${p0.x} ${p0.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${p1.x} ${p1.y}`,mid};
-}
 /* VPN-Tunnel als Röhre entlang eines rechtwinkligen Weges mit runden Ecken (so kann er Geräten ausweichen) */
 function roundD(pts,r=16){
   let d=`M${pts[0].x} ${pts[0].y}`;

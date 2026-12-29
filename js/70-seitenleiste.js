@@ -18,12 +18,6 @@ function ifPick(l,d){ /* Auswahl direkt in der Verbindungsliste eines Geräts mi
   const cur=linkIf(l,d);
   return `<select class="lifsel" data-lif="${esc(l.id)}" title="An welchem Anschluss von ${esc(d.name)}?">${ifacesOf(d).map(i=>`<option value="${esc(i.id)}"${i.id===cur?' selected':''}>${esc(ifName(d,i)||'Anschluss')}</option>`).join('')}</select>`;
 }
-function fieldInput(f,label,kind,val,ph){
-  const p=ph?` placeholder="${esc(ph)}"`:'';
-  if(kind==='area') return `<div class="field"><label>${label}</label><textarea data-f="${f}"${p}>${esc(val)}</textarea></div>`;
-  const t=kind==='date'?'date':kind==='number'?'number':kind==='url'?'url':'text';
-  return `<div class="field"><label>${label}</label><input type="${t}" data-f="${f}" class="${kind==='mono'?'mono':''}" value="${esc(val)}"${p}></div>`;
-}
 function renderSide(){
   if(!sel) return side.innerHTML=edit&&msel.size>1&&(view==='topo'||view==='plan')?mselHTML():overviewHTML();
   if(sel.t==='dev'){const d=dev(sel.id); if(!d){sel=null;return renderSide();} side.innerHTML=edit?devEditHTML(d):devViewHTML(d); if(edit) side.querySelectorAll('textarea.iv').forEach(ivGrow);}
@@ -153,9 +147,6 @@ function typePickerHTML(d){
 }
 /* Platzhalter für IP-Felder aus dem Hauptnetz, z. B. „192.168.1.x“ */
 function ipPh(){const c=cidr((data.nets&&data.nets[0]||{}).subnet); return c?numIp(c.base).split('.').slice(0,3).join('.')+'.x':'z. B. 192.168.1.20';}
-function netPick(d,i,key){ if(data.nets.length<2&&!(key==='main'?d.ifnet:i.net)) return '';
-  const cur=key==='main'?d.ifnet:i.net, auto=i.ip?netOfIp(i.ip):null;
-  return `<div class="field"><label>Netz${(d.extra||[]).length?' dieses Anschlusses':''}</label><select data-ifnet="${esc(key)}"><option value="">automatisch${auto?' ('+esc(netLabel(auto))+')':' (keins)'}</option>${data.nets.map(n=>`<option value="${esc(n.id)}"${cur===n.id?' selected':''}>${esc(netLabel(n))}</option>`).join('')}</select></div>`;}
 /* geöffnete/geschlossene Abschnitte der Seitenleiste merken (sonst klappt alles beim Neuzeichnen zurück) */
 const OPENSTATE={};
 side.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.okey; if(k) OPENSTATE[k]=e.target.open;},true);

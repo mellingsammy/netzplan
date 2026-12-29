@@ -2,7 +2,6 @@
 "use strict";
 /* ---------- Mehrfachauswahl (Bearbeiten): Shift + Rahmen, Strg + Klick, Knopf fürs Handy ---------- */
 let msel=new Set(), selMode=false;
-const posOf=d=>view==='plan'?d.fpos:d.pos;
 function mselSync(){ if(msel.size===1){const only=[...msel][0]; msel.clear(); select({t:'dev',id:only});} else {sel=null; renderCanvas(); renderSide();} }
 function clearMsel(){ if(!msel.size) return; msel.clear(); renderCanvas(); renderSide(); }
 function moveDevs(ids,dx,dy){ /* verschiebt Geräte (Topologie: samt VMs), im Grundriss auch Kabelknicke zwischen zwei bewegten Geräten */

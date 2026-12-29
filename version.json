@@ -1,8 +1,11 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Automatisch aktualisieren: neue Versionen werden auf Wunsch nachts von selbst eingespielt (Version & Update)",
-    "Nach einem Update zeigt der Netzplan beim nächsten Öffnen die neue Version an"
+    "Sicherheit: Konten, Passwörter und Programmdateien kann nur noch ein Admin aus einer Sicherung zurückholen",
+    "Sicherheit: Sicherungen lassen sich nicht mehr in Web- oder Systemordnern ablegen",
+    "Sicherheit: „Erreichbar aus“ gilt jetzt auch, wenn ein Reverse-Proxy davor läuft",
+    "Sicherheit: Eingaben für SNMP-Datenquellen werden strenger geprüft",
+    "Aufgeräumt: nicht mehr benutzter Code entfernt"
   ]
 }

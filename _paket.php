@@ -62,10 +62,10 @@ function np_htaccess_text(array $netze): string {
     $req = implode("\n", array_map(fn($n) => "    Require ip $n", $netze));
     return <<<HT
 # Netzplan – Zugriffsregeln (Apache 2.4). Wird vom Netzplan erzeugt (Einrichtung bzw. Update) – Netze ändern unter
-# ⚙ Einstellungen → Allgemein → „Erreichbar aus“, nicht hier von Hand (wird sonst beim nächsten Update überschrieben).
+# ⚙ Einstellungen → Erreichbarkeit → „Erreichbar aus“, nicht hier von Hand (wird sonst beim nächsten Update überschrieben).
 <RequireAny>
 $req
-    # Reverse Proxy auf demselben Server (HTTPS) – der Proxy selbst sollte nur das eigene Netz hereinlassen
+    # Reverse Proxy auf demselben Server (HTTPS) – die echte Adresse prüft der Netzplan zusätzlich selbst (X-Forwarded-For)
     Require ip 127.0.0.1 ::1
 </RequireAny>
 

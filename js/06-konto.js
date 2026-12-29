@@ -95,19 +95,7 @@ async function passkeyNeu(){
     toast('Passkey hinzugefügt'); KONTO.pkAnzahl=(KONTO.pkAnzahl||0)+1; meinKonto=null; if(view==='settings') renderPage();
   }catch(e){ toast(e.message,true); } }
 function pkGeraet(){ const u=navigator.userAgent; return /Android/.test(u)?'Android-Handy':/iPhone|iPad/.test(u)?'iPhone/iPad':/Windows/.test(u)?'Windows-PC':/Mac/.test(u)?'Mac':'Passkey'; }
-function passkeysHTML(P){
-  if(!(KONTO.passkey&&location.protocol==='https:')) return `<div class="setcard zk"><div class="zkopf"><b>Passkeys</b></div><p class="sub" style="margin:0">Passkeys (Anmelden mit Fingerabdruck, Gesicht oder PIN statt Passwort und Code) gehen nur über die HTTPS-Adresse des Netzplans (z. B. https://netzplan.beispiel.de).</p></div>`;
-  return `<div class="setcard zk"><div class="zkopf"><b>Passkeys</b><button class="link" data-pk="neu">＋ Passkey hinzufügen</button></div>
-    <p class="sub" style="margin:0 0 8px">Mit einem Passkey meldest du dich ohne Passwort und Code an – Handy, Windows Hello oder Passwort-Manager bestätigen per Fingerabdruck, Gesicht oder PIN.</p>
-    ${(P||[]).length?`<div class="tblwrap kt"><table class="iptbl"><thead><tr><th>Name</th><th>Hinzugefügt</th><th>Zuletzt benutzt</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(new Date(p.erstellt*1000).toLocaleDateString('de-DE'))}</td><td>${p.zuletzt?esc(agoTxt(p.zuletzt)):'<span class="sub">noch nie</span>'}</td><td class="acts"><button data-pk="ren" data-pkid="${esc(p.id)}">Umbenennen</button> <button class="danger" data-pk="del" data-pkid="${esc(p.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">Noch keiner.</p>'}</div>`; }
-page.addEventListener('click',async e=>{ const b=e.target.closest('[data-pk]'); if(!b) return; const a=b.dataset.pk;
-  if(a==='neu') return passkeyNeu();
-  const p=(meinKonto&&meinKonto.passkeys||[]).find(x=>x.id===b.dataset.pkid); if(!p) return;
-  try{
-    if(a==='del'){ if(!await uiConfirm(`Passkey „${p.name}“ löschen? Damit kann man sich nicht mehr anmelden – im Passwort-Manager bzw. am Gerät kannst du ihn danach auch entfernen.`)) return; await pkApi('loeschen',{id:p.id}); toast('Passkey gelöscht'); }
-    if(a==='ren'){ const n=await uiPrompt('Neuer Name:',p.name,{title:'Passkey umbenennen'}); if(!n||!n.trim()) return; await pkApi('umbenennen',{id:p.id,name:n.trim()}); }
-    meinKonto=null; renderPage();
-  }catch(err){ toast(err.message,true); } });
+page.addEventListener('click',e=>{ const b=e.target.closest('[data-pk="neu"]'); if(b) passkeyNeu(); });
 function meinKontoHTML(teil='konto'){ const T=teil==='anmeldung'?'Anmeldung':'Mein Konto';
   if(!meinKonto){ ladeMeinKonto(); return sKopf(T)+'<p class="sub">Wird geladen …</p>'; }
   if(meinKonto.fehler) return sKopf(T)+`<div class="errbox">${esc(meinKonto.fehler)}</div>`;
@@ -175,18 +163,6 @@ page.addEventListener('click',async e=>{
   if(!v||!v.name.trim()||v.name.trim()===x.name) return;
   try{ if(pk) await pkApi('umbenennen',{id:x.id,name:v.name.trim()}); else await kontoApi('totp_umbenennen',{id:x.id,name:v.name.trim()}); toast('Gespeichert'); meinKonto=null; renderPage(); }catch(err){ toast(err.message,true); } });
 
-/* Code-Apps: mehrere möglich (z. B. Handy und Passwort-Manager) – jede einzelne gilt als zweiter Faktor */
-function totpsHTML(T){
-  return `<div class="setcard zk"><div class="zkopf"><b>Code-Apps</b><button class="link" data-ka="totp">＋ Code-App hinzufügen</button></div>
-    <p class="sub" style="margin:0 0 8px">Der 6-stellige Code ist der Ersatzweg, falls kein Passkey zur Hand ist. Du kannst mehrere Code-Apps eintragen, z. B. auf dem Handy und im Passwort-Manager – jede gilt. Mindestens eine muss bleiben.</p>
-    ${T.length?`<div class="tblwrap kt"><table class="iptbl"><thead><tr><th>Name</th><th>Hinzugefügt</th><th>Zuletzt benutzt</th><th></th></tr></thead><tbody>${T.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td>${t.erstellt?esc(new Date(t.erstellt*1000).toLocaleDateString('de-DE')):'—'}</td><td>${t.zuletzt?esc(agoTxt(t.zuletzt)):'<span class="sub">noch nie</span>'}</td><td class="acts"><button data-tt="ren" data-ttid="${esc(t.id)}">Umbenennen</button> ${T.length>1?`<button class="danger" data-tt="del" data-ttid="${esc(t.id)}">Löschen</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">Keine.</p>'}</div>`; }
-page.addEventListener('click',async e=>{ const b=e.target.closest('[data-tt]'); if(!b) return;
-  const t=(meinKonto&&meinKonto.totps||[]).find(x=>x.id===b.dataset.ttid); if(!t) return;
-  try{
-    if(b.dataset.tt==='del'){ if(!await uiConfirm(`Code-App „${t.name}“ löschen? Ihre Codes gelten danach nicht mehr – den Eintrag in der App kannst du dann auch entfernen.`)) return; await kontoApi('totp_loeschen',{id:t.id}); toast('Code-App gelöscht'); }
-    else { const n=await uiPrompt('Neuer Name:',t.name,{title:'Code-App umbenennen'}); if(!n||!n.trim()) return; await kontoApi('totp_umbenennen',{id:t.id,name:n.trim()}); }
-    meinKonto=null; renderPage();
-  }catch(err){ toast(err.message,true); } });
 /* Passwort-Regeln – gleich wie np_passwort_luecken in _konto.php */
 const PW_MIN=12, PW_LEICHT=['passwort','password','netzplan','qwertz','qwerty','asdfgh','yxcvb','123456','234567','345678','456789','987654','654321','abcdef','admin','willkommen','letmein','iloveyou'];
 function pwRegeln(p,name){ const k=p.toLowerCase(), n=(name||'').trim().toLowerCase(), leicht=/(.)\1\1\1/u.test(p)||PW_LEICHT.some(w=>k.includes(w));
@@ -316,17 +292,9 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-mv]'); 
   try{ mailVorl.vorlagen=(await kontoApi('mail_vorlage_speichern',{art:k,...r})).vorlagen; toast('Gespeichert'); renderPage(); }catch(err){ toast(err.message,true); }
 });
 
-/* ---------- Einstellungen → Allgemein: aus welchen Netzen der Webserver den Netzplan überhaupt ausliefert (.htaccess) ---------- */
+/* ---------- Einstellungen → Erreichbarkeit: aus welchen Netzen der Webserver den Netzplan überhaupt ausliefert (.htaccess) ---------- */
 let zugriffCfg=null;
 async function ladeZugriff(){ try{ zugriffCfg=await kontoApi('zugriff_laden'); }catch(e){ zugriffCfg={fehler:e.message}; } if(view==='settings'&&setSec==='zugriff') renderPage(); }
-function zugriffHTML(){
-  const H='<h3 class="sec"><span>Erreichbar aus</span><button class="link" data-zg="1">Ändern</button></h3><div class="setcard">';
-  if(!zugriffCfg){ ladeZugriff(); return H+'<p class="sub" style="margin:0">Wird geladen …</p></div>'; }
-  if(zugriffCfg.fehler) return H+`<div class="errbox">${esc(zugriffCfg.fehler)}</div></div>`;
-  return H+`<p class="sub" style="margin:0 0 8px">Nur Geräte aus diesen Netzen bekommen den Netzplan überhaupt zu sehen – alle anderen „Zugriff verweigert“ (auch die Anmeldeseite).</p>
-    <div>${zugriffCfg.netze.map(n=>`<span class="tag mono" style="margin:0 6px 4px 0">${esc(n)}</span>`).join('')}</div>
-    <p class="sub" style="margin:8px 0 0;font-size:12px">Deine Adresse: <span class="mono">${esc(zugriffCfg.ip)}</span>${zugriffCfg.apache?'':' · Hinweis: Der Webserver scheint die .htaccess nicht zu beachten (z. B. nginx) – dann wirkt diese Einstellung nicht.'}</p></div>`;
-}
 page.addEventListener('click',async e=>{ if(!e.target.closest('[data-zg]')||!zugriffCfg||zugriffCfg.fehler) return;
   const v=await uiDialog({title:'Erreichbar aus',fields:[{k:'netze',l:'Netze, eins pro Zeile',type:'textarea',rows:4,value:zugriffCfg.netze.join('\n'),ph:'192.168.1.0/24',hint:'z. B. das Heimnetz und ein VPN wie 10.8.0.0/24. Damit du dich nicht aussperrst, muss deine eigene Adresse in einem der Netze liegen.'}],ok:'Speichern'});
   if(!v) return;

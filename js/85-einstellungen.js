@@ -159,7 +159,6 @@ async function deleteSrc(q){ if(!q||!await uiConfirm(`Datenquelle „${q.name}�
   data.meta.sources=(data.meta.sources||[]).filter(x=>x!==q); if(srcDlg&&srcDlg.open) srcDlg.close();
   for(const sid of new Set(srcT(q.type).fields.filter(f=>f.kind==='secret').map(f=>f.sid||''))) if(hasSecret(q,sid)) await setSecret(q.id+sid,'');
   logEntry(`Datenquelle gelöscht: ${q.name}`); await commitSettings(`„${q.name}“ gelöscht`); renderPage();}
-page.addEventListener('keydown',e=>{ const c=e.target.closest&&e.target.closest('.srccard'); if(c&&e.target===c&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); c.querySelector('button[data-srcedit]')?.click();} });
 /* ---------- Backup: Ziel auf dem Server, täglich automatisch, manuell, Versionen, Status ---------- */
 const bkCfg=()=>({ziel:'',taeglich:false,stunde:3,behalten:14,geheim:true,...(data.meta.backup||{})});
 function bkPfadFehler(z){ if(!z) return ''; if(/^[A-Za-z]:|\\/.test(z)||z.includes('\\')) return 'Das ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /volume1/Backup/Netzplan – sonst klappt die Sicherung nicht, wenn der PC aus ist.'; if(!z.startsWith('/')) return 'Bitte den vollständigen Pfad auf dem Server angeben, beginnend mit „/“, z. B. /volume1/Backup/Netzplan.'; return ''; }
@@ -193,7 +192,7 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkx]');
   if(x==='geheim'){ const v=await uiDialog({title:'Passwörter mitsichern',text:'Sollen die Passwörter der Datenquellen (FRITZ!Box, UniFi, SNMP) mit in die Sicherung? Ohne sie musst du sie nach einem Umzug oder einer Wiederherstellung neu eintragen.',checks:[{k:'geheim',l:'Passwörter mitsichern',checked:c.geheim}],ok:'Speichern'});
     if(!v) return; neu={geheim:!!v.geheim}; txt=`Passwörter mitsichern ${neu.geheim?'an':'aus'}`; }
   if(!neu) return; data.meta.backup={...c,...neu}; logEntry('Backup: '+txt); await commitSettings('Sicherung geändert'); renderPage(); });
-const BK_TEILE={plan:'Plan-Daten',bilder:'Bilder',geheim:'Passwörter',programm:'Programm'};
+const BK_TEILE={plan:'Plan-Daten',bilder:'Bilder',geheim:'Konten und Passwörter',programm:'Programm'};
 function restoreHTML(mb){ const s=bkStatus||{}, L=Array.isArray(s.liste)?s.liste:[], w=s.wiederherstellung;
   const res=w?(w.ok?`<div class="okbox">✓ ${esc(agoTxt(w.zeit))} wiederhergestellt aus <span class="mono">${esc(w.datei)}</span>: ${w.teile.map(t=>esc(BK_TEILE[t]||t)).join(', ')}. Der Stand davor liegt als <span class="mono">${esc(w.sicherung_vorher||'')}</span> im Zielordner.</div>`
     :`<div class="errbox">✗ Wiederherstellen ${esc(agoTxt(w.zeit))} fehlgeschlagen: ${esc(w.fehler||'unbekannter Fehler')}</div>`):'';
@@ -207,8 +206,8 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkrest]
     text:`Sicherung vom ${new Date(x.zeit*1000).toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'})}. Was soll zurückgeholt werden?`,
     checks:[{k:'plan',l:'Plan-Daten',hint:'Geräte, Verbindungen, Netze, Einstellungen',checked:has('plan'),disabled:!has('plan')},
       {k:'bilder',l:'Bilder',hint:'Fotos, Grundrisse, Logo – gehören zu den Plan-Daten',checked:has('bilder'),disabled:!has('bilder')},
-      {k:'geheim',l:'Passwörter der Datenquellen',hint:has('geheim')?'ersetzt die jetzt gespeicherten':'nicht in dieser Sicherung',disabled:!has('geheim')},
-      {k:'programm',l:'Programmdateien',hint:'Seite, Skripte – nur nötig, wenn das Programm selbst kaputt ist',disabled:!has('programm')}],
+      {k:'geheim',l:'Konten und Passwörter',hint:!KONTO.admin?'nur für Admins':has('geheim')?'Konten, Mail-Einstellungen und Passwörter der Datenquellen – ersetzt die jetzigen':'nicht in dieser Sicherung',disabled:!has('geheim')||!KONTO.admin},
+      {k:'programm',l:'Programmdateien',hint:!KONTO.admin?'nur für Admins':'Seite, Skripte – nur nötig, wenn das Programm selbst kaputt ist',disabled:!has('programm')||!KONTO.admin}],
     html:'<p class="sub" style="margin:4px 0 0">Läuft beim nächsten Lauf des Skripts auf dem Server (spätestens nach 10 Minuten). Ungespeicherte Änderungen hier im Browser gehen dabei verloren.</p>',
     check:v=>Object.keys(BK_TEILE).some(k=>v[k])?null:{_checks:'Bitte mindestens einen Teil auswählen.'}});
   if(!v) return; const teile=Object.keys(BK_TEILE).filter(k=>v[k]);
@@ -474,20 +473,8 @@ page.addEventListener('dragend',()=>{netDrag=null; page.querySelectorAll('tr.dra
 page.addEventListener('dragend',()=>{swDrag=null; page.querySelectorAll('.dragging,.dropabove,.dropbelow').forEach(x=>x.classList.remove('dragging','dropabove','dropbelow'));});
 page.addEventListener('change',e=>{
   if(e.target.id==='freeCb'){showFree=e.target.checked;renderPage();return;}
-  if(e.target.dataset.bkf){ const k=e.target.dataset.bkf, c=bkCfg(); let v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();
-    if(k==='stunde') v=Math.max(0,Math.min(23,+v||0)); if(k==='behalten') v=Math.max(1,Math.min(365,parseInt(v,10)||14));
-    if(c[k]===v) return; c[k]=v; data.meta.backup=c;
-    logEntry(`Backup: ${({ziel:'Zielordner',taeglich:'täglich',stunde:'Uhrzeit',behalten:'Versionen',geheim:'Passwörter mitsichern'})[k]} ${typeof v==='boolean'?(v?'an':'aus'):v}`);
-    commitSettings('Backup-Einstellung geändert'); renderPage(); return; }
-  if(e.target.dataset.setf==='title'){const v=e.target.value.trim()||'Netzplan'; if(v!==data.meta.title){logEntry(`Titel: ${data.meta.title} → ${v}`); data.meta.title=v; $('#title').textContent=v; document.title=v; commitSettings('Titel geändert');} renderSide(); return;}
-  if(e.target.dataset.setf==='homeName'){const v=e.target.value.trim(); if(v!==(data.meta.homeName||'')){logEntry(`Hauptstandort: ${data.meta.homeName||'Zuhause'} → ${v||'Zuhause'}`); if(v) data.meta.homeName=v; else delete data.meta.homeName; commitSettings('Name des Hauptstandorts geändert'); renderCanvas();} renderSide(); return;}
-  if(e.target.dataset.editnet){const cur=Array.isArray(data.meta.editNets)?data.meta.editNets.slice():[data.nets[0]&&data.nets[0].id], id=e.target.dataset.editnet;
-    const nxt=e.target.checked?[...new Set([...cur,id])]:cur.filter(x=>x!==id);
-    if(!nxt.filter(x=>netById(x)).length){toast('Mindestens ein Netz muss erlaubt bleiben',true); e.target.checked=true; return;}
-    data.meta.editNets=nxt; logEntry(`Bearbeiten erlaubt aus: ${nxt.map(x=>(netById(x)||{}).name).filter(Boolean).join(', ')}`); commitSettings('Erlaubte Netze geändert'); renderPage(); return;}
   if(e.target.dataset.srcon){const q=(data.meta.sources||[]).find(x=>x.id===e.target.dataset.srcon); if(!q) return; if(e.target.checked) delete q.enabled; else q.enabled=false;
     logEntry(`Datenquelle ${q.name}: ${e.target.checked?'aktiv':'abgeschaltet'}`); commitSettings(`„${q.name}“ ${e.target.checked?'aktiviert':'abgeschaltet'}`); renderPage(); return;}
-  if('forget' in e.target.dataset){const v=Math.max(0,Math.min(3650,parseInt(e.target.value,10)||0)); if(v!==forgetDays()){data.meta.forgetDays=v; logEntry(`Unbekannte Geräte vergessen nach: ${v?v+' Tagen':'nie'}`); setDirty(true);} renderPage(); renderSide(); return;}
   const nf=e.target.dataset.netf; if(nf){const [id,f]=nf.split(':'), n=netById(id); if(!n) return;
     let v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();
     if(f==='vlan'&&v!==''&&!(/^\d+$/.test(v)&&+v>=1&&+v<=4094)){toast('VLAN-ID muss zwischen 1 und 4094 liegen',true); e.target.value=n.vlan||''; return;}
