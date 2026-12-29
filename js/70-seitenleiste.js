@@ -18,6 +18,24 @@ function ifPick(l,d){ /* Auswahl direkt in der Verbindungsliste eines Geräts mi
   const cur=linkIf(l,d);
   return `<select class="lifsel" data-lif="${esc(l.id)}" title="An welchem Anschluss von ${esc(d.name)}?">${ifacesOf(d).map(i=>`<option value="${esc(i.id)}"${i.id===cur?' selected':''}>${esc(ifName(d,i)||'Anschluss')}</option>`).join('')}</select>`;
 }
+/* Neu starten über eine Datenquelle: FRITZ!Box selbst (TR-064) oder ein vom UniFi-Server verwaltetes Gerät – nur Admins */
+function neustartWeg(d){
+  if(!KONTO.admin||KONTO.qr||!d) return null;
+  const hostIp=h=>String(h||'').replace(/^\w+:\/\//,'').split('/')[0].replace(/:\d+$/,'');
+  for(const e of infoFor(d)){ const q=(data.meta.sources||[]).find(x=>x.id===e.quelle); if(!q||q.enabled===false||e.art!=='geraet') continue;
+    const typ=q.type||'fritzbox';
+    if(typ==='fritzbox'&&e.ip&&e.ip===hostIp(q.host)) return {q,e,typ};
+    if(typ==='unifi'&&e.mac) return {q,e,typ}; }
+  return null;
+}
+async function devNeustart(d){
+  const w=neustartWeg(d); if(!w) return;
+  const folge=w.typ==='fritzbox'?'Internet, WLAN und Telefon sind dabei ein paar Minuten weg – auch für dich, falls du gerade darüber verbunden bist.':'Geräte, die darüber verbunden sind, verlieren kurz die Verbindung.';
+  if(!await uiDialog({title:`${d.name} neu starten?`,text:`Der Neustart läuft über die Datenquelle „${w.q.name||w.typ}“ und dauert meist 1–3 Minuten. ${folge}`,ok:'Neu starten',danger:true})) return;
+  try{ const r=await fetch('aktion.php?geraet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quelle:w.q.id,mac:w.e.mac||'',ip:w.e.ip||'',name:d.name})});
+    const j=await r.json(); if(!j.ok) throw new Error(j.error||'Fehler'); toast(`${d.name} wird neu gestartet`); }
+  catch(err){ if(err.message) toast(err.message,true); }
+}
 function renderSide(){
   if(!sel) return side.innerHTML=edit&&msel.size>1&&(view==='topo'||view==='plan')?mselHTML():overviewHTML();
   if(sel.t==='dev'){const d=dev(sel.id); if(!d){sel=null;return renderSide();} side.innerHTML=edit?devEditHTML(d):devViewHTML(d); if(edit) side.querySelectorAll('textarea.iv').forEach(ivGrow);}
@@ -128,7 +146,8 @@ function devViewHTML(d){
   h+=`<h3 class="sec"><span>Verbindungen · ${cs.length}</span></h3>`+(cs.length?cs.map(c=>`<div class="conn" data-sel-link="${esc(c.l.id)}"><span class="sw ${esc(c.l.kind)}"></span><span style="flex:1">${esc(c.other.name)}${isAlt(c.l)?' <span class="sub">(wechselnd)</span>':''}${hideReason(c.other)?' <span class="sub">(ausgeblendet)</span>':''}${(d.extra||[]).length?` <span class="sub">über ${esc(linkIfName(c.l,d))}</span>`:''}${c.l.checked?'':' <span style="color:var(--warn)">(ungeprüft)</span>'}</span><span class="sub">${c.myPort?'Port '+esc(c.myPort):''}${c.myPort&&c.otherPort?' → ':''}${c.otherPort?esc(c.otherPort):''}</span></div>`).join(''):'<p class="sub">Keine.</p>');
   if(d.notes) h+=`<h3 class="sec"><span>Notizen</span></h3><div class="notes">${esc(d.notes)}</div>`;
   /* Ausfall */
-  h+=`<div class="btns"><button class="ghost" data-act="hideDev">${d[HK()]?'Wieder einblenden':(view==='plan'?'Im Grundriss ausblenden':'In der Topologie ausblenden')}</button><button class="ghost" data-act="fail">${fail===d.id?'Ausfall-Simulation beenden':'Was fällt aus, wenn das weg ist?'}</button></div>`;
+  const ns=neustartWeg(d);
+  h+=`<div class="btns">${ns?`<button class="ghost" data-act="devNeustart">Neu starten</button>`:''}<button class="ghost" data-act="hideDev">${d[HK()]?'Wieder einblenden':(view==='plan'?'Im Grundriss ausblenden':'In der Topologie ausblenden')}</button><button class="ghost" data-act="fail">${fail===d.id?'Ausfall-Simulation beenden':'Was fällt aus, wenn das weg ist?'}</button></div>`;
   if(fail===d.id){const a=[...affectedBy(d.id)].filter(x=>x!==d.id).map(dev).filter(Boolean);
     h+=`<div class="warnbox">${a.length?`Ohne <b>${esc(d.name)}</b> sind <b>${a.length}</b> Geräte nicht mehr erreichbar: ${a.map(x=>esc(x.name)).join(', ')}`:`Wenn <b>${esc(d.name)}</b> ausfällt, sind keine anderen Geräte betroffen.`}</div>`;}
   return h;
@@ -421,6 +440,7 @@ side.addEventListener('click',async e=>{
   if(act==='delDev') deleteDevice(sel.id);
   if(act==='resetFpts'){const l=link(sel.id); delete l.fpts; setDirty(true); renderCanvas(); renderSide();}
   if(act==='hideDev') setHidden(dev(sel.id),!dev(sel.id)[HK()]);
+  if(act==='devNeustart'){ devNeustart(dev(sel.id)); return; }
   if(act==='delLink') deleteLink(sel.id);
   if(act==='linkFrom'){setLinkFrom(linkFrom===sel.id?null:sel.id); renderSide(); if(linkFrom){const s=side.querySelector('[data-nl=to]'); s&&s.scrollIntoView({block:'center',behavior:'smooth'});} return;}
   if(act==='nlCancel'){setLinkFrom(null); renderSide(); return;}

@@ -137,6 +137,7 @@ rm -f /tmp/netzplan-installer.php
 chown -R www-data:www-data /var/www/html
 echo '*/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' > /etc/cron.d/netzplan
 systemctl enable -q --now cron apache2
+bash /var/www/html/tools/eigener_server.sh >/dev/null   # eigener Container/VM: Neustart und Herunterfahren aus dem Netzplan erlauben
 systemctl restart apache2
 (bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1 &)
 EOF

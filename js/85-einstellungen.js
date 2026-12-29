@@ -327,7 +327,7 @@ function setSeite(k){
         autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
       KONTO.admin?sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
-      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
+      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+serverKarteHTML()+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
   return sKopf('Änderungen','Alle Änderungen am Netzplan, neueste oben.')+logHTML();
 }
 function updatesHTML(){
@@ -514,6 +514,24 @@ async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
   try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(view==='settings'&&setSec==='scan') renderPage();}}catch{} }
 /* ---------- Installation: Anleitungen für alle Wege an einer Stelle ---------- */
 const NP_REPO='https://github.com/mellingsammy/netzplan', NP_PROXMOX=`bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"`;
+/* Server neu starten / herunterfahren – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh), nur Admins */
+let srvBefehl=null;
+async function ladeSrvBefehl(){ srvBefehl={laedt:true}; try{ const r=await fetch('aktion.php?server'); srvBefehl=await r.json(); }catch{ srvBefehl={ok:false}; } if(setSec==='version') renderPage(); }
+function serverKarteHTML(){
+  if(!KONTO.admin||KONTO.qr) return '';
+  if(!srvBefehl){ ladeSrvBefehl(); return ''; }
+  if(!srvBefehl.ok||!srvBefehl.moeglich) return '';
+  return sKarte([sZeile('Neu starten','der Netzplan ist dabei etwa eine Minute nicht erreichbar','',sKnopf('data-srvbef="neustart"','Neu starten','')),
+    sZeile('Herunterfahren','danach ist der Netzplan aus, bis du den Container bzw. die VM in Proxmox wieder startest','',sKnopf('data-srvbef="aus"','Herunterfahren','danger'))],'Server');
+}
+page.addEventListener('click',async e=>{ const b=e.target.closest('[data-srvbef]'); if(!b) return; const art=b.dataset.srvbef;
+  const ok=await uiDialog({title:art==='aus'?'Server herunterfahren?':'Server neu starten?',
+    text:art==='aus'?'Der Container bzw. die VM wird ausgeschaltet. Der Netzplan ist danach nicht mehr erreichbar – wieder einschalten geht nur in Proxmox (Start).':'Der Server startet neu. Nach etwa einer Minute ist der Netzplan wieder da – die Seite bitte dann neu laden.',
+    ok:art==='aus'?'Herunterfahren':'Neu starten',danger:true});
+  if(!ok) return;
+  try{ const r=await fetch('aktion.php?server',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({art})}); const j=await r.json(); if(!j.ok) throw new Error(j.error||'Fehler');
+    toast(art==='aus'?'Server wird heruntergefahren …':'Server startet neu – in einer Minute die Seite neu laden'); }
+  catch(err){ if(err.message) toast(err.message,true); } });
 function installHTML(){
   const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what||'Befehl')}">Kopieren</button></div>`;
   const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
@@ -529,7 +547,7 @@ function installHTML(){
       <li>In Proxmox links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</li>
       <li>Diese Zeile einfügen und Enter drücken:${box(NP_PROXMOX)}</li>
       <li>Das Skript fragt nacheinander: <b>Container oder VM</b> (Container reicht, ist kleiner und schneller), <b>ID</b> und <b>Name</b> (die Vorschläge passen meist), <b>Root-Passwort</b> (zweimal – damit meldest du dich später an der Konsole an), <b>Bridge</b> (das Netz, dessen Geräte der Netzplan sehen soll), <b>feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP, optional <b>VLAN</b>, dann <b>Speicher</b> und <b>Größe</b>.</li>
-      <li>Nach der Zusammenfassung „Ja“: Das Skript legt alles an, installiert den Netzplan und richtet den Netzwerk-Scan ein (alle 10 Minuten).</li>
+      <li>Nach der Zusammenfassung „Ja“: Das Skript legt alles an, installiert den Netzplan, richtet den Netzwerk-Scan ein (alle 10 Minuten) und erlaubt, den Container bzw. die VM aus dem Netzplan neu zu starten und herunterzufahren.</li>
       <li>Am Ende steht die Adresse da, z. B. <span class="mono">http://192.168.1.50/</span> – im Browser öffnen, der Einrichtungsassistent führt durch den Rest.</li></ol>
     <p class="sub">Updates kommen danach wie gewohnt über <a href="#" data-setsec="version">Version &amp; Update</a>.</p>`;
   const synology=`<ol class="steps">
@@ -542,7 +560,8 @@ function installHTML(){
       <li>Optional <b>HTTPS mit eigenem Namen</b>: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, z. B. <span class="mono">https://netzplan.beispiel.de</span> → <span class="mono">http://localhost:7777</span>, Zertifikat zuweisen. Nur im Heimnetz nutzen, im Router nicht nach außen freigeben.</li></ol>`;
   const linux=`<p class="sub" style="margin-top:0">Debian, Ubuntu oder Raspberry Pi OS – per SSH am Server, nacheinander:</p>
       <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
-      <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li></ol>`;
+      <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li>
+      <li><i>Nur wenn der Server allein für den Netzplan da ist:</i> Neustart und Herunterfahren aus dem Netzplan erlauben (danach unter Version &amp; Update):${box('sudo bash /var/www/html/tools/eigener_server.sh')}</li></ol>`;
   const umzug=`<ol class="steps">
       <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</li>
       <li>Den neuen Server mit einem der Wege oben einrichten, bis der Einrichtungsassistent erscheint.</li>

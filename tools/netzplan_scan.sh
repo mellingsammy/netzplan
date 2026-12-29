@@ -266,5 +266,8 @@ chmod 644 "$ZIEL/scan.json"
 # ---------- 7. Automatische Updates (⚙ Einstellungen → Version & Update), nur wenn eingeschaltet, einmal am Tag ----------
 [ -n "$PY" ] && [ -f "$TOOLS/auto_update.py" ] && timeout 300 "$PY" "$TOOLS/auto_update.py" "$ZIEL" >/dev/null 2>&1
 
+# ---------- 8. Neustart/Herunterfahren aus dem Browser – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh) ----------
+[ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$ZIEL/daten/server-befehl.php" ] && "$PY" "$TOOLS/server_befehl.py" >/dev/null 2>&1
+
 [ "$1" = "--zeigen" ] && { echo "Online: $(wc -l < "$TMP/aktuell") Geräte  (IP | MAC | Name | Hersteller | Ping)"; while IFS='|' read -r ip mac name ping; do echo "$ip | $mac | ${name:--} | ${mac:+${VENDOR[$mac]}} | Ping $ping"; done < <(tr '\t' '|' < "$TMP/aktuell"); }
 exit 0

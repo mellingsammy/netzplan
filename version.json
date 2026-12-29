@@ -1,9 +1,9 @@
 {
-  "version": "1.3.8",
+  "version": "1.4.0",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Handy: keine blaue Fläche mehr beim Antippen von Knöpfen – stattdessen eine dezente Rückmeldung",
-    "Neue Einstellungsseite „Installation“: Anleitungen für Proxmox, Synology, Linux-Server, Umzug und Notfall-Zugang – mit Befehlen zum Kopieren",
-    "Neues Recht „Updates“ unter Konten & Rechte: nach Updates suchen, von GitHub einspielen, automatisch aktualisieren – auch ohne Admin"
+    "Geräte neu starten: FRITZ!Box und UniFi-Geräte (Access Points, Switches) direkt aus dem Gerätefenster, über ihre Datenquelle",
+    "Server neu starten oder herunterfahren (Version & Update) – nur, wenn der Netzplan einen eigenen Proxmox-Container bzw. eine eigene VM hat",
+    "Handy: keine blaue Fläche mehr beim Antippen"
   ]
 }

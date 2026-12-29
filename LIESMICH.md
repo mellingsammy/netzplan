@@ -183,3 +183,13 @@ Mehrere Personen (oder Fenster) können gleichzeitig bearbeiten. Jeder gespeiche
 und führt beide zusammen – Gerät für Gerät, Feld für Feld. Nur wenn beide dasselbe Feld unterschiedlich geändert haben,
 fragt er nach. Offene Fenster melden sich alle 20 Sekunden (`konten.php?aktion=anwesend`); im Bearbeiten-Modus steht
 dann „✎ … bearbeitet gerade auch“. Ist hier nichts ungespeichert, wird ein neuerer Stand automatisch übernommen.
+
+## Neu starten
+
+- **Geräte** (nur Admins, mit Bestätigung): im Gerätefenster „Neu starten“ – für die FRITZ!Box selbst (über ihre
+  Datenquelle, TR-064; der Benutzer braucht das Recht „FRITZ!Box Einstellungen“) und für Geräte, die ein UniFi-Server
+  verwaltet (Access Points, Switches). Adresse und Zugangsdaten kommen immer aus der Datenquelle (`aktion.php`).
+- **Server** (nur Admins): unter ⚙ Version & Update „Neu starten“ und „Herunterfahren“ – nur, wenn der Server allein für
+  den Netzplan da ist. Das Proxmox-Skript richtet das ein; auf einem eigenen Linux-Server einmalig
+  `sudo bash tools/eigener_server.sh` (rückgängig mit `--aus`). Ein kleiner Systemdienst führt die Anforderung sofort
+  als root aus (`tools/server_befehl.py`, nur „neustart“ oder „aus“). Auf einer Synology bewusst nicht möglich.
