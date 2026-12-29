@@ -1,9 +1,9 @@
 {
-  "version": "1.3.6",
+  "version": "1.3.7",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Neue Einstellungsseite „Installation“: Anleitungen für Proxmox, Synology, Linux-Server, Umzug und Notfall-Zugang – mit Befehlen zum Kopieren",
     "Neues Recht „Updates“ unter Konten & Rechte: nach Updates suchen, von GitHub einspielen, automatisch aktualisieren – auch ohne Admin",
-    "Update aus eigener Datei, Installer und Sicherungen herunterladen bleiben Admins vorbehalten",
-    "Aufräumen: alle Linien, die von einem Gerät nach unten abgehen, laufen auf einer gemeinsamen Querleitung – keine zwei Leitungen mehr knapp übereinander"
+    "Update aus eigener Datei, Installer und Sicherungen herunterladen bleiben Admins vorbehalten"
   ]
 }

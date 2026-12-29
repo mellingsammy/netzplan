@@ -221,7 +221,7 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bk]'); 
   catch(err){ toast('Anfordern ging nicht: '+err.message,true); } });
 /* ---------- Einstellungen: Aufbau (Gruppen im Menü, jede Seite gleich: Überschrift, eine Zeile Erklärung, Karten mit Zeilen „Was | Wert | Ändern“) ---------- */
 const SET_ALT={daten:'backup',skript:'scan',verlauf:'log'};   // alte Seitennamen (Links, ?einst=…)
-const SICO={user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/>',lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
+const SICO={inst:'<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/>',lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
   adj:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',pal:'<path d="M12 4a8 8 0 100 16c1.2 0 1.6-.9 1.2-1.8-.5-1 .2-2.2 1.3-2.2H17a3 3 0 003-3c0-5-3.6-9-8-9z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="11" r="1"/>',
   plug:'<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0V8zM12 16v5"/>',upd:'<path d="M20 12a8 8 0 11-2.3-5.6M20 4v4h-4"/>',users:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.6c2.3.2 3.8 1.6 4.5 4.4"/>',
   globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>',
@@ -234,7 +234,7 @@ function setGruppen(){
   const G=[['Persönlich',[['konto','Mein Konto','user'],['anmeldung','Anmeldung','lock',!qr]]],
     ['Netzplan',[['general','Allgemein','adj',can('einstellungen')],['look','Darstellung','pal'],['sources','Datenquellen','plug',can('einstellungen')],['updates','Geräte & Updates','upd']]],
     ['Zugriff',[['konten','Konten & Rechte','users',can('admin')&&!qr],['zugriff','Erreichbarkeit','globe',can('einstellungen')],['mail','Benachrichtigungen','bell',can('admin')&&!qr]]],
-    ['Server & Daten',[['scan','Netzwerk-Scan','radar'],['backup','Sicherung','db',can('backup')],['export','Export & Drucken','exp'],['version','Version & Update','pkg',(KONTO.admin||can('update'))&&!qr]]],
+    ['Server & Daten',[['scan','Netzwerk-Scan','radar'],['backup','Sicherung','db',can('backup')],['export','Export & Drucken','exp'],['install','Installation','inst'],['version','Version & Update','pkg',(KONTO.admin||can('update'))&&!qr]]],
     ['Protokolle',[['log','Änderungen','hist'],['login','Anmeldungen','login',can('admin')&&!qr]]]];
   return G.map(([n,L])=>[n,L.filter(x=>x[3]!==false)]).filter(g=>g[1].length); }
 /* Bausteine */
@@ -315,6 +315,7 @@ function setSeite(k){
       imp?sZeile('Daten importieren','eine solche Datei einspielen – ersetzt die aktuellen Daten (vorher wird gefragt)','',sKnopf('data-act3="import"','Importieren …','')):'',
       sZeile('Drucken / PDF','Plan, IP-Liste und Geräte auf Papier oder als PDF','',sKnopf('data-act3="print"','Drucken','')) ])+
       `<p class="sub" style="font-size:12.5px">Für einen kompletten Umzug mit Konten und Bildern nimm lieber „Sicherung herunterladen“ unter <a href="#" data-setsec="backup">Sicherung</a>.</p>`; }
+  if(k==='install') return installHTML();
   if(k==='version') return sKopf('Version & Update','Welche Version läuft, und wie du den Netzplan aktualisierst oder auf einen anderen Server bringst.')+sKarte([
       sZeile('Installiert','',`<b>Version ${esc(KONTO.version||'?')}</b>`,''),
       sZeile('Neue Version',updSuche&&updSuche.ok&&updSuche.vergleich>0&&updSuche.neu.aenderungen.length?esc(updSuche.neu.aenderungen.slice(0,3).join(' · ')):'von github.com/mellingsammy/netzplan',
@@ -326,8 +327,7 @@ function setSeite(k){
         autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
       KONTO.admin?sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
-      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+(KONTO.admin?
-      sMehr('Auf einen anderen Server umziehen',`<ol class="steps"><li>Hier den Installer herunterladen und unter <a href="#" data-setsec="backup">Sicherung</a> „Herunterladen“ wählen.</li><li>Auf dem neuen Server die Installer-Datei in einen leeren Web-Ordner legen und im Browser öffnen.</li><li>Im Einrichtungsassistenten „Sicherung einspielen“ wählen – Plan, Bilder und Konten sind dann wieder da.</li></ol>`):'');
+      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
   return sKopf('Änderungen','Alle Änderungen am Netzplan, neueste oben.')+logHTML();
 }
 function updatesHTML(){
@@ -512,6 +512,55 @@ side.addEventListener('click',e=>{ const s=e.target.closest('[data-setsec]'); if
 let srvOrdner=null, skriptOS='synology';
 async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
   try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(view==='settings'&&setSec==='scan') renderPage();}}catch{} }
+/* ---------- Installation: Anleitungen für alle Wege an einer Stelle ---------- */
+const NP_REPO='https://github.com/mellingsammy/netzplan', NP_PROXMOX=`bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"`;
+function installHTML(){
+  const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what||'Befehl')}">Kopieren</button></div>`;
+  const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
+  if(srvOrdner===null) loadOrdner();
+  const ord=(scan&&scan.ordner)||srvOrdner||'/volume1/web/Netzplan';
+  const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron'],
+    ['.htaccess erlauben',"sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf"],
+    ['Installer laden',`wget -O /tmp/netzplan-installer.php ${inst}`],
+    ['Netzplan installieren','sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html'],
+    ['Rechte setzen, Webserver neu starten','sudo chown -R www-data:www-data /var/www/html && sudo systemctl restart apache2'],
+    ['Netzwerk-Scan alle 10 Minuten',"echo '0-59/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan"]];
+  const proxmox=`<ol class="steps">
+      <li>In Proxmox links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</li>
+      <li>Diese Zeile einfügen und Enter drücken:${box(NP_PROXMOX)}</li>
+      <li>Das Skript fragt nacheinander: <b>Container oder VM</b> (Container reicht, ist kleiner und schneller), <b>ID</b> und <b>Name</b> (die Vorschläge passen meist), <b>Root-Passwort</b> (zweimal – damit meldest du dich später an der Konsole an), <b>Bridge</b> (das Netz, dessen Geräte der Netzplan sehen soll), <b>feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP, optional <b>VLAN</b>, dann <b>Speicher</b> und <b>Größe</b>.</li>
+      <li>Nach der Zusammenfassung „Ja“: Das Skript legt alles an, installiert den Netzplan und richtet den Netzwerk-Scan ein (alle 10 Minuten).</li>
+      <li>Am Ende steht die Adresse da, z. B. <span class="mono">http://192.168.1.50/</span> – im Browser öffnen, der Einrichtungsassistent führt durch den Rest.</li></ol>
+    <p class="sub">Updates kommen danach wie gewohnt über <a href="#" data-setsec="version">Version &amp; Update</a>.</p>`;
+  const synology=`<ol class="steps">
+      <li><b>Paket-Zentrum</b>: „Web Station“ installieren (bringt Apache und PHP mit).</li>
+      <li><b>File Station</b>: im Ordner <span class="mono">web</span> einen Ordner anlegen, z. B. <span class="mono">Netzplan</span>. Rechtsklick → Eigenschaften → Berechtigung → Benutzer <b>http</b>: Lesen und Schreiben, auf Unterordner anwenden.</li>
+      <li><b>Web Station → Webdienst-Portal → Erstellen</b>: Apache 2.4, PHP 8.2 oder neuer, Dokument-Stammordner = der neue Ordner, einen freien Port (z. B. 7777).</li>
+      <li>Die <a href="${esc(inst)}" target="_blank" rel="noopener">Installer-Datei von GitHub</a> herunterladen und mit der File Station in den Ordner legen.</li>
+      <li>Im Browser öffnen: <span class="mono">http://&lt;IP-der-NAS&gt;:&lt;Port&gt;/netzplan-installer.php</span> → „Installieren“ → Einrichtungsassistent.</li>
+      <li><b>Netzwerk-Scan einrichten</b> – ohne ihn gibt es keine Online-Punkte, Datenquellen, Sicherungen und automatischen Updates: Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Benutzer <b>root</b>, Zeitplan täglich ab 00:00 <b>alle 10 Minuten</b> bis 23:50, Befehl:${box(`bash ${ord}/tools/netzplan_scan.sh`)}<span class="sub">Ordnernamen anpassen, falls er anders heißt. Ausführlich unter <a href="#" data-setsec="scan">Netzwerk-Scan</a>.</span></li>
+      <li>Optional <b>HTTPS mit eigenem Namen</b>: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, z. B. <span class="mono">https://netzplan.beispiel.de</span> → <span class="mono">http://localhost:7777</span>, Zertifikat zuweisen. Nur im Heimnetz nutzen, im Router nicht nach außen freigeben.</li></ol>`;
+  const linux=`<p class="sub" style="margin-top:0">Debian, Ubuntu oder Raspberry Pi OS – per SSH am Server, nacheinander:</p>
+      <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
+      <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li></ol>`;
+  const umzug=`<ol class="steps">
+      <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</li>
+      <li>Den neuen Server mit einem der Wege oben einrichten, bis der Einrichtungsassistent erscheint.</li>
+      <li>Im Assistenten <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</li>
+      <li>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</li></ol>`;
+  const notfall=`<ol class="steps">
+      <li>Per SSH auf den Server (Synology: Systemsteuerung → Terminal &amp; SNMP → SSH aktivieren).</li>
+      <li>Konten anzeigen:${box(`sudo python3 ${ord}/tools/notfall_zugang.py`)}</li>
+      <li>Notfall-Code für dein Konto erzeugen (NAME ersetzen, 1 Stunde gültig):${box(`sudo python3 ${ord}/tools/notfall_zugang.py NAME`)}<span class="sub">Nur gesperrt nach Fehlversuchen? Dann reicht <span class="mono">--entsperren</span> statt NAME.</span></li>
+      <li>Im Browser <span class="mono">…/anmelden.php?notfall</span> öffnen, den Code eingeben, neues Passwort setzen und die Code-App neu einrichten.</li></ol>`;
+  return sKopf('Installation','Anleitungen für alle Wege, den Netzplan einzurichten oder umzuziehen. Abschnitt antippen zum Aufklappen.')+
+    sMehr('Proxmox – Container oder VM (am einfachsten)',proxmox)+
+    sMehr('Synology NAS',synology)+
+    sMehr('Linux-Server oder Raspberry Pi',linux)+
+    sMehr('Auf einen anderen Server umziehen',umzug)+
+    sMehr('Zugang verloren (Notfall)',notfall)+
+    `<p class="sub" style="margin-top:14px">Alles auch auf <a href="${NP_REPO}" target="_blank" rel="noopener">GitHub</a> nachzulesen.</p>`;
+}
 function skriptAnleitungHTML(){
   const ord=(scan&&scan.ordner)||srvOrdner||''; if(!ord) loadOrdner();
   const O=ord||'/volume1/web/Netzplan', cmd=`bash ${O}/tools/netzplan_scan.sh`;
