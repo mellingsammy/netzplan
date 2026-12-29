@@ -12,7 +12,10 @@ require __DIR__ . '/_konto.php';
 require __DIR__ . '/_paket.php';
 
 $ich = np_aktuell();
-if (!$ich || empty($ich['admin']) || np_qr_ist_sitzung()) { http_response_code(403); exit('Nur für Admins.'); }
+$admin = !empty($ich['admin']);
+/* Recht „Updates“: suchen, von GitHub einspielen, automatisch aktualisieren. Alles andere hier bleibt Admins vorbehalten –
+   eine eigene Installer-Datei einspielen hieße beliebigen Programmcode auf den Server bringen, und Sicherungen enthalten Konten. */
+if (!$ich || np_qr_ist_sitzung() || (!$admin && !np_darf($ich, 'update'))) { http_response_code(403); exit('Dafür fehlt dir das Recht.'); }
 /* Update über die Einstellungen: Installer-Datei hochladen → prüfen → anzeigen → einspielen (die Datei wird nie ausgeführt) */
 $warteDatei = __DIR__ . '/daten/update-wartet.dat';
 /* Automatisch aktualisieren: Einstellung und Stand (das Einspielen macht tools/auto_update.py mit dem Scan) */
@@ -51,6 +54,7 @@ if (isset($_GET['update_github'])) {
     } catch (Throwable $ex) { http_response_code(400); echo json_encode(['ok' => false, 'error' => $ex->getMessage()], JSON_UNESCAPED_UNICODE); }
     exit;
 }
+if (!$admin) { http_response_code(403); exit('Nur für Admins.'); }
 if (isset($_GET['update_pruefen']) || isset($_GET['update_ausfuehren'])) {
     header('Content-Type: application/json; charset=utf-8');
     $antwort = function (int $code, array $d) { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; };

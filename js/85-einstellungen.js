@@ -234,7 +234,7 @@ function setGruppen(){
   const G=[['Persönlich',[['konto','Mein Konto','user'],['anmeldung','Anmeldung','lock',!qr]]],
     ['Netzplan',[['general','Allgemein','adj',can('einstellungen')],['look','Darstellung','pal'],['sources','Datenquellen','plug',can('einstellungen')],['updates','Geräte & Updates','upd']]],
     ['Zugriff',[['konten','Konten & Rechte','users',can('admin')&&!qr],['zugriff','Erreichbarkeit','globe',can('einstellungen')],['mail','Benachrichtigungen','bell',can('admin')&&!qr]]],
-    ['Server & Daten',[['scan','Netzwerk-Scan','radar'],['backup','Sicherung','db',can('backup')],['export','Export & Drucken','exp'],['version','Version & Update','pkg',KONTO.admin&&!qr]]],
+    ['Server & Daten',[['scan','Netzwerk-Scan','radar'],['backup','Sicherung','db',can('backup')],['export','Export & Drucken','exp'],['version','Version & Update','pkg',(KONTO.admin||can('update'))&&!qr]]],
     ['Protokolle',[['log','Änderungen','hist'],['login','Anmeldungen','login',can('admin')&&!qr]]]];
   return G.map(([n,L])=>[n,L.filter(x=>x[3]!==false)]).filter(g=>g[1].length); }
 /* Bausteine */
@@ -324,9 +324,10 @@ function setSeite(k){
         autoUpd.cfg.auto?`${sTag(true,'an')} täglich ${String(autoUpd.cfg.stunde).padStart(2,'0')}:00 Uhr`:'aus',sKnopf('data-updauto')):(ladeAutoUpd(),sZeile('Automatisch aktualisieren','','<span class="sub">wird geladen …</span>','')),
       autoUpd&&autoUpd.status&&autoUpd.status.geprueft?sZeile('Zuletzt automatisch',autoUpd.status.meldung==='aktualisiert'?`von ${esc(autoUpd.status.von)} auf ${esc(autoUpd.status.nach)}`:'',
         autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
-      sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')),
-      sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`)])+
-      sMehr('Auf einen anderen Server umziehen',`<ol class="steps"><li>Hier den Installer herunterladen und unter <a href="#" data-setsec="backup">Sicherung</a> „Herunterladen“ wählen.</li><li>Auf dem neuen Server die Installer-Datei in einen leeren Web-Ordner legen und im Browser öffnen.</li><li>Im Einrichtungsassistenten „Sicherung einspielen“ wählen – Plan, Bilder und Konten sind dann wieder da.</li></ol>`);
+      /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
+      KONTO.admin?sZeile('Update aus Datei','ohne Internet: eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
+      KONTO.admin?sZeile('Installer herunterladen','die laufende Version als eine Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installer&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+(KONTO.admin?
+      sMehr('Auf einen anderen Server umziehen',`<ol class="steps"><li>Hier den Installer herunterladen und unter <a href="#" data-setsec="backup">Sicherung</a> „Herunterladen“ wählen.</li><li>Auf dem neuen Server die Installer-Datei in einen leeren Web-Ordner legen und im Browser öffnen.</li><li>Im Einrichtungsassistenten „Sicherung einspielen“ wählen – Plan, Bilder und Konten sind dann wieder da.</li></ol>`):'');
   return sKopf('Änderungen','Alle Änderungen am Netzplan, neueste oben.')+logHTML();
 }
 function updatesHTML(){

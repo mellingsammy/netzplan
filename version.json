@@ -1,9 +1,9 @@
 {
-  "version": "1.3.5",
+  "version": "1.3.6",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Aufräumen: alle Linien, die von einem Gerät nach unten abgehen, laufen auf einer gemeinsamen Querleitung – keine zwei Leitungen mehr knapp übereinander",
-    "Aufräumen nennt, wie viele von Hand gelegte Linien es nicht verändert hat",
-    "Linien von Hand verschieben: Stücke rasten genau auf anderen Leitungen und Gerätemitten ein, statt knapp daneben zu liegen (mit dem Finger großzügiger)"
+    "Neues Recht „Updates“ unter Konten & Rechte: nach Updates suchen, von GitHub einspielen, automatisch aktualisieren – auch ohne Admin",
+    "Update aus eigener Datei, Installer und Sicherungen herunterladen bleiben Admins vorbehalten",
+    "Aufräumen: alle Linien, die von einem Gerät nach unten abgehen, laufen auf einer gemeinsamen Querleitung – keine zwei Leitungen mehr knapp übereinander"
   ]
 }

@@ -27,6 +27,7 @@ function np_alle_rechte(): array {
         'einstellungen'=> 'Einstellungen – Allgemein, Darstellung, Datenquellen, Server-Skript',
         'zugangsdaten' => 'Zugangsdaten der Datenquellen ändern',
         'backup'       => 'Backup – sichern, Ziel ändern, wiederherstellen',
+        'update'       => 'Updates – nach Updates suchen, von GitHub einspielen, automatisch aktualisieren',
     ];
 }
 
