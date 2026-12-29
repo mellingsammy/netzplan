@@ -1,9 +1,9 @@
 {
-  "version": "1.3.3",
+  "version": "1.3.4",
   "datum": "2026-12-29",
   "aenderungen": [
+    "Linien von Hand verschieben: Stücke rasten genau auf anderen Leitungen und Gerätemitten ein, statt knapp daneben zu liegen (mit dem Finger großzügiger)",
     "Aufräumen: Linien folgen wieder dem Baum (oben unten raus, unten oben rein); gebündelt wird nur, was vom selben Gerät abgeht – keine Leitungen mehr, die wie falsche Verbindungen aussehen",
-    "Die Wegsuche greift nur noch, wenn sie klar besser ist als die gewohnte Darstellung",
-    "Nach Updates suchen findet neue Versionen sofort – nicht erst Minuten später (GitHub-Zwischenspeicher umgangen)"
+    "Die Wegsuche greift nur noch, wenn sie klar besser ist als die gewohnte Darstellung"
   ]
 }

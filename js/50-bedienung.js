@@ -97,7 +97,8 @@ svg.addEventListener('pointermove',e=>{
   if(!drag) return;
   if(drag.t==='pan'){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
     cam[view].x=drag.ox+dx;cam[view].y=drag.oy+dy;renderCanvas();}
-  else if(drag.t==='seg'){ const l=link(drag.id); if(!l) return; const v=Math.round(toWorld(e)[drag.axis]/5)*5, P=drag.P.map(p=>({...p}));
+  else if(drag.t==='seg'){ const l=link(drag.id); if(!l) return; const roh=toWorld(e)[drag.axis], sn=snapValue(l.id,drag.axis,roh);
+    const v=sn!==null?sn:Math.round(roh/5)*5, P=drag.P.map(p=>({...p})); drag.snap=sn!==null; drag.v=v;   // genau auf andere Leitungen oder Gerätemitten einrasten
     if(!drag.moved&&Math.abs(v-P[drag.i][drag.axis])*cam[view].k<4) return;
     P[drag.i][drag.axis]=v; P[drag.i+1][drag.axis]=v; drag.moved=true;
     l.bend={...drag.w,m:1,p:P.slice(1,-1)}; renderCanvas(); }

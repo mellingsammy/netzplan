@@ -75,7 +75,7 @@ function wegGriffe(l,pts){
   let h='';
   for(let i=1;i<pts.length;i++){ const p=pts[i-1], q=pts[i], L=Math.abs(q.x-p.x)+Math.abs(q.y-p.y); if(L<18) continue;
     const ax=p.x===q.x?'x':'y';
-    h+=`<circle class="handle ${ax}" data-seg="${esc(l.id)}:${i-1}" cx="${(p.x+q.x)/2}" cy="${(p.y+q.y)/2}" r="8"><title>Ziehen verschiebt dieses Stück – durch ein Gerät gezogen, sucht die Linie einen Weg über diese Stelle</title></circle>`; }
+    h+=`<circle class="handle ${ax}${drag&&drag.t==='seg'&&drag.id===l.id&&drag.snap&&ax===drag.axis&&p[ax]===drag.v?' snap':''}" data-seg="${esc(l.id)}:${i-1}" cx="${(p.x+q.x)/2}" cy="${(p.y+q.y)/2}" r="8"><title>Ziehen verschiebt dieses Stück – durch ein Gerät gezogen, sucht die Linie einen Weg über diese Stelle</title></circle>`; }
   for(const [k,p] of [[0,pts[0]],[1,pts[pts.length-1]]])
     h+=`<rect class="wend" data-wend="${esc(l.id)}:${k}" x="${p.x-6}" y="${p.y-6}" width="12" height="12" rx="3"><title>Ziehen, um die Linie an einer anderen Seite oder Stelle des Geräts anzuschließen</title></rect>`;
   return h;
@@ -337,12 +337,12 @@ function viewCenter(){const r=svg.getBoundingClientRect(),c=cam[view]; if(!c||!r
 /* Einrasten: andere Linien (parallele Abschnitte) und Gerätemitten in der Nähe */
 let snapped=false;
 function snapValue(skipId,axis,val){
-  const tol=10/cam[view].k; let best=null, bd=tol;
+  const tol=(matchMedia('(pointer:coarse)').matches?18:10)/cam[view].k; let best=null, bd=tol;   // mit dem Finger großzügiger
   const cand=v=>{const d=Math.abs(v-val); if(d<bd){bd=d;best=v;}};
   for(const l of data.links){ if(l.id===skipId||hiddenKinds.has(l.kind)||l.kind==='vpn') continue;
     const a=dev(l.from), b=dev(l.to); if(!a||!b||rep(a)===rep(b)) continue;
-    const A=box(a), B=box(b); if(!A||!B) continue;
-    const pts=route(A,B,l.bend).pts;
+    const A0=box(a), B0=box(b); if(!A0||!B0) continue;
+    const pts=route(epBox(l,a,A0),epBox(l,b,B0),l.bend).pts;   // genau so, wie die Linie gezeichnet ist
     for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];
       if(axis==='x'&&p.x===q.x) cand(p.x);
       if(axis==='y'&&p.y===q.y) cand(p.y);}}
