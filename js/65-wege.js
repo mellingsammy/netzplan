@@ -9,6 +9,19 @@
  */
 "use strict";
 const WEG_STUB=16, WEG_ABST=14;
+/* Welches Gerät liegt bei einer Linie oben (= übergeordnet im Baum)? null, wenn sie nebeneinander stehen */
+function wegOben(R){ const A=R.A, B=R.B;
+  if(A.y+A.h/2<=B.y-B.h/2-16) return R.a; if(B.y+B.h/2<=A.y-A.h/2-16) return R.b; return null; }
+/* Dürfen zwei Linien ein Stück gemeinsam laufen? Nur wenn beide vom selben Gerät nach unten abgehen (Sammelleitung) –
+   sonst sähe es aus, als hinge das eine Gerät am anderen */
+function wegBuendel(R,O){ const u=wegOben(R), v=wegOben(O); return !!(u&&v&&u===v); }
+/* Seite, die im Baum zu erwarten ist: oben unten raus, unten oben rein; nebeneinander seitlich */
+function wegSeiteKosten(R,ende,s){
+  const g=ende==='a'?R.a:R.b, o=wegOben(R);
+  if(!o) return wegSenk(s)?60:0;
+  if(o===g) return s==='b'?0:s==='t'?400:160;
+  return s==='t'?0:s==='b'?400:160;
+}
 function wegAnker(B,s,o){
   o=o||0;
   if(s==='t'||s==='b'){ const m=Math.max(0,B.w/2-8); return {x:Math.round(B.x+Math.max(-m,Math.min(m,o))),y:B.y+(s==='b'?B.h/2:-B.h/2)}; }
@@ -82,7 +95,7 @@ function wegSuchen(R,obs,routes,opt){
   const strFrei=(p,q)=>!sperr.some(r=>segHit(p,q,r,r.pad));
   /* fremde Linienstücke für Kreuzungen und Überdeckung */
   const fremd=[];
-  for(const O of routes){ if(O.l===R.l) continue; const teilt=O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b;
+  for(const O of routes){ if(O.l===R.l) continue; const teilt=wegBuendel(R,O);
     for(let j=1;j<O.pts.length;j++) fremd.push({u:O.pts[j-1],v:O.pts[j],teilt}); }
   /* Ecken und Enden fremder Linien: dort abzubiegen sähe aus wie eine Verbindung zu einem anderen Gerät */
   const knick=new Set(); for(const O of routes) if(O.l!==R.l) for(const p of O.pts) knick.add(p.x+','+p.y);
@@ -146,8 +159,8 @@ function wegSuchen(R,obs,routes,opt){
     const pts=[]; for(let k=fertig.k;k!=null;k=von.get(k)){ const n=k>>2, i=n%NX; pts.unshift({x:X[i],y:Y[(n-i)/NX],d:D[k&3]}); }
     return {pts,z:fertig.z,c:fertigC};
   }
-  const sx=start.map(s=>({pt:s.st,dir:s.dir,c:wegSenk(s.s)?0:WEG_K.seite,s}));
-  const zx=ziel.map(z=>({pt:z.st,dir:z.dir,c:wegSenk(z.s)?0:WEG_K.seite,s:z}));
+  const sx=start.map(s=>({pt:s.st,dir:s.dir,c:opt.a?0:wegSeiteKosten(R,'a',s.s),s}));
+  const zx=ziel.map(z=>({pt:z.st,dir:z.dir,c:opt.b?0:wegSeiteKosten(R,'b',z.s),s:z}));
   let teil1, teil2, ergebnis;
   if(opt.via){ const v={x:Math.round(opt.via.x),y:Math.round(opt.via.y)};
     if(!frei(v)){ /* Stelle liegt in einem Gerät: nächsten freien Punkt daneben nehmen */

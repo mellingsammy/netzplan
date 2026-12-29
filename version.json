@@ -1,9 +1,9 @@
 {
-  "version": "1.3.2",
+  "version": "1.3.3",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Nach Updates suchen findet neue Versionen sofort – nicht erst Minuten später (GitHub-Zwischenspeicher umgangen)",
-    "Häkchen und Auswahlknöpfe erscheinen in der Hauptfarbe",
-    "Fenster am Handy ohne grauen Rand (Fußleiste stand über)"
+    "Aufräumen: Linien folgen wieder dem Baum (oben unten raus, unten oben rein); gebündelt wird nur, was vom selben Gerät abgeht – keine Leitungen mehr, die wie falsche Verbindungen aussehen",
+    "Die Wegsuche greift nur noch, wenn sie klar besser ist als die gewohnte Darstellung",
+    "Nach Updates suchen findet neue Versionen sofort – nicht erst Minuten später (GitHub-Zwischenspeicher umgangen)"
   ]
 }

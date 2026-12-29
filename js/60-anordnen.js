@@ -34,7 +34,7 @@ function routeScore(R,pts,obs,others){
         nearH=p.y===q.y&&(Math.abs(p.y-r.y0)<17||Math.abs(p.y-r.y1)<17)&&Math.max(p.x,q.x)>r.x0&&Math.min(p.x,q.x)<r.x1; if(nearV||nearH) edge++;
         if(p.x===q.x&&Math.max(p.y,q.y)>r.y0&&Math.min(p.y,q.y)<r.y1){const dd=Math.min(Math.abs(p.x-r.x0),Math.abs(p.x-r.x1)); if(dd<30) prox+=30-dd;}
         if(p.y===q.y&&Math.max(p.x,q.x)>r.x0&&Math.min(p.x,q.x)<r.x1){const dd=Math.min(Math.abs(p.y-r.y0),Math.abs(p.y-r.y1)); if(dd<24) prox+=24-dd;} } }
-    for(const O of others){ if(O.l===R.l||O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b) continue;
+    for(const O of others){ if(O.l===R.l) continue; const nah=O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b; if(nah&&wegBuendel(R,O)) continue;   // Sammelleitung vom selben Gerät: erlaubt
       for(let j=1;j<O.pts.length;j++){const u=O.pts[j-1],v=O.pts[j];
         const [h1,h2,vv1,vv2]=p.y===q.y&&u.x===v.x?[p,q,u,v]:p.x===q.x&&u.y===v.y?[u,v,p,q]:[null];
         if(h1&&vv1.x>Math.min(h1.x,h2.x)&&vv1.x<Math.max(h1.x,h2.x)&&h1.y>Math.min(vv1.y,vv2.y)&&h1.y<Math.max(vv1.y,vv2.y)) cross++;
@@ -43,11 +43,13 @@ function routeScore(R,pts,obs,others){
         if(p.y===q.y&&u.y===v.y&&p.y===u.y&&Math.min(Math.max(p.x,q.x),Math.max(u.x,v.x))-Math.max(Math.min(p.x,q.x),Math.min(u.x,v.x))>2) over++;}}}
   /* eigener Knick auf einer fremden Linie (ohne gemeinsames Gerät): sieht aus wie eine Abzweigung dorthin */
   let stoss=0;
-  for(const O of others){ if(O.l===R.l||O.a===R.a||O.a===R.b||O.b===R.a||O.b===R.b) continue;
+  for(const O of others){ if(O.l===R.l||wegBuendel(R,O)) continue;
     for(let i=1;i<pts.length-1;i++){ const k=pts[i];
       for(let j=1;j<O.pts.length;j++){ const u=O.pts[j-1], v=O.pts[j];
         if((u.x===v.x&&k.x===u.x&&k.y>=Math.min(u.y,v.y)&&k.y<=Math.max(u.y,v.y))||(u.y===v.y&&k.y===u.y&&k.x>=Math.min(u.x,v.x)&&k.x<=Math.max(u.x,v.x))){ stoss++; break; } } } }
-  return {hit:hit+edge, score:hit*1000+edge*400+over*150+stoss*200+cross*60+Math.max(0,pts.length-2)*10+len*0.05+prox*1.5};
+  /* Baum-Richtung: oberes Gerät unten raus, unteres oben rein */
+  const sA=wegSeite(R.A,pts[0],pts[1]).s, sB=wegSeite(R.B,pts[pts.length-1],pts[pts.length-2]).s, richt=wegSeiteKosten(R,'a',sA)+wegSeiteKosten(R,'b',sB);
+  return {hit:hit+edge, score:hit*1000+edge*400+over*150+stoss*200+cross*60+richt+Math.max(0,pts.length-2)*10+len*0.05+prox*1.5};
 }
 function routeCands(R){
   const [U,L]=R.A.y<=R.B.y?[R.A,R.B]:[R.B,R.A], c=[R.l.bend||null];
@@ -85,8 +87,9 @@ function fixRoutes(only,optimize){
     let best={bend:R.l.bend||null,pts:R.pts,sc:cur};
     const probe=bend=>{ const pts=route(R.A,R.B,bend).pts, sc=routeScore(R,pts,obs,routes); if(sc.score<best.sc.score-0.5) best={bend,pts,sc}; };
     for(const cand of routeCands(R)) if(!(cand&&cand.t==='weg')) probe(cand);
-    if(!(R.l.bend&&R.l.bend.t==='weg')) probe(null);
-    const w=wegSuchen(R,obs,routes); if(w) probe(w);   // echte Wegsuche (65-wege.js)
+    probe(null);   // gewohnte Baum-Darstellung immer mit prüfen
+    /* Wegsuche (65-wege.js) nur, wenn sie klar besser ist als die gewohnte Baum-Darstellung */
+    const w=wegSuchen(R,obs,routes); if(w){ const pts=route(R.A,R.B,w).pts, sc=routeScore(R,pts,obs,routes); if(sc.hit<best.sc.hit||(sc.hit===best.sc.hit&&sc.score<best.sc.score-40)) best={bend:w,pts,sc}; }
     if(best.bend&&best.bend.t==='weg') best.bend.ac=lage;
     if(best.bend) R.l.bend=best.bend; else delete R.l.bend; R.pts=best.pts;
     if(best.sc.hit>0) left++;
