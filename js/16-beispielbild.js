@@ -21,10 +21,12 @@ var BSP_BILDER = {
   syn_portaltyp: {fenster: 'Portal-Erstellungsassistent', schritt: 'Portaltyp auswählen', zeilen: [
     {wahl: 'Webdienstportal – für Dienste, die vom Web-Service erstellt wurden', an: true, mark: true},
     {wahl: 'Alternatives Portal des Standardservers'}]},
-  syn_portal: {fenster: 'Portal-Erstellungsassistent', schritt: 'Webdienstportal', zeilen: [
-    {feld: 'Dienst', wert: 'Netzplan', liste: true, mark: true},
+  syn_portal: {fenster: 'Portal-Erstellungsassistent', schritt: 'Ein Webdienstportal einrichten', zeilen: [
+    {feld: 'Dienst', wert: 'Netzplan', liste: true, mark: true}, {feld: 'Status', wert: 'Normal', nurtext: true},
     {feld: 'Portaltyp', wert: 'Portbasiert', liste: true, mark: true},
-    {feld: 'HTTP', wert: '7777', mark: true}, {feld: 'HTTPS', wert: ''}], knopf: 'Erstellen'},
+    {hakenfeld: 'HTTP', label: 'Port', an: true, wert: '7777', mark: true, hinweis: 'Haken setzen'},
+    {hakenfeld: 'HTTPS', label: '', an: false, wert: ''},
+    {text: 'HSTS, Zugangskontroll- und Fehlerseitenprofil so lassen'}], knopf: 'Erstellen'},
   syn_curl: {fenster: 'PHP-Profil bearbeiten', schritt: 'Web Station → Skript-Spracheinstellungen → PHP → Bearbeiten → Erweiterungen', zeilen: [
     {haken: 'bz2', an: false}, {haken: 'curl', an: true, mark: true}, {haken: 'exif', an: false}], knopf: 'Speichern'},
   syn_browser: {browser: 'http://192.168.1.10:7777/netzplan-installer.php', zeilen: [
@@ -81,7 +83,8 @@ function bspBild(name) {
   }
   var z = function (r) {
     var m = r.mark ? ' m' : '', hi = r.hinweis ? '<span class="bsp-hi">← ' + e(r.hinweis) + '</span>' : '';
-    if (r.feld != null) return '<div class="bsp-z' + m + '"><span class="bsp-l">' + e(r.feld) + ':</span><span class="bsp-w' + (r.liste ? ' li' : '') + '">' + e(r.wert) + '</span>' + (r.wert2 ? '<span class="bsp-w li">' + e(r.wert2) + '</span>' : '') + (r.zusatz ? '<span class="bsp-zu">' + e(r.zusatz) + '</span>' : '') + hi + '</div>';
+    if (r.feld != null) return '<div class="bsp-z' + m + '"><span class="bsp-l">' + e(r.feld) + ':</span><span class="bsp-w' + (r.liste ? ' li' : '') + '"' + (r.nurtext ? ' style="border:0;background:none;color:var(--ok)"' : '') + '>' + e(r.wert) + '</span>' + (r.wert2 ? '<span class="bsp-w li">' + e(r.wert2) + '</span>' : '') + (r.zusatz ? '<span class="bsp-zu">' + e(r.zusatz) + '</span>' : '') + hi + '</div>';
+    if (r.hakenfeld != null) return '<div class="bsp-z' + m + '"><span class="bsp-l">' + (r.label ? e(r.label) + ':' : '') + '</span><span class="bsp-h' + (r.an ? ' an' : '') + '">' + (r.an ? '✓' : '') + '</span><span style="width:44px">' + e(r.hakenfeld) + '</span><span class="bsp-w" style="flex:none;width:70px">' + e(r.wert) + '</span>' + hi + '</div>';
     if (r.wahl != null) return '<div class="bsp-z' + m + '"><span class="bsp-r' + (r.an ? ' an' : '') + '"></span>' + e(r.wahl) + hi + '</div>';
     if (r.haken != null) return '<div class="bsp-z' + m + '"><span class="bsp-h' + (r.an ? ' an' : '') + '">' + (r.an ? '✓' : '') + '</span>' + e(r.haken) + hi + '</div>';
     if (r.code != null) return '<div class="bsp-z' + m + '"><span class="bsp-w" style="font-family:ui-monospace,Consolas,monospace;font-size:11px">' + e(r.code) + '</span></div>';

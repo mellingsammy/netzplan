@@ -1,8 +1,8 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Synology-Anleitung mit den genauen Bezeichnungen aus DSM: „Webdienstportal“ im Portal-Erstellungsassistenten (mit Beispielbild), „Skript-Spracheinstellungen“",
-    "Auch der Text in der Installer-Datei nennt Webdienst, Webportal und Apache als Backend"
+    "Synology-Anleitung: beim Webdienstportal den Haken bei „HTTP“ setzen und dann den Port eintragen – Text und Beispielbild an das echte Fenster angepasst",
+    "Synology-Anleitung mit den genauen Bezeichnungen aus DSM: „Webdienstportal“ im Portal-Erstellungsassistenten (mit Beispielbild), „Skript-Spracheinstellungen“"
   ]
 }
