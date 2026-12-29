@@ -1,9 +1,10 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Server neu starten/herunterfahren ist auf dem Proxmox-Server selbst gesperrt (wie auf der Synology) – nur im eigenen Container, in der eigenen VM oder auf einem Gerät nur für den Netzplan",
-    "Geräte neu starten: FRITZ!Box und UniFi-Geräte (Access Points, Switches) direkt aus dem Gerätefenster, über ihre Datenquelle",
-    "Server neu starten oder herunterfahren (Version & Update) – nur, wenn der Netzplan einen eigenen Proxmox-Container bzw. eine eigene VM hat"
+    "Sicherung: der Netzplan erkennt, wo er läuft, schlägt einen passenden Ordner vor – „Übernehmen“ richtet die tägliche Sicherung ein und sichert gleich einmal",
+    "Passende Beispiele statt überall des Synology-Pfads; Hinweis, wenn das Ziel im Container bzw. in der VM liegt",
+    "Installation: neuer Abschnitt „Sicherung bei Proxmox“",
+    "Proxmox-Skript: Zeitzone wie der Proxmox-Server (auch in der VM), automatische Sicherheitsupdates, Schlagwort „netzplan“"
   ]
 }

@@ -285,7 +285,7 @@ if ($schritt === 'backup' && in_array($aktion, ['bk_speichern', 'bk_test'], true
     $ziel = rtrim(trim((string)($_POST['ziel'] ?? '')), '/');
     $neu = ['ziel' => $ziel, 'taeglich' => !empty($_POST['taeglich']), 'stunde' => max(0, min(23, (int)($_POST['stunde'] ?? 3))),
         'behalten' => max(1, min(365, (int)($_POST['behalten'] ?? 14))), 'geheim' => !empty($_POST['geheim'])];
-    if ($ziel !== '' && (!str_starts_with($ziel, '/') || str_contains($ziel, '..'))) $fehler = 'Bitte einen Ordner auf dem Server angeben, z. B. /volume1/Backup/Netzplan (kein Windows-Pfad wie N:\\).';
+    if ($ziel !== '' && (!str_starts_with($ziel, '/') || str_contains($ziel, '..'))) $fehler = 'Bitte einen Ordner auf dem Server angeben, z. B. ' . (preg_match('#^/volume\d+/#', __DIR__) ? '/volume1/Backup/Netzplan' : '/var/backups/netzplan') . ' (kein Windows-Pfad wie N:\\).';
     elseif ($ziel !== '' && (str_starts_with($ziel . '/', __DIR__ . '/') || str_starts_with($ziel . '/', dirname(__DIR__) . '/'))) $fehler = 'Der Zielordner darf nicht im Web-Ordner liegen – sonst wären die Sicherungen über den Browser abrufbar.';
     elseif ($neu['taeglich'] && $ziel === '') $fehler = 'Für die tägliche Sicherung bitte einen Zielordner angeben.';
     elseif ($aktion === 'bk_test' && $ziel === '') $fehler = 'Bitte zuerst einen Zielordner angeben.';
@@ -633,8 +633,12 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
   <form method="post"><input type="hidden" name="t" value="<?= $e($t) ?>">
     <div class="karte">
       <label for="bz" style="margin-top:0">Zielordner auf dem Server</label>
-      <input id="bz" class="mono" type="text" name="ziel" value="<?= $e($bk['ziel']) ?>" placeholder="<?= $synology ? '/volume1/Backup/Netzplan' : '/srv/backup/netzplan' ?>">
-      <p class="sub klein"><?= $synology ? 'Am besten ein eigener freigegebener Ordner, z. B. „Backup“ – nicht im Web-Ordner. Den Ordner vorher in der File Station anlegen.' : 'Ein Ordner außerhalb des Web-Ordners, den root beschreiben darf.' ?></p>
+      <?php /* Vorschlag: was tools/backup.py (root) ermittelt hat, sonst eine Schätzung aus dem Ordner */
+        $bkVor = (string)($bs['umgebung']['vorschlag'] ?? '');
+        if ($bkVor === '') $bkVor = $synology ? (preg_match('#^(/volume\d+)/#', __DIR__, $vm) ? $vm[1] : '/volume1') . '/Netzplan-Sicherung' : '/var/backups/netzplan'; ?>
+      <input id="bz" class="mono" type="text" name="ziel" value="<?= $e($bk['ziel']) ?>" placeholder="<?= $e($bkVor) ?>">
+      <p class="sub klein" style="margin:6px 0 0">Vorschlag: <span class="mono"><?= $e($bkVor) ?></span> <button type="button" class="klein" id="bzvor" data-vor="<?= $e($bkVor) ?>">Übernehmen</button></p>
+      <p class="sub klein"><?= $synology ? 'Am besten ein freigegebener Ordner, z. B. „Backup“ – nicht im Web-Ordner. Fehlende Unterordner werden angelegt.' : 'Ein Ordner außerhalb des Web-Ordners – fehlende Ordner werden angelegt. In einem Proxmox-Container sichert ihn das Proxmox-Backup mit.' ?></p>
       <div class="zeile mitte">
         <label class="check"><input type="checkbox" name="taeglich" value="1"<?= $bk['taeglich'] || $bk['ziel'] === '' ? ' checked' : '' ?>> Täglich um</label>
         <select name="stunde" style="width:auto"><?php for ($h = 0; $h < 24; $h++) echo '<option value="' . $h . '"' . ((int)$bk['stunde'] === $h ? ' selected' : '') . '>' . sprintf('%02d:00', $h) . '</option>'; ?></select>
@@ -650,6 +654,7 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
     <div class="knoepfe"><button name="aktion" value="zurueck" formnovalidate>Zurück</button><button class="primary" name="aktion" value="bk_speichern" id="bkWeiter">Speichern und weiter</button></div>
   </form>
   <form method="post"><input type="hidden" name="t" value="<?= $e($t) ?>"><div class="knoepfe links"><button class="link" name="aktion" value="weiter">Überspringen</button></div></form>
+  <script>(function(){ var b=document.getElementById('bzvor'); if(b) b.addEventListener('click',function(){ var i=document.getElementById('bz'); i.value=b.dataset.vor; i.focus(); }); })();</script>
   <?php if ($testLaeuft): ?>
   <script>
   (function(){ var st=document.getElementById('bkStatus'), n=0;

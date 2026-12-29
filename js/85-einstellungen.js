@@ -161,8 +161,13 @@ async function deleteSrc(q){ if(!q||!await uiConfirm(`Datenquelle „${q.name}�
   logEntry(`Datenquelle gelöscht: ${q.name}`); await commitSettings(`„${q.name}“ gelöscht`); renderPage();}
 /* ---------- Backup: Ziel auf dem Server, täglich automatisch, manuell, Versionen, Status ---------- */
 const bkCfg=()=>({ziel:'',taeglich:false,stunde:3,behalten:14,geheim:true,...(data.meta.backup||{})});
-function bkPfadFehler(z){ if(!z) return ''; if(/^[A-Za-z]:|\\/.test(z)||z.includes('\\')) return 'Das ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /volume1/Backup/Netzplan – sonst klappt die Sicherung nicht, wenn der PC aus ist.'; if(!z.startsWith('/')) return 'Bitte den vollständigen Pfad auf dem Server angeben, beginnend mit „/“, z. B. /volume1/Backup/Netzplan.'; return ''; }
-function backupWarnung(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte;
+/* Wo läuft der Netzplan, und welcher Sicherungsordner passt? (ermittelt von tools/backup.py als root; vorher eine Schätzung aus dem Ordner) */
+function bkUmgebung(){ const u=bkStatus&&bkStatus.umgebung; if(u&&u.vorschlag) return u;
+  const o=(scan&&scan.ordner)||srvOrdner||'', v=(o.match(/^\/volume\d+/)||[])[0];
+  return v?{art:'synology',vorschlag:v+'/Netzplan-Sicherung',freigabe:false}:{art:'linux',vorschlag:'/var/backups/netzplan',freigabe:false}; }
+const bkBeispiel=()=>bkUmgebung().vorschlag;
+function bkPfadFehler(z){ if(!z) return ''; if(/^[A-Za-z]:|\\/.test(z)||z.includes('\\')) return `Das ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. ${bkBeispiel()} – sonst klappt die Sicherung nicht, wenn der PC aus ist.`; if(!z.startsWith('/')) return `Bitte den vollständigen Pfad auf dem Server angeben, beginnend mit „/“, z. B. ${bkBeispiel()}.`; return ''; }
+function backupWarnung(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte; if(bkPending) return '';   // läuft gerade: erst das Ergebnis abwarten
   if(l&&l.ok===false) return `Die letzte Sicherung ist fehlgeschlagen – ${l.fehler||'unbekannter Fehler'}`;
   if(c.taeglich&&c.ziel){ const ok=s.letzte_ok||0; if(!ok) return 'Die tägliche Sicherung ist eingeschaltet, hat aber noch nie geklappt.'; if(Date.now()/1000-ok>36*3600) return `Die letzte erfolgreiche Sicherung ist ${agoTxt(ok)} – die tägliche Sicherung läuft offenbar nicht.`; }
   return ''; }
@@ -170,19 +175,27 @@ function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf
   const mb=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
   const status=!c.ziel?sTag(null,'nicht eingerichtet'):l&&l.ok===false?sTag(false,'✗ fehlgeschlagen'):w?sTag(false,'Achtung'):l?sTag(true,'✓ in Ordnung'):sTag(null,'noch keine Sicherung');
   const letzte=l?(l.ok?`${esc(agoTxt(l.zeit))} · ${mb(l.groesse||0)} · ${l.anzahl||1} ${l.anzahl===1?'Version':'Versionen'} im Ziel`:`${esc(agoTxt(l.zeit))} – ${esc(l.fehler||'unbekannter Fehler')}`):'noch keine';
-  const tst=t&&(!l||t.zeit>=l.zeit)?(t.ok?`<div class="okbox">✓ Ziel getestet ${esc(agoTxt(t.zeit))}: erreichbar und beschreibbar.${t.hinweis?`<br><span class="warnt">${esc(t.hinweis)}</span>`:''}</div>`:`<div class="errbox">✗ Ziel-Test ${esc(agoTxt(t.zeit))}: ${esc(t.fehler)}</div>`):'';
+  const tst=t&&(!l||t.zeit>=l.zeit)&&(t.ziel===undefined||t.ziel===c.ziel)?(t.ok?`<div class="okbox">✓ Ziel getestet ${esc(agoTxt(t.zeit))}: erreichbar und beschreibbar.${t.hinweis?`<br><span class="warnt">${esc(t.hinweis)}</span>`:''}</div>`:`<div class="errbox">✗ Ziel-Test ${esc(agoTxt(t.zeit))}: ${esc(t.fehler)}</div>`):'';
   const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft beim nächsten Scan-Lauf (spätestens nach 10 Minuten). Die Seite aktualisiert sich von selbst.</div>`:'';
   return sKopf('Sicherung','Jeden Tag automatisch in einen Ordner auf dem Server – auch wenn kein PC an ist.')+
     (w&&!(l&&l.ok===false)?`<div class="warnbox">${esc(w)}</div>`:'')+(l&&l.ok===false?`<div class="errbox">Die letzte Sicherung ist fehlgeschlagen: ${esc(l.fehler||'unbekannter Fehler')}</div>`:'')+
     sKarte([sZeile('Status',l&&l.ok&&l.datei?`<span class="mono">${esc(l.datei)}</span>`:'',status,''),
       sZeile('Letzte Sicherung','',letzte,''),
-      sZeile('Zielordner',pf?`<span class="warnt">${esc(pf)}</span>`:'ein Ordner auf dem Server, nicht im Web-Ordner',c.ziel?`<span class="mono">${esc(c.ziel)}</span>`:'<span class="sub">keiner</span>',sKnopf('data-bkx="ziel"')),
+      (()=>{ const u=bkUmgebung(), imGast=u.lokal===true&&(u.art==='container'||u.art==='vm');
+        if(!c.ziel) return sZeile('Zielordner',`Vorschlag: <span class="mono">${esc(u.vorschlag)}</span>${u.art==='synology'&&!u.freigabe?' – nicht in der File Station sichtbar; für Hyper Backup lieber einen freigegebenen Ordner wählen':''}`,'<span class="sub">keiner</span>',
+          `${sKnopf('data-bkvor','Übernehmen','primary')} ${sKnopf('data-bkx="ziel"','Anderer …')}`);
+        return sZeile('Zielordner',pf?`<span class="warnt">${esc(pf)}</span>`:imGast?`liegt im ${u.art==='vm'?'System der VM':'Container'} – geht er verloren, hilft das Proxmox-Backup`:'ein Ordner auf dem Server, nicht im Web-Ordner',`<span class="mono">${esc(c.ziel)}</span>`,sKnopf('data-bkx="ziel"')); })(),
       sZeile('Automatisch','',c.taeglich?`täglich ${String(c.stunde).padStart(2,'0')}:00 Uhr · ${c.behalten} behalten`:'aus',sKnopf('data-bkx="auto"')),
       sZeile('Passwörter mitsichern','die der Datenquellen – nötig für eine vollständige Wiederherstellung',c.geheim?'ja':'nein',sKnopf('data-bkx="geheim"'))])+
     `<div class="btns"><button class="primary" data-bk="jetzt"${!c.ziel||pf?' disabled':''}>Jetzt sichern</button><button data-bk="test"${!c.ziel||pf?' disabled':''}>Ziel testen</button>${KONTO.admin&&!KONTO.qr?'<button data-act3="dlsicherung">Herunterladen …</button>':''}</div>
     ${pend}${tst}${restoreHTML(mb)}`; }
+page.addEventListener('click',async e=>{ if(!e.target.closest('[data-bkvor]')) return; const c=bkCfg(), u=bkUmgebung();
+  data.meta.backup={...c,ziel:u.vorschlag,...(c.ziel?{}:{taeglich:true})}; logEntry('Backup: Zielordner '+u.vorschlag+' (Vorschlag übernommen)');
+  await commitSettings('Sicherung eingerichtet'); toast(`Gesichert wird ab jetzt täglich nach ${u.vorschlag} – die erste Sicherung läuft gleich`); renderPage();
+  page.querySelector('[data-bk="jetzt"]')?.click(); });   // gleich einmal sichern – dann ist sofort klar, ob der Ordner passt
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkx]'); if(!b) return; const x=b.dataset.bkx, c=bkCfg(); let neu=null, txt='';
-  if(x==='ziel'){ const v=await uiDialog({title:'Zielordner',fields:[{k:'ziel',l:'Ordner auf dem Server',value:c.ziel,ph:'/volume1/Backup/Netzplan',mono:true,hint:'Z. B. ein eigener freigegebener Ordner „Backup“ auf der NAS. Nicht im Web-Ordner – sonst wären die Sicherungen über den Browser abrufbar.'}],ok:'Speichern',check:y=>bkPfadFehler(y.ziel.trim())?{ziel:bkPfadFehler(y.ziel.trim())}:null});
+  if(x==='ziel'){ const u=bkUmgebung(); const v=await uiDialog({title:'Zielordner',fields:[{k:'ziel',l:'Ordner auf dem Server',value:c.ziel||u.vorschlag,ph:u.vorschlag,mono:true,
+      hint:(u.art==='synology'?'Am besten ein freigegebener Ordner wie „Backup“ auf der NAS.':'Ein Ordner auf dem Server, z. B. der vorgeschlagene; fehlende Ordner werden angelegt.')+' Nicht im Web-Ordner – sonst wären die Sicherungen über den Browser abrufbar.'}],ok:'Speichern',check:y=>bkPfadFehler(y.ziel.trim())?{ziel:bkPfadFehler(y.ziel.trim())}:null});
     if(!v) return; neu={ziel:v.ziel.trim().replace(/\/+$/,'')}; txt=`Zielordner ${neu.ziel||'—'}`; }
   if(x==='auto'){ const v=await uiDialog({title:'Automatisch sichern',html:`<label style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">Uhrzeit</label><select name="stunde" style="width:auto">${Array.from({length:24},(_,h)=>`<option value="${h}"${+c.stunde===h?' selected':''}>${String(h).padStart(2,'0')}:00 Uhr</option>`).join('')}</select>`,
       fields:[{k:'behalten',l:'Versionen behalten',value:String(c.behalten),mono:true,hint:'Ältere Sicherungen werden gelöscht.'}],checks:[{k:'taeglich',l:'Täglich automatisch sichern',checked:c.taeglich}],ok:'Speichern',
@@ -562,6 +575,13 @@ function installHTML(){
       <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
       <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li>
       <li><i>Nur wenn das Gerät allein für den Netzplan da ist</i> (z. B. ein Raspberry Pi nur dafür – nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen): Neustart und Herunterfahren aus dem Netzplan erlauben, danach unter Version &amp; Update. Rückgängig mit <span class="mono">--aus</span>:${box('sudo bash /var/www/html/tools/eigener_server.sh')}</li></ol>`;
+  const pxbak=`<p class="sub" style="margin-top:0">Am sichersten: Proxmox sichert den ganzen Container bzw. die ganze VM – samt Netzplan, Einstellungen und Konten. Läuft bei dir schon eine Sicherung „aller“ Gäste, ist der Netzplan automatisch dabei.</p>
+    <ol class="steps">
+      <li>Falls noch kein Sicherungsziel da ist: <b>Rechenzentrum → Speicher → Hinzufügen</b> → „SMB/CIFS“ (Synology-Freigabe) oder „NFS“, bei <b>Inhalt</b> „VZDump-Sicherungsdatei“ auswählen.</li>
+      <li><b>Rechenzentrum → Backup → Hinzufügen</b>: Speicher = dieses Ziel, Zeitplan z. B. täglich 02:00, Auswahl „Alle“ oder nur den Netzplan, Modus <b>Snapshot</b> (läuft ohne Unterbrechung).</li>
+      <li>Reiter <b>Aufbewahrung</b>: z. B. 7 tägliche und 4 wöchentliche behalten.</li>
+      <li>Zurückholen: den Container bzw. die VM anklicken → <b>Backup</b> → Stand auswählen → <b>Wiederherstellen</b>.</li>
+      <li>Zusätzlich lohnt die Netzplan-eigene <a href="#" data-setsec="backup">Sicherung</a> (dort „Übernehmen“ drücken): Mit ihr holst du einzelne ältere Stände des Plans zurück, ohne den ganzen Container zurückzusetzen.</li></ol>`;
   const umzug=`<ol class="steps">
       <li>Im alten Netzplan unter <a href="#" data-setsec="backup">Sicherung</a> → „Herunterladen“ (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</li>
       <li>Den neuen Server mit einem der Wege oben einrichten, bis der Einrichtungsassistent erscheint.</li>
@@ -576,6 +596,7 @@ function installHTML(){
     sMehr('Proxmox – Container oder VM (am einfachsten)',proxmox)+
     sMehr('Synology NAS',synology)+
     sMehr('Linux-Server oder Raspberry Pi',linux)+
+    sMehr('Sicherung bei Proxmox',pxbak)+
     sMehr('Auf einen anderen Server umziehen',umzug)+
     sMehr('Zugang verloren (Notfall)',notfall)+
     `<p class="sub" style="margin-top:14px">Alles auch auf <a href="${NP_REPO}" target="_blank" rel="noopener">GitHub</a> nachzulesen.</p>`;

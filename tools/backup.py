@@ -49,9 +49,9 @@ def ziel_pruefen(ziel):
     if not ziel:
         return False, 'Kein Zielordner eingetragen.', ''
     if re.match(r'^[A-Za-z]:|\\\\', ziel) or '\\' in ziel:
-        return False, f'„{ziel}“ ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /volume1/Backup/Netzplan.', ''
+        return False, f'„{ziel}“ ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /var/backups/netzplan oder auf einer Synology /volume1/Backup/Netzplan.', ''
     if not ziel.startswith('/'):
-        return False, 'Der Zielordner muss ein vollständiger Pfad auf dem Server sein, beginnend mit „/“, z. B. /volume1/Backup/Netzplan.', ''
+        return False, 'Der Zielordner muss ein vollständiger Pfad auf dem Server sein, beginnend mit „/“, z. B. /var/backups/netzplan.', ''
     z = os.path.realpath(ziel)
     if z == ORDNER or z.startswith(ORDNER + os.sep):
         return False, 'Der Zielordner darf nicht im Netzplan-Ordner selbst liegen.', ''
@@ -79,6 +79,47 @@ def ziel_pruefen(ziel):
     if frei < 50 * 1024 * 1024:
         return False, f'Im Ziel ist kaum noch Platz frei ({frei // (1024 * 1024)} MB).', hinweis
     return True, '', hinweis
+
+
+def umgebung(ziel):
+    """Wo läuft der Netzplan, welcher Sicherungsordner passt (Vorschlag zum Übernehmen), liegt das Ziel auf der Systemplatte?"""
+    if os.path.isfile('/etc/synoinfo.conf'):
+        art = 'synology'
+        vol = (re.match(r'^(/volume\d+)/', ORDNER + '/') or [None, '/volume1'])[1]
+        vorschlag, freigabe = f'{vol}/Netzplan-Sicherung', False
+        for v in [vol] + sorted(glob.glob('/volume[0-9]*')):   # vorhandener Freigabe-Ordner für Sicherungen?
+            for n in ('Backup', 'backup', 'Backups', 'Sicherung', 'Sicherungen', 'NetBackup'):
+                if os.path.isdir(f'{v}/{n}'):
+                    vorschlag, freigabe = f'{v}/{n}/Netzplan', True
+                    break
+            if freigabe:
+                break
+    else:
+        art = 'linux'
+        try:
+            c = open('/run/systemd/container', encoding='utf-8').read().strip()
+            if c:
+                art = 'container'
+        except OSError:
+            if os.path.exists('/.dockerenv'):
+                art = 'container'
+        if art == 'linux':
+            try:
+                if re.search(r'QEMU|KVM|Proxmox', open('/sys/class/dmi/id/sys_vendor', encoding='utf-8').read() + open('/sys/class/dmi/id/product_name', encoding='utf-8').read(), re.I):
+                    art = 'vm'
+            except OSError:
+                pass
+        vorschlag, freigabe = '/var/backups/netzplan', False
+    lokal = None
+    if ziel and art != 'synology':
+        try:   # gleiches Dateisystem wie das System → geht mit dem Container/der VM verloren
+            p = os.path.realpath(ziel)
+            while not os.path.exists(p) and p != '/':
+                p = os.path.dirname(p)
+            lokal = os.stat(p).st_dev == os.stat('/').st_dev
+        except OSError:
+            pass
+    return {'art': art, 'vorschlag': vorschlag, 'freigabe': freigabe, 'lokal': lokal}
 
 
 def programm_dateien():
@@ -271,9 +312,11 @@ def main():
     heute = jetzt.strftime('%Y-%m-%d')
     faellig = bool(cfg.get('taeglich')) and jetzt.hour >= int(cfg.get('stunde') or 0) and st.get('auto_datum') != heute
     st['ziel'] = cfg.get('ziel', '')
+    alt_umg = st.get('umgebung')
+    st['umgebung'] = umgebung(cfg.get('ziel', ''))
     if art == 'test':
         ok, fehler, hinweis = ziel_pruefen(cfg.get('ziel', ''))
-        st['test'] = {'zeit': int(time.time()), 'ok': ok, 'fehler': fehler, 'hinweis': hinweis}
+        st['test'] = {'zeit': int(time.time()), 'ok': ok, 'fehler': fehler, 'hinweis': hinweis, 'ziel': cfg.get('ziel', '')}
     if art == 'wiederherstellen':
         try:
             st['wiederherstellung'] = wiederherstellen(cfg, anfrage)
@@ -298,7 +341,7 @@ def main():
         st['liste'] = liste(cfg, st)
     except Exception:
         st['liste'] = []
-    if anfrage is not None or faellig or not os.path.exists(STATUS) or st.get('ziel') != lade(STATUS, {}).get('ziel') or st['liste'] != alt_liste:
+    if st['umgebung'] != alt_umg or anfrage is not None or faellig or not os.path.exists(STATUS) or st.get('ziel') != lade(STATUS, {}).get('ziel') or st['liste'] != alt_liste:
         schreibe_status(st)
     aufraeumen()
 

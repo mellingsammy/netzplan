@@ -123,11 +123,16 @@ clear
 echo -e "\n ${FT}Netzplan wird eingerichtet …${NO}\n"
 
 # ---------- Einrichtung im Gast (gleich für Container und VM) ----------
+HOSTTZ="$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo Europe/Berlin)"   # Zeitzone wie der Proxmox-Server
+[ -f "/usr/share/zoneinfo/$HOSTTZ" ] || HOSTTZ=Europe/Berlin
 read -r -d '' SETUP <<EOF || true
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq apache2 libapache2-mod-php php-curl php-mbstring php-xml python3 iputils-ping samba-common-bin wget ca-certificates cron >/dev/null
+ln -sf "/usr/share/zoneinfo/$HOSTTZ" /etc/localtime && echo "$HOSTTZ" > /etc/timezone   # Sicherung und Updates zur richtigen Uhrzeit
+apt-get install -y -qq unattended-upgrades >/dev/null   # Sicherheitsupdates für Debian automatisch
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 a2enmod -q headers rewrite >/dev/null
 sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 PHPINI=\$(ls /etc/php/*/apache2/php.ini | head -1); sed -i 's/^upload_max_filesize.*/upload_max_filesize = 32M/; s/^post_max_size.*/post_max_size = 40M/' "\$PHPINI"
@@ -167,6 +172,7 @@ if [ "$ART" = lxc ]; then
   pct exec "$ID" -- bash -c "$SETUP" || fehler "Die Installation im Container ist fehlgeschlagen. Container $ID bleibt bestehen – in seiner Konsole kannst du nachsehen."
   ADR="${IPADR%/*}"; [ -n "$ADR" ] || ADR=$(pct exec "$ID" -- hostname -I 2>/dev/null | awk '{print $1}')
   pct set "$ID" --description "$(beschreibung "$ADR")" >/dev/null 2>&1 || true
+  pct set "$ID" --tags netzplan >/dev/null 2>&1 || true   # in der Proxmox-Liste gleich erkennbar
 else
   # Debian-12-Cloud-Image + cloud-init
   SNIP=$(pvesm status -content snippets 2>/dev/null | awk 'NR>1 && $3=="active"{print $1; exit}')
@@ -220,6 +226,7 @@ for i in json.load(sys.stdin):
     if a.get("ip-address-type")=="ipv4": print(a["ip-address"]); raise SystemExit' 2>/dev/null || true)
   rm -f "$SNIPDIR/netzplan-$ID.yaml"; qm set "$ID" --delete cicustom >/dev/null 2>&1 || true
   qm set "$ID" --description "$(beschreibung "${ADR:-IP-der-VM}")" >/dev/null 2>&1 || true
+  qm set "$ID" --tags netzplan >/dev/null 2>&1 || true
 fi
 trap - ERR
 
