@@ -1,0 +1,15 @@
+# Daten eines laufenden Netzplans – nie ins Repository
+netzplan.json
+scan.json
+quellen-geheim.php
+quellen-rohdaten.php
+backup-status.json
+backup-anfrage.json
+.netzplan.lock
+daten/
+bilder/
+backups/
+tools/seen.tsv
+tools/__pycache__/
+netzplan-installer-*.php
+*.tmp

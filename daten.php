@@ -1,0 +1,17 @@
+<?php
+/**
+ * Netzplan – liefert die Daten nur nach Anmeldung (die Dateien selbst sind per .htaccess gesperrt).
+ *   daten.php?was=plan    netzplan.json
+ *   daten.php?was=scan    scan.json (Ergebnis des Netzwerk-Scans)
+ *   daten.php?was=backup  backup-status.json
+ * Abfragen mit Kopfzeile „X-NP-Hintergrund: 1“ (regelmäßiges Nachladen) zählen nicht als Aktivität.
+ */
+declare(strict_types=1);
+require __DIR__ . '/_konto.php';
+
+np_api('ansehen', empty($_SERVER['HTTP_X_NP_HINTERGRUND']));
+$datei = ['plan' => 'netzplan.json', 'scan' => 'scan.json', 'backup' => 'backup-status.json'][$_GET['was'] ?? ''] ?? null;
+if (!$datei) { http_response_code(400); echo json_encode(['ok' => false, 'error' => 'Unbekannte Daten']); exit; }
+$p = __DIR__ . '/' . $datei;
+if (!is_file($p)) { http_response_code(404); echo json_encode(['ok' => false, 'error' => 'Noch nicht vorhanden']); exit; }
+readfile($p);
