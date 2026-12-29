@@ -1,11 +1,8 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Sicherheit: Konten, Passwörter und Programmdateien kann nur noch ein Admin aus einer Sicherung zurückholen",
-    "Sicherheit: Sicherungen lassen sich nicht mehr in Web- oder Systemordnern ablegen",
-    "Sicherheit: „Erreichbar aus“ gilt jetzt auch, wenn ein Reverse-Proxy davor läuft",
-    "Sicherheit: Eingaben für SNMP-Datenquellen werden strenger geprüft",
-    "Aufgeräumt: nicht mehr benutzter Code entfernt"
+    "Handy: Geräte- und Verbindungsinfos erscheinen als Blatt von unten – halb offen mit Foto, hochziehen für den ganzen Bildschirm, herunterziehen schließt",
+    "Handy: der Plan bekommt den ganzen Bildschirm, die Legende steckt hinter einem eigenen Knopf"
   ]
 }
