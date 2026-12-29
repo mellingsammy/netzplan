@@ -35,10 +35,11 @@ Dort führt der Einrichtungsassistent weiter.
 ### Synology NAS
 
 1. Paket-Zentrum: **Web Station** installieren.
-2. Web Station → Webdienst-Portal → Erstellen: Apache 2.4, PHP 8.2 oder neuer, eigener Ordner (z. B. `web/netzplan`).
-3. File Station: Ordner → Eigenschaften → Berechtigung → Benutzer **http**: Lesen + Schreiben (auf Unterordner anwenden).
-4. [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
-5. Im Browser `http://<NAS>:<Port>/netzplan-installer.php` öffnen → **Installieren** → Einrichtungsassistent.
+2. File Station: im Ordner `web` einen Ordner anlegen (z. B. `Netzplan`) → Eigenschaften → Berechtigung → Benutzer **http**: Lesen + Schreiben (auf Unterordner anwenden).
+3. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + Apache, Dokument-Stammordner = der neue Ordner.
+4. Web Station → **Webportal** → Erstellen: Dienst = der neue Webdienst, **Portbasiert**, HTTP-Port z. B. 7777. (PHP-Erweiterung **curl** im PHP-Profil anhaken, falls aus – für Updates von GitHub.)
+5. [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
+6. Im Browser `http://<NAS>:<Port>/netzplan-installer.php` öffnen → **Installieren** → Einrichtungsassistent.
 
 Der Assistent zeigt, wie du den Netzwerk-Scan in der Aufgabenplanung einträgst.
 

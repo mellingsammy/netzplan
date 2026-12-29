@@ -566,7 +566,9 @@ function installHTML(){
   const synology=`<ol class="steps">
       <li><b>Paket-Zentrum</b>: „Web Station“ installieren (bringt Apache und PHP mit).</li>
       <li><b>File Station</b>: im Ordner <span class="mono">web</span> einen Ordner anlegen, z. B. <span class="mono">Netzplan</span>. Rechtsklick → Eigenschaften → Berechtigung → Benutzer <b>http</b>: Lesen und Schreiben, auf Unterordner anwenden.</li>
-      <li><b>Web Station → Webdienst-Portal → Erstellen</b>: Apache 2.4, PHP 8.2 oder neuer, Dokument-Stammordner = der neue Ordner, einen freien Port (z. B. 7777).</li>
+      <li><b>Web Station → Webdienst → Erstellen</b>: Diensttyp <b>„Website für native Skript-Sprachen“</b> (nicht „Statisch“), Dienst <b>PHP 8.2</b> und <b>Apache</b> → Weiter → Name z. B. „Netzplan“, <b>Dokument-Stammordner</b> = der neue Ordner → Erstellen.</li>
+      <li><b>Webportal anlegen</b> (DSM fragt meist direkt danach, sonst Web Station → Webportal → Erstellen → Webportal): Dienst = „Netzplan“, Portaltyp <b>Portbasiert</b>, HTTP-Port z. B. <b>7777</b>.</li>
+      <li>Für Updates von GitHub: <b>Skriptsprachen-Einstellungen → PHP</b> → Profil bearbeiten → Erweiterung <b>curl</b> anhaken, falls nicht schon an.</li>
       <li>Die <a href="${esc(inst)}" target="_blank" rel="noopener">Installer-Datei von GitHub</a> herunterladen und mit der File Station in den Ordner legen.</li>
       <li>Im Browser öffnen: <span class="mono">http://&lt;IP-der-NAS&gt;:&lt;Port&gt;/netzplan-installer.php</span> → „Installieren“ → Einrichtungsassistent.</li>
       <li><b>Netzwerk-Scan einrichten</b> – ohne ihn gibt es keine Online-Punkte, Datenquellen, Sicherungen und automatischen Updates: Systemsteuerung → Aufgabenplanung → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Benutzer <b>root</b>, Zeitplan täglich ab 00:00 <b>alle 10 Minuten</b> bis 23:50, Befehl:${box(`bash ${ord}/tools/netzplan_scan.sh`)}<span class="sub">Ordnernamen anpassen, falls er anders heißt. Ausführlich unter <a href="#" data-setsec="scan">Netzwerk-Scan</a>.</span></li>

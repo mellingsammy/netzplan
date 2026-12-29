@@ -1,9 +1,7 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Version & Update: „Installationshilfe herunterladen“ statt der nackten PHP-Datei",
-    "„Update aus Datei“ nimmt jetzt auch die Installationshilfe (HTML) an",
-    "Neue Installationshilfe: eine HTML-Datei zum Doppelklicken, die Schritt für Schritt durch Synology, Proxmox, Linux, Umzug und Update führt – mit Häkchen, Fortschritt, Kopieren-Knöpfen und der Installer-Datei zum Speichern"
+    "Anleitung Synology: Webdienst („Website für native Skript-Sprachen“) und Webportal (portbasiert) als getrennte, klare Schritte – in Installationshilfe, Einstellungen und README"
   ]
 }
