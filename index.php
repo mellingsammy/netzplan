@@ -7,7 +7,7 @@ declare(strict_types=1);
 require __DIR__ . '/_konto.php';
 require __DIR__ . '/_passkey.php';
 require __DIR__ . '/_paket.php';
-np_nach_update();
+if (function_exists('np_nach_update')) np_nach_update();   // fehlt nur, wenn PHP kurz nach einem Update noch die alte Datei zwischengespeichert hat
 
 $k = np_aktuell();
 $einrichtung = np_lesen('einrichtung', []);

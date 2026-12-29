@@ -1,8 +1,9 @@
 {
-  "version": "1.2.2",
+  "version": "1.2.3",
   "datum": "2026-12-29",
   "aenderungen": [
-    "Handy: Geräte- und Verbindungsinfos erscheinen als Blatt von unten – halb offen mit Foto, hochziehen für den ganzen Bildschirm, herunterziehen schließt",
-    "Handy: der Plan bekommt den ganzen Bildschirm, die Legende steckt hinter einem eigenen Knopf"
+    "Handy: mit zwei Fingern zoomen in Topologie und Grundriss",
+    "Auswahllisten in Fenstern lassen sich am Handy wieder antippen (z. B. die Uhrzeit für automatische Updates)",
+    "Kein Fehler mehr direkt nach einem Update („np_nach_update“) – Dateien werden in sicherer Reihenfolge geschrieben"
   ]
 }

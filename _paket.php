@@ -209,6 +209,16 @@ function np_installer_lesen(string $raw): array {
 }
 
 /** Programm aus einem Paket einspielen (wie der Installer beim Update): altes Programm sichern, schreiben, Altlasten entfernen */
+/** Reihenfolge beim Schreiben: Hilfsdateien (_*.php) zuerst, Einstiegsseiten (*.php im Hauptordner) zuletzt */
+function np_update_rang(string $rel): int {
+    if (!str_ends_with($rel, '.php') || str_contains($rel, '/')) return 1;
+    return str_starts_with($rel, '_') ? 0 : 2;
+}
+/** PHP-Zwischenspeicher (OPcache) für die neuen Dateien verwerfen, damit sofort überall der neue Stand gilt */
+function np_opcache_leeren(string $d, array $dateien): void {
+    if (!function_exists('opcache_invalidate')) return;
+    foreach ($dateien as $rel) if (str_ends_with($rel, '.php')) @opcache_invalidate("$d/$rel", true);
+}
 function np_update_einspielen(array $neu, string $version): string {
     $d = __DIR__;
     $installiert = np_lesen('installiert', []);
@@ -222,7 +232,10 @@ function np_update_einspielen(array $neu, string $version): string {
     $js = json_encode(['version' => $alteVersion, 'kodierung' => 'roh', 'dateien' => $alt], JSON_UNESCAPED_SLASHES);
     if (!np_datei_schreiben("$d/$b", $zl ? gzencode($js, 6) : $js)) throw new Exception('Die Sicherung des bisherigen Programms ließ sich nicht anlegen – nichts geändert.');
     $schlecht = [];
+    // Einstiegsseiten zuletzt schreiben: sonst kann kurz eine neue Seite auf eine noch alte Hilfsdatei treffen
+    uksort($neu, fn($x, $y) => [np_update_rang($x), $x] <=> [np_update_rang($y), $y]);
     foreach ($neu as $rel => $inhalt) if (!np_datei_schreiben("$d/$rel", $inhalt)) $schlecht[] = $rel;
+    np_opcache_leeren($d, array_keys($neu));
     if ($schlecht) throw new Exception('Diese Dateien ließen sich nicht schreiben: ' . implode(', ', array_slice($schlecht, 0, 8)) . '. Das bisherige Programm liegt in ' . $b . '.');
     foreach ((array)($installiert['dateien'] ?? []) as $rel)
         if (is_string($rel) && !isset($neu[$rel]) && !str_contains($rel, '..') && is_file("$d/$rel")) @unlink("$d/$rel");

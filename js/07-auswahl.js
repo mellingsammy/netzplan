@@ -33,8 +33,10 @@
     pop=document.createElement('div'); pop.className='selpop'; pop.setAttribute('role','listbox'); pop.innerHTML=h||'<div class="selopt dis leer">(leer)</div>';
     // Über allem anzeigen – auch über geöffneten Fenstern (Top-Layer per Popover)
     const inDlg=s.closest('dialog[open]');
-    if(pop.showPopover){ pop.popover='manual'; document.body.appendChild(pop); pop.showPopover(); }
-    else (inDlg||document.body).appendChild(pop);
+    // im offenen Fenster einhängen: alles außerhalb eines modalen Fensters ist für den Browser gesperrt (inert) –
+    // die Liste wäre zu sehen, ließe sich aber nicht antippen
+    (inDlg||document.body).appendChild(pop);
+    if(pop.showPopover){ pop.popover='manual'; pop.showPopover(); }
     const r=s.getBoundingClientRect(), vw=innerWidth, vh=innerHeight;
     pop.style.minWidth=Math.max(r.width,140)+'px';
     const ph=Math.min(pop.scrollHeight+2,340), unten=vh-r.bottom-8, oben=r.top-8;

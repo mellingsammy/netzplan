@@ -81,3 +81,36 @@ $('#zoom').addEventListener('click',e=>{ if(e.target.closest('button')?.dataset.
 handyMQ.addEventListener('change',()=>blattSetzen(istHandy()&&sel?'halb':'zu',true));
 addEventListener('resize',()=>blattSetzen(blatt,true));
 blattSetzen('zu',true);
+
+/* ---------- Mit zwei Fingern zoomen (Plan und Grundriss) ----------
+ * Läuft vor der normalen Bedienung (capture): sobald ein zweiter Finger dazukommt, wird ein angefangenes
+ * Verschieben abgebrochen und nur noch gezoomt – so verrutscht dabei kein Gerät. */
+const finger=new Map(); let zwick=null, zwickEnde=0;
+const fAbst=()=>{ const [a,b]=[...finger.values()]; return Math.hypot(a.x-b.x,a.y-b.y)||1; };
+const fMitte=()=>{ const [a,b]=[...finger.values()], r=svg.getBoundingClientRect(); return {x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}; };
+svg.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch') return;
+  finger.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(finger.size===2){
+    if(drag&&drag.t!=='pan'&&drag.moved){ setDirty(true); renderCanvas(); }   // schon Verschobenes bleibt verschoben
+    drag=null; const c=cam[view], m=fMitte();
+    zwick={d0:fAbst(), k0:c.k, wx:(m.x-c.x)/c.k, wy:(m.y-c.y)/c.k};
+    e.stopImmediatePropagation(); e.preventDefault();
+  } else if(finger.size>2) e.stopImmediatePropagation();
+},true);
+svg.addEventListener('pointermove',e=>{
+  if(!finger.has(e.pointerId)) return;
+  finger.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!zwick||finger.size<2) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const c=cam[view], m=fMitte(), k=Math.min(4,Math.max(0.1,zwick.k0*fAbst()/zwick.d0));
+  c.k=k; c.x=m.x-zwick.wx*k; c.y=m.y-zwick.wy*k; renderCanvas();
+},true);
+function fingerWeg(e){
+  if(!finger.delete(e.pointerId)) return;
+  if(zwick){ e.stopImmediatePropagation(); if(finger.size<2){ zwick=null; zwickEnde=Date.now(); drag=null; } }
+}
+svg.addEventListener('pointerup',fingerWeg,true);
+svg.addEventListener('pointercancel',fingerWeg,true);
+/* Nach dem Zoomen kein versehentliches Antippen des Geräts unter dem zuletzt gehobenen Finger */
+svg.addEventListener('click',e=>{ if(Date.now()-zwickEnde<350){ e.stopImmediatePropagation(); e.preventDefault(); } },true);

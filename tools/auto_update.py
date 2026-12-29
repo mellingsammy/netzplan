@@ -125,8 +125,10 @@ def main():
             try: os.remove(x)
             except OSError: pass
         # schreiben, dann Altlasten entfernen
-        for rel, inhalt in dateien.items():
-            schreibe(os.path.join(ordner, rel), inhalt, besitzer)
+        # Hilfsdateien (_*.php) zuerst, Einstiegsseiten zuletzt – sonst trifft eine neue Seite kurz auf eine alte Hilfsdatei
+        rang = lambda r: (1 if not r.endswith('.php') or '/' in r else 0 if r.startswith('_') else 2, r)
+        for rel in sorted(dateien, key=rang):
+            schreibe(os.path.join(ordner, rel), dateien[rel], besitzer)
         for rel in installiert.get('dateien') or []:
             if rel not in dateien and '..' not in rel and os.path.isfile(os.path.join(ordner, rel)):
                 try: os.remove(os.path.join(ordner, rel))
