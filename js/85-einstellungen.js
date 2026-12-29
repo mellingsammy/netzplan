@@ -24,7 +24,7 @@ function srcTipp(f){ f=String(f||'');
   if(/snmpwalk/.test(f)) return 'Für SNMP v3 braucht der Server das Programm snmpwalk – oder auf v2c umstellen.';
   return 'Einstellungen der Datenquelle prüfen. Bleibt der Fehler, hilft die technische Meldung unten weiter.'; }
 async function srcErrDialog(id){ const q=(data.meta.sources||[]).find(x=>x.id===id), st=scan&&(scan.quellen||[]).find(x=>x.id===id); if(!st) return;
-  const T=srcT((q&&q.type)||st.typ), dt=t=>t?`${esc(new Date(t*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))} <span class="sub">(${esc(agoTxt(t))})</span>`:'';
+  const T=srcT((q&&q.type)||st.typ), dt=t=>t?`${esc(new Date(t*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}${agoKurz(t)?` <span class="sub">(${esc(agoKurz(t))})</span>`:''}`:'';
   const host=(q&&q.host)||st.host||'';
   const pd=host&&data.devices.find(d=>ifacesOf(d).some(i=>i.ip&&host.replace(/^https?:\/\//,'').split(/[:/]/)[0]===i.ip));
   const html=`<div class="rows">
@@ -206,12 +206,12 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkx]');
     if(!v) return; neu={geheim:!!v.geheim}; txt=`Passwörter mitsichern ${neu.geheim?'an':'aus'}`; }
   if(!neu) return; data.meta.backup={...c,...neu}; logEntry('Backup: '+txt); await commitSettings('Sicherung geändert'); renderPage(); });
 const BK_TEILE={plan:'Plan-Daten',bilder:'Bilder',geheim:'Konten und Passwörter',programm:'Programm'};
-function restoreHTML(mb){ const s=bkStatus||{}, L=Array.isArray(s.liste)?s.liste:[], w=s.wiederherstellung;
+function restoreHTML(mb){ const s=bkStatus||{}, L=Array.isArray(s.liste)?s.liste:[], w0=s.wiederherstellung, w=w0&&Date.now()/1000-w0.zeit<3*86400?w0:null;   // Meldung nach 3 Tagen nicht mehr zeigen
   const res=w?(w.ok?`<div class="okbox">✓ ${esc(agoTxt(w.zeit))} wiederhergestellt aus <span class="mono">${esc(w.datei)}</span>: ${w.teile.map(t=>esc(BK_TEILE[t]||t)).join(', ')}. Der Stand davor liegt als <span class="mono">${esc(w.sicherung_vorher||'')}</span> im Zielordner.</div>`
     :`<div class="errbox">✗ Wiederherstellen ${esc(agoTxt(w.zeit))} fehlgeschlagen: ${esc(w.fehler||'unbekannter Fehler')}</div>`):'';
   const pend=bkPending&&bkPending.art==='wiederherstellen'?`<div class="infobox">⏳ Wiederherstellen von <span class="mono">${esc(bkPending.datei)}</span> angefordert – läuft beim nächsten Lauf auf dem Server (spätestens nach 10 Minuten).</div>`:'';
   return pend+res+sListe('Wiederherstellen',L.length?`<span class="sub" style="font-size:12.5px">${L.length} im Zielordner</span>`:'',
-    L.map(x=>sEintrag(esc(new Date(x.zeit*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})),`${esc(agoTxt(x.zeit))} · ${mb(x.groesse)} · ${(x.inhalt||[]).map(t=>esc(BK_TEILE[t]||t)).join(', ')}`,`<button class="link" data-bkrest="${esc(x.datei)}">Wiederherstellen …</button>`)),
+    L.map(x=>sEintrag(esc(new Date(x.zeit*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})),`${agoKurz(x.zeit)?esc(agoKurz(x.zeit))+' · ':''}${mb(x.groesse)} · ${(x.inhalt||[]).map(t=>esc(BK_TEILE[t]||t)).join(', ')}`,`<button class="link" data-bkrest="${esc(x.datei)}">Wiederherstellen …</button>`)),
     (s.ziel||bkCfg().ziel)?'Noch keine Sicherungen im Zielordner.':'Erst einen Zielordner eintragen und sichern.'); }
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkrest]'); if(!b) return; const datei=b.dataset.bkrest;
   const x=((bkStatus||{}).liste||[]).find(y=>y.datei===datei); if(!x) return; const has=t=>(x.inhalt||[]).includes(t);
@@ -371,7 +371,7 @@ function zugriffSeiteHTML(){
 function scanSeiteHTML(){
   const alt=scan?Date.now()/1000-scan.zeit:Infinity, laeuft=scan&&alt<=1800;
   const stat=!scan?`<div class="errbox"><b>Der Scan läuft noch nicht.</b> Ohne das Skript auf dem Server gibt es keinen Online-Status, keine Datenquellen und keine Sicherung. Der Plan selbst funktioniert trotzdem.</div>`
-    :!laeuft?`<div class="errbox"><b>Seit ${esc(agoTxt(scan.zeit).replace(/^vor /,''))} nicht mehr gelaufen.</b> Normal ist alle 10 Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
+    :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle 10 Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
   let h=sKopf('Netzwerk-Scan','Ein Skript auf dem Server prüft alle 10 Minuten, welche Geräte online sind, fragt die Datenquellen ab und macht die Sicherung.')+stat;
   if(scan) h+=sKarte([sZeile('Status','',laeuft?sTag(true,'✓ läuft'):sTag(false,'läuft nicht'),''),
     sZeile('Letzter Lauf','',`${esc(agoTxt(scan.zeit))}${scan.dauer!=null?` <span class="sub">· dauerte ${scan.dauer} s</span>`:''}`,''),

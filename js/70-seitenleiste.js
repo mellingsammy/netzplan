@@ -60,7 +60,7 @@ function todoHTML(unchecked){ const L=[], add=(lvl,txt,attr)=>L.push(`<a href="#
   const qf=scan&&Array.isArray(scan.quellen)?scan.quellen.filter(q=>!q.ok&&((data.meta.sources||[]).find(x=>x.id===q.id)||{}).enabled!==false):[];
   for(const q of qf) add('err',`Datenquelle „${esc(q.name)}“: ${esc(q.fehler||'Fehler')}`,`data-srcerr="${esc(q.id)}"`);
   if(!scan) add('err','Das Server-Skript läuft noch nicht – ohne es gibt es keinen Scan, keine Datenquellen und kein Backup','data-setsec="skript"');
-  else if(Date.now()/1000-scan.zeit>1800) add('err',`Das Server-Skript ist seit ${esc(agoTxt(scan.zeit).replace(/^vor /,''))} nicht mehr gelaufen`,'data-setsec="skript"');
+  else if(Date.now()/1000-scan.zeit>1800) add('err',`Das Server-Skript ist seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen`,'data-setsec="skript"');
   const vi=vlanIssues().length; if(vi) add('warn',`${vi} ${vi===1?'Unstimmigkeit':'Unstimmigkeiten'} bei Netzen/VLANs`,'data-goto="nets"');
   const cnt={}; for(const d of data.devices) for(const i of ifacesOf(d)) if(i.ip) cnt[i.ip]=(cnt[i.ip]||0)+1; const dup=Object.values(cnt).filter(n=>n>1).length;
   if(dup) add('warn',`${dup} doppelt vergebene IP${dup===1?'':'s'}`,'data-goto="ips"');

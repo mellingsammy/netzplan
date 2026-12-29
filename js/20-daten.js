@@ -48,8 +48,17 @@ function statusOf(d){
   const on=st.find(s=>s.on); if(on) return on;
   return {on:false,last:Math.max(0,...st.map(s=>s.last||0))||null};
 }
-const agoTxt=s=>{if(!s) return 'noch nie gesehen'; const m=Math.round((Date.now()/1000-s)/60);
-  return m<2?'gerade eben':m<60?`vor ${m} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:new Date(s*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});};
+/* Zeitangabe zum Einsetzen in Sätze: „gerade eben“, „vor 5 Min.“, „vor 3 Std.“, „gestern, 03:00“, „vor 4 Tagen“, „am 22.12.26“ */
+const agoTxt=s=>{ if(!s) return 'noch nie gesehen'; const m=Math.round((Date.now()/1000-s)/60), d=new Date(s*1000);
+  if(m<2) return 'gerade eben'; if(m<60) return `vor ${m} Min.`; if(m<1440) return `vor ${Math.round(m/60)} Std.`;
+  const heute=new Date(); heute.setHours(0,0,0,0); const tag=new Date(d); tag.setHours(0,0,0,0); const tage=Math.round((heute-tag)/864e5);
+  if(tage<=1) return `gestern, ${d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`;
+  if(tage<7) return `vor ${tage} Tagen`;
+  return 'am '+d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric',year:'2-digit'}); };
+/* nur die ungefähre Angabe – für Stellen, an denen Datum und Uhrzeit schon danebenstehen (sonst stünde das Datum doppelt) */
+const agoKurz=s=>{ const a=agoTxt(s); return a.startsWith('am ')?'':a.replace(/^gestern, .*$/,'gestern'); };
+/* „seit …“: „seit 3 Std.“, „seit gestern, 03:00“, „seit 4 Tagen“, „seit dem 22.12.26“ */
+const seitTxt=s=>agoTxt(s).replace(/^vor /,'').replace(/^am /,'dem ');
 function allMacs(skipIface){const s=new Set(); for(const d of data.devices) for(const i of ifacesOf(d)) if(i!==skipIface&&nmac(i.mac)) s.add(nmac(i.mac)); return s;}
 /* DHCP: IP per MAC nachführen, fehlende MAC per IP ergänzen – für jeden Anschluss */
 function applyScan(){
