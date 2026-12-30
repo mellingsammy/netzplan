@@ -1,9 +1,9 @@
 {
-  "version": "1.17.1",
+  "version": "1.18.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Einstellungen zeigten manchmal „Scan läuft noch nicht“ bzw. „Sicherung hat noch nie geklappt“, obwohl alles lief: Die Seite war schneller als die Daten – jetzt „Wird geladen …“ und danach von selbst der richtige Stand; ein kurzer Ladefehler löscht den letzten Stand nicht mehr",
-    "Steuerzeichen in Gerätenamen machen die Scan-Daten nicht mehr unlesbar",
-    "Protokolle: drei Reiter (Änderungen am Plan · Anmeldungen · Konten & Zugänge) statt Reiter im Reiter"
+    "Netzwerk-Scan neu in Python (tools/scan.py): robuster, sauberes JSON, gleiche Ergebnisse – die alte Bash-Fassung bleibt nur als Notlösung ohne Python",
+    "Bessere Erkennung: fping (schneller) und arp-scan (findet auch Geräte, die keinen Ping beantworten) – im eigenen Container werden sie automatisch nachinstalliert; unter ⚙ Scan & Geräte steht, womit gescannt wird",
+    "FAHRPLAN.md: was erledigt ist und was als Nächstes kommt"
   ]
 }

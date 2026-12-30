@@ -616,7 +616,7 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
   <?php
   $linuxHtml = function () use ($e, $skript) { ?>
     <p class="sub klein">In einer Konsole (Debian, Ubuntu, Raspberry Pi OS, Proxmox-Container):</p>
-    <div class="befehlzeile mehrzeilig"><code>sudo apt install -y python3 iputils-ping curl samba-common-bin
+    <div class="befehlzeile mehrzeilig"><code>sudo apt install -y python3 iputils-ping fping arp-scan curl samba-common-bin
 echo '*/10 * * * * root bash <?= $e($skript) ?> >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan
 sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopieren</button></div>
     <p class="sub klein">Die letzte Zeile startet den ersten Scan sofort. <code>samba-common-bin</code> ist freiwillig (Namen von Windows-PCs).</p>

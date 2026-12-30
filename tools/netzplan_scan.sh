@@ -25,6 +25,12 @@ export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 ZIEL="$(dirname "$TOOLS")"            # Netzplan-Ordner
 SEEN="$TOOLS/seen.tsv"
+
+# Seit Version 1.18 macht den Scan tools/scan.py (Python). Diese Datei reicht nur weiter, damit Cron-Zeilen, der
+# Aufgabenplaner älterer Installationen und der systemd-Auftrag unverändert bleiben. Ohne Python 3 läuft die alte
+# Bash-Fassung darunter weiter.
+PY3="$(command -v python3)"
+if [ -n "$PY3" ] && [ -f "$TOOLS/scan.py" ] && [ "${NP_BASH_SCAN:-}" != 1 ]; then exec "$PY3" "$TOOLS/scan.py" "$@"; fi
 # Sicherung nie doppelt: alle Aufrufe von backup.py teilen sich diese Sperre
 sicherung() { if command -v flock >/dev/null 2>&1; then ( flock -w "${1:-0}" 7 || exit 0; timeout 600 "$(command -v python3)" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1 ) 7>"$TOOLS/.backup.lock"
               else timeout 600 "$(command -v python3)" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1; fi; }

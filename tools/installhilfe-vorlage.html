@@ -83,7 +83,7 @@ const WEGE={
   {t:'Sicherung über Proxmox',opt:true,h:'<p>Sicherst du schon „alle“ Gäste (Rechenzentrum → Backup), ist der Netzplan automatisch dabei. Sonst dort eine Backup-Aufgabe anlegen. Zusätzlich im Netzplan unter ⚙ Sicherung den Vorschlag übernehmen.</p>'+bspBild('px_backup')}]},
  linux:{titel:'Linux-Server oder Raspberry Pi',kurz:'Debian, Ubuntu oder Raspberry Pi OS',schritte:()=>[
   {t:'Per SSH am Server anmelden',h:'<p>z. B. <code>ssh benutzer@192.168.1.20</code> – die folgenden Befehle nacheinander ausführen.</p>'},
-  {t:'Programme installieren',h:cmd('sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron')},
+  {t:'Programme installieren',h:cmd('sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping fping arp-scan wget cron')},
   {t:'.htaccess erlauben',h:cmd("sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf")},
   {t:'Installer holen',h:cmd(`wget -O /tmp/netzplan-installer.php ${INST_URL}`)+`<p class="sub klein">Ohne Internet am Server: Datei hier speichern und z. B. mit <code>scp netzplan-installer.php benutzer@server:/tmp/</code> hinüberkopieren.</p>${speichernKnopf}`},
   {t:'Netzplan installieren',h:cmd('sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html')},

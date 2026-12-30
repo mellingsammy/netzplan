@@ -438,6 +438,7 @@ function scanSeiteHTML(){
     sZeile('Wie oft',scan.abstand_einstellbar?'auf diesem Server einstellbar':'auf diesem Server fest (Cron)',`alle ${scanAbstand()} Minuten`,scan.abstand_einstellbar&&can('einstellungen')?sKnopf('data-scanabst'):''),
     sZeile('Letzter Lauf','',`${esc(agoTxt(scan.zeit))}${scan.dauer!=null?` <span class="sub">· dauerte ${scan.dauer} s</span>`:''}`,''),
     sZeile('Geräte online','',String(scan.online.length),''),
+    scan.erkennung?sZeile('Erkennung',scan.erkennung.includes('arp-scan')?'findet auch Geräte, die keinen Ping beantworten':'arp-scan fehlt – im eigenen Container wird es automatisch nachinstalliert',esc(scan.erkennung.join(' · ')),''):'',
     sZeile('Gescannte Netze','welche, stellst du unter Netze ein',esc((scan.netze||[scan.subnetz+'.0/24']).join(', ')),`<a href="#" class="link" data-goview="nets">Netze</a>`),
     scan.python===false?sZeile('Python 3','','<span class="warnt">fehlt auf dem Server – ohne Python keine Datenquellen, keine Namen, keine Sicherung</span>',''):''] );
   if(can('einstellungen')) h+=sMehr(laeuft?'Anleitung zum Einrichten (läuft schon)':'So richtest du den Scan ein',skriptAnleitungHTML(),false);
@@ -613,7 +614,7 @@ function installHTML(){
   const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
   if(srvOrdner===null) loadOrdner();
   const ord=(scan&&scan.ordner)||srvOrdner||'/var/www/html';
-  const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron'],
+  const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping fping arp-scan wget cron'],
     ['.htaccess erlauben',"sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf"],
     ['Installer laden',`wget -O /tmp/netzplan-installer.php ${inst}`],
     ['Netzplan installieren','sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html'],

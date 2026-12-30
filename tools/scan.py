@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+scan.py – der Netzwerk-Scan des Netzplans (Nachfolger der Bash-Fassung in netzplan_scan.sh).
+
+Läuft als root, normalerweise per Cron über tools/netzplan_scan.sh (das nur noch hierher weiterreicht):
+  python3 tools/scan.py              regulärer Lauf, danach Bereitschaft bis kurz vor dem nächsten Lauf
+  python3 tools/scan.py --einmal     nur ein Lauf (z. B. „Jetzt scannen“)
+  python3 tools/scan.py --zeigen     ein Lauf, Ergebnis in der Konsole ausgeben
+  python3 tools/scan.py --auftrag    nur Aufträge aus dem Browser erledigen (systemd startet das sofort)
+
+Ablauf: Netze aus netzplan.json → Ping (fping, sonst ping) und arp-scan (wenn installiert) → MAC-Adressen aus der
+ARP-Tabelle → Datenquellen (quellen_abfrage.py) → Namen (Datenquelle, mDNS, NetBIOS, DNS) → Hersteller → Verlauf
+(seen.tsv) → scan.json. Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, Konsole.
+Das Format von scan.json und seen.tsv ist dasselbe wie bei der Bash-Fassung.
+"""
+import concurrent.futures as cf
+import csv
+import fcntl
+import io
+import ipaddress
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ZIEL = os.path.dirname(TOOLS)
+SEEN = os.path.join(TOOLS, 'seen.tsv')
+IDX = os.path.join(TOOLS, 'oui.idx')
+PY = sys.executable or shutil.which('python3') or 'python3'
+MAXHOSTS = 1022          # größere Netze als /22 werden nur bis hierhin gescannt
+PARALLEL = 64            # so viele Pings bzw. Namensabfragen gleichzeitig
+EIGEN = os.path.isfile('/etc/netzplan/eigener-server')
+ARG = sys.argv[1] if len(sys.argv) > 1 else ''
+
+
+# ---------------------------------------------------------------- Hilfen
+def sperre(name, warten=0):
+    """Datei-Sperre (wie flock): gibt die offene Datei zurück oder None, wenn sie in der Zeit nicht frei wird"""
+    f = open(os.path.join(TOOLS, name), 'a')
+    ende = time.time() + warten
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.time() >= ende:
+                f.close()
+                return None
+            time.sleep(0.5)
+
+
+def lauf(befehl, timeout=60, eingabe=None):
+    try:
+        r = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout, input=eingabe)
+        return r.stdout
+    except Exception:
+        return ''
+
+
+def werkzeug(name):
+    return shutil.which(name) or next((p for p in (f'/usr/sbin/{name}', f'/sbin/{name}', f'/usr/bin/{name}') if os.path.exists(p)), None)
+
+
+def ip_sort(ip):
+    try:
+        return int(ipaddress.ip_address(ip))
+    except ValueError:
+        return 0
+
+
+def sauber(t):
+    """Text für scan.json: keine Steuerzeichen, keine Tabs (seen.tsv), keine Anführungszeichen"""
+    return re.sub(r'[\x00-\x1f"\\|]', ' ', str(t or '')).strip()
+
+
+def norm_mac(m):
+    m = str(m or '').strip().lower().replace('-', ':')
+    return m if re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', m) else ''
+
+
+def besitzer_wie_plan(pfad):
+    try:
+        st = os.stat(os.path.join(ZIEL, 'netzplan.json'))
+        os.chown(pfad, st.st_uid, st.st_gid)
+    except OSError:
+        pass
+
+
+def schreibe_atomar(pfad, text, modus=0o644):
+    d = os.path.dirname(pfad)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix='.tmp-')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(text)
+    os.chmod(tmp, modus)
+    os.replace(tmp, pfad)
+
+
+# ---------------------------------------------------------------- 0. Netze und Einstellungen aus dem Plan
+def plan_lesen():
+    try:
+        plan = json.load(open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8'))
+    except Exception:
+        plan = {}
+    meta = plan.get('meta') or {}
+    def zahl(k, std):
+        try:
+            return int(float(meta.get(k, std) if meta.get(k) not in (None, '') else std))
+        except (TypeError, ValueError):
+            return std
+    abst = zahl('scanMinuten', 10)
+    cfg = {'tage': max(0, zahl('forgetDays', 30)), 'vor': max(0, zahl('forgetBefore', 0)),
+           'abstand': abst if abst in (1, 2, 5, 10) else 10, 'gelesen': bool(plan)}
+    bek = set()
+    for d in plan.get('devices') or []:
+        for i in [d] + list(d.get('extra') or []):
+            m = norm_mac(i.get('mac'))
+            if m:
+                bek.add(m)
+            if i.get('ip'):
+                bek.add('ip:' + str(i['ip']).strip())
+    netze, ziele = [], []
+    for n in plan.get('nets') or []:
+        if not n.get('scan', True):
+            continue
+        try:
+            net = ipaddress.ip_network(str(n.get('subnet', '')).strip(), strict=False)
+        except ValueError:
+            continue
+        if net.version != 4 or net.prefixlen < 8 or net in netze:
+            continue
+        netze.append(net)
+        for k, h in enumerate(net.hosts()):
+            if k >= MAXHOSTS:
+                break
+            ziele.append(str(h))
+    if not netze:   # keine Netze im Netzplan: die privaten /24-Netze, in denen der Server selbst eine Adresse hat
+        for ip in eigene_adressen():
+            a = ipaddress.ip_address(ip)
+            if a.is_private and not a.is_loopback:
+                net = ipaddress.ip_network(f'{ip}/24', strict=False)
+                if net not in netze:
+                    netze.append(net)
+                    ziele += [str(h) for h in net.hosts()]
+    cfg.update(bekannte=bek, netze=netze, ziele=list(dict.fromkeys(ziele)))
+    return cfg
+
+
+def eigene_schnittstellen():
+    """[(name, ip, präfix, mac)] des Servers"""
+    out = []
+    for z in lauf(['ip', '-4', '-o', 'addr', 'show'], 10).splitlines():
+        t = z.split()
+        if len(t) >= 4 and t[2] == 'inet' and t[1] != 'lo':
+            name = t[1].split('@')[0]
+            ip, pre = t[3].split('/')
+            try:
+                mac = open(f'/sys/class/net/{name}/address').read().strip().lower()
+            except OSError:
+                mac = ''
+            out.append((name, ip, int(pre), mac))
+    return out
+
+
+def eigene_adressen():
+    return [x[1] for x in eigene_schnittstellen()]
+
+
+# ---------------------------------------------------------------- 1. Wer ist da? Ping, arp-scan, ARP-Tabelle
+def ping_alle(ziele):
+    """IPs, die auf Ping antworten. fping ist viel schneller als einzelne pings (falls installiert)."""
+    if not ziele:
+        return set()
+    fp = werkzeug('fping')
+    if fp:
+        out = lauf([fp, '-a', '-q', '-r', '1', '-t', '400', '-i', '2'], 240, '\n'.join(ziele) + '\n')
+        return {z.strip() for z in out.splitlines() if z.strip()}
+    pg = werkzeug('ping') or 'ping'
+    def eins(ip):
+        try:
+            return ip if subprocess.run([pg, '-c', '1', '-W', '1', ip], stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, timeout=4).returncode == 0 else None
+        except Exception:
+            return None
+    with cf.ThreadPoolExecutor(PARALLEL) as ex:
+        return {ip for ip in ex.map(eins, ziele) if ip}
+
+
+def arp_scan(netze):
+    """arp-scan fragt jede Adresse auf Ebene 2 – findet auch Geräte, die Ping blockieren. Nur in Netzen, in denen der
+    Server selbst eine Adresse hat. {ip: mac}"""
+    a = werkzeug('arp-scan')
+    if not a or os.geteuid() != 0:
+        return {}
+    gefunden = {}
+    for name, ip, pre, _ in eigene_schnittstellen():
+        eigen = ipaddress.ip_network(f'{ip}/{pre}', strict=False)
+        for net in netze:
+            if not (net.overlaps(eigen)):
+                continue
+            ziel = net if net.num_addresses <= MAXHOSTS + 2 else eigen
+            out = lauf([a, '-I', name, '-q', '-x', '-r', '2', '-t', '300', '-g', str(ziel)], 120)
+            for z in out.splitlines():
+                t = z.split('\t')
+                if len(t) >= 2 and norm_mac(t[1]):
+                    gefunden[t[0].strip()] = norm_mac(t[1])
+    return gefunden
+
+
+def arp_tabelle():
+    """{ip: mac} aus der Nachbartabelle des Servers"""
+    out = {}
+    if werkzeug('ip'):
+        for z in lauf(['ip', 'neigh', 'show'], 10).splitlines():
+            t = z.split()
+            if 'lladdr' in t and not any(x in t for x in ('FAILED', 'INCOMPLETE')):
+                m = norm_mac(t[t.index('lladdr') + 1])
+                if m:
+                    out[t[0]] = m
+    else:
+        for z in lauf(['arp', '-an'], 10).splitlines():
+            mm = re.search(r'\(([\d.]+)\) at ([0-9a-fA-F:]{17})', z)
+            if mm:
+                out[mm.group(1)] = norm_mac(mm.group(2))
+    return out
+
+
+# ---------------------------------------------------------------- 2. Datenquellen
+def datenquellen(tmp):
+    """quellen_abfrage.py ausführen → (hosts [(ip, mac, name, aktiv, rang)], status, info)"""
+    hosts, status, info = [], [], []
+    skript = os.path.join(TOOLS, 'quellen_abfrage.py')
+    if not os.path.isfile(skript) or not os.path.isfile(os.path.join(ZIEL, 'netzplan.json')):
+        return hosts, status, info
+    lauf([PY, skript, os.path.join(ZIEL, 'netzplan.json'), os.path.join(ZIEL, 'quellen-geheim.php'), tmp], 120)
+    try:
+        for z in open(os.path.join(tmp, 'quellen_hosts'), encoding='utf-8'):
+            t = z.rstrip('\n').split('\t')
+            if len(t) >= 4:
+                rang = int(t[5]) if len(t) > 5 and t[5].lstrip('-').isdigit() else 0
+                hosts.append((t[0], norm_mac(t[1]), t[2], t[3] == '1', rang))
+    except OSError:
+        pass
+    for name, std in (('quellen_status', []), ('quellen_info', [])):
+        try:
+            v = json.load(open(os.path.join(tmp, name), encoding='utf-8'))
+        except Exception:
+            v = std
+        if name == 'quellen_status':
+            status = v
+        else:
+            info = v
+    # Rohdaten der Quellen (nur wenn im Netzplan zeitlich begrenzt eingeschaltet) – vom Webserver nicht auslieferbar
+    roh = os.path.join(tmp, 'quellen_roh')
+    ziel = os.path.join(ZIEL, 'quellen-rohdaten.php')
+    if os.path.isfile(roh) and os.path.getsize(roh):
+        schreibe_atomar(ziel, '<?php http_response_code(404); exit; ?>\n' + open(roh, encoding='utf-8').read())
+    elif os.path.exists(ziel):
+        os.remove(ziel)
+    hosts.sort(key=lambda h: -h[4])   # verlässlichste Quelle zuerst
+    return hosts, status, info
+
+
+# ---------------------------------------------------------------- 3. Namen
+def name_von(ip):
+    """mDNS (Handys, Apple, Drucker, Linux, Home Assistant) → NetBIOS (Windows, Samba) → DNS"""
+    n = lauf([PY, os.path.join(TOOLS, 'mdns_name.py'), ip], 3).strip()
+    nmb = werkzeug('nmblookup')
+    if not n and nmb:
+        for z in lauf([nmb, '-A', ip], 3).splitlines():
+            if '<00>' in z and '<GROUP>' not in z:
+                n = z.split()[0]
+                break
+    if not n:
+        try:
+            n = socket.gethostbyaddr(ip)[0]
+            if n.endswith('in-addr.arpa'):
+                n = ''
+        except OSError:
+            n = ''
+    return sauber(n)
+
+
+def namen(ips):
+    with cf.ThreadPoolExecutor(PARALLEL) as ex:
+        return dict(zip(ips, ex.map(name_von, ips)))
+
+
+# ---------------------------------------------------------------- 4. Hersteller
+def herstellerliste():
+    """IEEE-Liste einmal im Monat laden (nur dafür kurz Internet) und als kompakte oui.idx speichern"""
+    alt = os.path.isfile(IDX) and os.path.getsize(IDX) and time.time() - os.path.getmtime(IDX) < 30 * 86400
+    if not alt:
+        try:
+            req = urllib.request.Request('https://standards-oui.ieee.org/oui/oui.csv', headers={'User-Agent': 'Mozilla/5.0 (Netzplan)'})
+            daten = urllib.request.urlopen(req, timeout=90).read().decode('utf-8', 'replace')
+            if len(daten) > 500000:
+                zeilen = []
+                for r in csv.reader(io.StringIO(daten)):
+                    if len(r) >= 3 and len(r[1]) == 6 and r[0] != 'Registry':
+                        zeilen.append(f'{r[1].upper()}\t{r[2].replace(chr(9), " ").strip()}\n')
+                if zeilen:
+                    schreibe_atomar(IDX, ''.join(zeilen))
+        except Exception:
+            pass
+        if os.path.isfile(IDX):
+            os.utime(IDX, None)   # auch bei Fehlschlag erst in 30 Tagen wieder versuchen
+    v = {}
+    try:
+        for z in open(IDX, encoding='utf-8', errors='replace'):
+            t = z.rstrip('\n').split('\t', 1)
+            if len(t) == 2:
+                v[t[0]] = t[1]
+    except OSError:
+        pass
+    return v
+
+
+def hersteller(mac, liste):
+    if not mac:
+        return ''
+    h = mac.replace(':', '').upper()
+    if h[1:2] in ('2', '6', 'A', 'E'):
+        return 'zufällige MAC (privat)'   # lokal vergebene Adresse: privates WLAN bei Handys/Tablets
+    return liste.get(h[:6], '')
+
+
+# ---------------------------------------------------------------- 5. Verlauf (seen.tsv)
+def verlauf(aktuell, cfg, jetzt):
+    """seen.tsv: schlüssel, ip, mac, name, zuerst, zuletzt – aktualisieren, Dubletten und Vergessene entfernen"""
+    s = {}
+    try:
+        for z in open(SEEN, encoding='utf-8'):
+            t = z.rstrip('\n').split('\t')
+            if len(t) >= 6:
+                s[t[0]] = [t[1], t[2], t[3], int(t[4] or 0), int(t[5] or 0)]
+    except (OSError, ValueError):
+        pass
+    for ip, mac, name, _ in aktuell:
+        k = mac or 'ip:' + ip
+        e = s.get(k)
+        if not e:
+            s[k] = [ip, mac, name, jetzt, jetzt]
+        else:
+            e[0], e[1], e[4] = ip, mac, jetzt
+            if name:
+                e[2] = name
+    # alte Einträge nur per Ping (ohne MAC) fallen weg, wenn es für dieselbe IP inzwischen einen mit MAC gibt
+    macz = {}
+    for k, e in s.items():
+        if not k.startswith('ip:') and e[1]:
+            macz[e[0]] = max(macz.get(e[0], 0), e[4])
+    s = {k: e for k, e in s.items() if not (k.startswith('ip:') and e[0] in macz and macz[e[0]] >= e[4])}
+    # unbekannte Geräte vergessen: nach X Tagen offline bzw. alles, was beim „Jetzt aufräumen“ offline war
+    grenze = max(jetzt - cfg['tage'] * 86400 if cfg['tage'] else 0, cfg['vor'])
+    if grenze > 0 and cfg['gelesen']:
+        bek = cfg['bekannte']
+        s = {k: e for k, e in s.items() if e[4] >= grenze or k in bek or 'ip:' + e[0] in bek}
+    schreibe_atomar(SEEN, ''.join(f'{k}\t{e[0]}\t{e[1]}\t{e[2]}\t{e[3]}\t{e[4]}\n' for k, e in s.items()), 0o600)
+    return s
+
+
+# ---------------------------------------------------------------- Scan-Abstand (Cron) auf einem eigenen Server
+def abstand_anwenden(abst):
+    cron = '/etc/cron.d/netzplan'
+    if not (EIGEN and os.path.isfile(cron) and os.access(cron, os.W_OK)):
+        return 10, False
+    zeile = f'{"*" if abst == 1 else "*/" + str(abst)} * * * * root bash {TOOLS}/netzplan_scan.sh >/dev/null 2>&1\n'
+    try:
+        if open(cron).read() != zeile:
+            open(cron, 'w').write(zeile)
+    except OSError:
+        pass
+    return abst, True
+
+
+def werkzeuge_nachinstallieren():
+    """Eigener Server (Proxmox-Container/VM): fping und arp-scan einmalig nachinstallieren, falls sie fehlen.
+    Höchstens einmal am Tag versuchen, damit ein fehlendes Internet den Scan nicht jedes Mal aufhält."""
+    if not EIGEN or os.geteuid() != 0 or not werkzeug('apt-get'):
+        return
+    fehlt = [p for p in ('fping', 'arp-scan') if not werkzeug(p)]
+    marke = os.path.join(TOOLS, '.pakete-versucht')
+    if not fehlt or (os.path.exists(marke) and time.time() - os.path.getmtime(marke) < 86400):
+        return
+    open(marke, 'w').close()
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+    try:
+        subprocess.run(['apt-get', 'install', '-y', '-qq'] + fehlt, env=env, timeout=240,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- Ein Scan
+def scan():
+    jetzt = int(time.time())
+    cfg = plan_lesen()
+    netze = cfg['netze']
+    im_netz = lambda ip: any(ipaddress.ip_address(ip) in n for n in netze) if re.fullmatch(r'[\d.]+', ip or '') else False
+
+    werkzeuge_nachinstallieren()
+    with cf.ThreadPoolExecutor(2) as ex:   # Ping und arp-scan gleichzeitig
+        f_ping, f_arpscan = ex.submit(ping_alle, cfg['ziele']), ex.submit(arp_scan, netze)
+        ping, arpscan = f_ping.result(), f_arpscan.result()
+    arp = {ip: m for ip, m in arp_tabelle().items() if im_netz(ip)}
+    arp.update({ip: m for ip, m in arpscan.items() if im_netz(ip)})
+    for _, ip, _, mac in eigene_schnittstellen():   # eigene Adresse (steht nicht in der eigenen ARP-Tabelle)
+        if mac and im_netz(ip):
+            arp[ip] = mac
+
+    with tempfile.TemporaryDirectory() as tmp:
+        qh, q_status, q_info = datenquellen(tmp)
+    qh = [h for h in qh if im_netz(h[0])]
+    # aktive Geräte aus Datenquellen: MAC ergänzen, wo der Server selbst keine kennt; jede MAC nur einmal –
+    # was der Server selbst sieht, hat Vorrang, danach die Quelle mit dem höchsten Rang
+    macs = set(arp.values())
+    ping_q = set()
+    for ip, mac, _, aktiv, _ in qh:
+        if not aktiv:
+            continue
+        if mac and ip not in arp and mac not in macs:
+            arp[ip] = mac
+            macs.add(mac)
+        elif not mac:
+            ping_q.add(ip)
+    online = sorted(set(arp) | ping | ping_q, key=ip_sort)
+
+    qname = {}
+    for ip, _, name, _, _ in qh:   # Name aus der Datenquelle (dort gepflegt) vor mDNS/NetBIOS/DNS
+        if name and ip not in qname:
+            qname[ip] = sauber(name)
+    nm = namen([ip for ip in online if ip not in qname])
+    aktuell = [(ip, arp.get(ip, ''), qname.get(ip) or nm.get(ip, ''), 1 if ip in ping else 0) for ip in online]
+
+    liste = herstellerliste()
+    seen = verlauf(aktuell, cfg, jetzt)
+    abst, einstellbar = abstand_anwenden(cfg['abstand'])
+
+    erst = str(netze[0]) if netze else ''
+    daten = {'zeit': jetzt, 'abstand': abst, 'abstand_einstellbar': einstellbar, 'dauer': int(time.time()) - jetzt,
+             'ordner': ZIEL, 'python': True, 'pflege': os.path.isfile(os.path.join(TOOLS, 'plan_pflege.py')),
+             'erkennung': [x for x in ('fping' if werkzeug('fping') else 'ping', 'arp-scan' if werkzeug('arp-scan') else '') if x],
+             'subnetz': erst[:-5] if erst.endswith('.0/24') else '', 'netze': [str(n) for n in netze],
+             'quellen': q_status, 'geraeteinfo': q_info,
+             'online': [{'ip': ip, 'mac': mac, 'name': name, 'hersteller': hersteller(mac, liste), 'ping': p} for ip, mac, name, p in aktuell],
+             'bekannt': [{'ip': e[0], 'mac': e[1], 'name': e[2], 'hersteller': hersteller(e[1], liste), 'zuerst': e[3], 'zuletzt': e[4]} for e in seen.values()]}
+    pfad = os.path.join(ZIEL, 'scan.json')
+    schreibe_atomar(pfad, json.dumps(daten, ensure_ascii=False, separators=(',', ':')) + '\n')
+    besitzer_wie_plan(pfad)
+    return daten, aktuell
+
+
+# ---------------------------------------------------------------- Danach: Pflege, Sicherung, Updates, Server, Konsole
+def sicherung(warten=0):
+    if not os.path.isfile(os.path.join(TOOLS, 'backup.py')):
+        return
+    f = sperre('.backup.lock', warten)
+    if not f:
+        return
+    try:
+        lauf([PY, os.path.join(TOOLS, 'backup.py'), ZIEL], 600)
+    finally:
+        f.close()
+
+
+def danach():
+    def py(skript, *args, timeout=300):
+        if os.path.isfile(os.path.join(TOOLS, skript)):
+            lauf([PY, os.path.join(TOOLS, skript)] + list(args), timeout)
+    py('plan_pflege.py', ZIEL, timeout=60)
+    sicherung(0)
+    py('auto_update.py', ZIEL)
+    if EIGEN and os.path.isfile(os.path.join(ZIEL, 'daten', 'server-befehl.php')):
+        py('server_befehl.py')
+    if EIGEN:
+        py('konsole_info.py', '--schreiben', timeout=60)
+
+
+def bereitschaft(start, abst):
+    """Bis 40 s vor dem nächsten regulären Lauf wach bleiben und Aufträge aus dem Browser binnen Sekunden erledigen
+    (falls systemd das nicht schon tut). Nur einer wartet zur selben Zeit."""
+    f = sperre('.bereit.lock', 0)
+    if not f:
+        return
+    ende = start + abst * 60 - 40
+    while time.time() < ende:
+        time.sleep(3)
+        if os.path.exists(os.path.join(ZIEL, 'daten', 'scan-jetzt')):
+            try:
+                os.remove(os.path.join(ZIEL, 'daten', 'scan-jetzt'))
+            except OSError:
+                pass
+            subprocess.run([PY, __file__, '--einmal'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            if os.path.exists(os.path.join(ZIEL, 'backup-anfrage.json')):
+                sicherung(0)
+            if EIGEN and os.path.isfile(os.path.join(ZIEL, 'daten', 'server-befehl.php')):
+                lauf([PY, os.path.join(TOOLS, 'server_befehl.py')], 60)
+
+
+def auftrag():
+    anfrage = os.path.join(ZIEL, 'backup-anfrage.json')
+    if os.path.exists(anfrage):
+        sicherung(900)
+        try:
+            os.remove(anfrage)   # nie im Kreis auslösen
+        except OSError:
+            pass
+    jetzt = os.path.join(ZIEL, 'daten', 'scan-jetzt')
+    if os.path.exists(jetzt):
+        try:
+            os.remove(jetzt)
+        except OSError:
+            pass
+        os.environ['NP_SPERRE_WARTEN'] = '1'
+        os.execv(PY, [PY, __file__, '--einmal'])
+
+
+def main():
+    if ARG == '--auftrag':
+        auftrag()
+        return 0
+    # nur ein Scan zur selben Zeit; ein angeforderter Scan wartet, bis der laufende fertig ist
+    lock = sperre('.scan.lock', 300 if os.environ.get('NP_SPERRE_WARTEN') == '1' else 0)
+    if not lock:
+        return 0
+    start = time.time()
+    daten, aktuell = scan()
+    danach()
+    if ARG == '--zeigen':
+        print(f'Online: {len(aktuell)} Geräte  (IP | MAC | Name | Hersteller | Ping) · Erkennung: {", ".join(daten["erkennung"])}')
+        liste = herstellerliste()
+        for ip, mac, name, p in aktuell:
+            print(f'{ip} | {mac} | {name or "-"} | {hersteller(mac, liste)} | Ping {p}')
+    lock.close()   # Scan-Sperre freigeben – ein angeforderter Scan muss sie bekommen können
+    von_hand = sys.stdin.isatty() and os.environ.get('NP_WARTEN') != '1'
+    if ARG not in ('--einmal', '--zeigen') and not von_hand:
+        bereitschaft(start, daten['abstand'])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
