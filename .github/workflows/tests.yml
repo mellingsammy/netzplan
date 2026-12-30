@@ -1,0 +1,52 @@
+# Automatische Tests bei jedem Push: Syntax aller Dateien, Installer bauen, Scan-Test, Browser-Tests.
+# Schlägt etwas fehl, zeigt GitHub bei diesem Stand ein rotes Kreuz – bevor jemand das Update einspielt.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge
+        run: |
+          php --version
+          python3 --version
+          node --version
+
+      - name: Syntax prüfen (PHP, JavaScript, Python, Shell)
+        run: |
+          for f in *.php tools/*.php tests/*.php; do php -l "$f" >/dev/null || exit 1; done
+          for f in js/*.js; do node --check "$f" || exit 1; done
+          python3 -m py_compile tools/*.py tests/*.py
+          for f in tools/*.sh proxmox/*.sh; do bash -n "$f" || exit 1; done
+
+      - name: Installer und Installationshilfe bauen
+        run: php tools/installer_bauen.php
+
+      - name: Netzwerk-Scan (ohne echtes Netz)
+        run: python3 tests/scan_test.py
+
+      - name: Playwright installieren
+        run: |
+          python3 -m pip install --quiet playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Browser-Tests
+        run: |
+          mkdir -p /tmp/np
+          cp -r *.php *.html *.json *.svg *.png js css lib tools /tmp/np/
+          php tests/vorbereiten.php /tmp/np
+          (cd /tmp/np && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 "$GITHUB_WORKSPACE/tests/router.php" > /tmp/php.log 2>&1 &)
+          sleep 2
+          python3 tests/ui_test.py
+
+      - name: Server-Protokoll bei Fehlern
+        if: failure()
+        run: tail -n 100 /tmp/php.log || true
