@@ -1,16 +1,8 @@
 {
-  "version": "1.11.2",
+  "version": "1.12.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Umzug: Sicherungen jeder Größe lassen sich einspielen – sie werden in Stücken zu 1 MB hochgeladen, mit Fortschritt in Prozent; die Grenze des Webservers spielt keine Rolle mehr",
-    "Proxmox-Skript: Webserver nimmt Dateien bis 256 MB an (vorher 32 MB)",
-    "Sicherungen enthalten keine liegengebliebene Update-Datei mehr (kleiner)",
-    "Konsole: Umstellung auf die stehende Übersicht findet die Anmelde-Dienste jetzt zuverlässig; „netzplan-info --pruefen“ zeigt den Stand",
-    "Konsole wie bei Home Assistant: Die Übersicht steht immer da – auch wenn man die Konsole später wieder öffnet – und aktualisiert sich alle 5 Sekunden; Enter führt zur Anmeldung",
-    "Gilt auch für schon eingerichtete Container und VMs: wird mit dem nächsten Scan-Lauf umgestellt",
-    "Begrüßung in der Konsole farbig: grün ✓ erledigt, gelb • offen, rot ! Problem; Adresse hervorgehoben",
-    "Begrüßung aktualisiert sich sofort auf dem Anmeldebildschirm (nicht erst nach einem Neustart)",
-    "Nach der Anmeldung nur noch eine kurze Zeile statt der ganzen Übersicht noch einmal",
-    "Hinweis: Übersicht nach erneutem Öffnen der Konsole mit Enter wieder anzeigen"
+    "Einstellungen → Allgemein → „Jetzt aufräumen“: entfernt alle unbekannten Geräte, die gerade offline sind – übrig bleibt, was jetzt online ist; eingetragene Geräte bleiben, wiederkehrende tauchen neu auf",
+    "Suche in den Einstellungen: findet Seiten, Einstellungen und Anleitungsschritte, Treffer öffnet die Seite und hebt die Stelle hervor (Enter = erster Treffer, Esc = leeren, Strg+K oder / springt ins Suchfeld)"
   ]
 }

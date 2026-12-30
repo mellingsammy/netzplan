@@ -303,7 +303,8 @@ function settingsHTML(){
     if(k==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Läuft nicht"></span>';
     return ''; };
   const nav=G.map(([gn,L])=>`<div class="sgruppe">${esc(gn)}</div>${L.map(([k,t,ic])=>`<button data-setsec="${k}" class="${setSec===k?'on':''}">${sIco(ic)}<span>${esc(t)}</span>${n(k)}</button>`).join('')}`).join('');
-  return `<div class="setwrap${setListe?' liste':''}"><nav class="setnav" aria-label="Einstellungen">${nav}</nav><div class="setmain">${setSeite(setSec)}</div></div>`;
+  const suche=`<div class="setsuche"><input type="search" id="setSucheFeld" placeholder="Einstellungen durchsuchen …" aria-label="Einstellungen durchsuchen" autocomplete="off" value="${esc(setSucheText)}"></div>`;
+  return `<div class="setwrap${setListe?' liste':''}"><nav class="setnav" aria-label="Einstellungen">${suche}<div class="setnavliste">${setSucheText.trim()?setSucheErgebnisse():nav}</div></nav><div class="setmain">${setSeite(setSec)}</div></div>`;
 }
 function setSeite(k){
   if(k==='konto') return meinKontoHTML('konto');
@@ -317,7 +318,10 @@ function setSeite(k){
     return sKopf('Allgemein','Name des Netzplans und wie mit Geräten aus dem Scan umgegangen wird.')+sKarte([
       sZeile('Titel','oben links, im Browser-Tab und in Mails',`<b>${esc(data.meta.title||'Netzplan')}</b>`,sKnopf('data-gx="title"')),
       sZeile('Hauptstandort','Name des Standorts im Plan',esc(data.meta.homeName||'Zuhause'),sKnopf('data-gx="home"')),
-      sZeile('Unbekannte Geräte vergessen','aus dem Scan, nicht im Plan eingetragen',fd?`nach ${fd} Tagen offline`:'nie',sKnopf('data-gx="forget"'))]); }
+      sZeile('Unbekannte Geräte vergessen','aus dem Scan, nicht im Plan eingetragen',fd?`nach ${fd} Tagen offline`:'nie',sKnopf('data-gx="forget"')),
+      sZeile('Jetzt aufräumen','alle unbekannten Geräte entfernen, die gerade offline sind – übrig bleibt, was jetzt online ist',
+        (()=>{const n=unknownHosts().filter(e=>!e.on).length; return n?`${n} offline`:'nichts aufzuräumen';})()+(data.meta.forgetBefore?` · zuletzt ${esc(agoTxt(+data.meta.forgetBefore))}`:''),
+        can('einstellungen')?`<button data-gx="aufraeumen"${scan&&unknownHosts().some(e=>!e.on)?'':' disabled'}>Aufräumen</button>`:'')]); }
   if(k==='sources'){ const S=data.meta.sources||[];
     return sKopf('Datenquellen','Router und Controller liefern Namen, MAC-Adressen und Online-Status – auch von Geräten, die der Server selbst nicht sieht.')+
       sListe('Angebunden','<button class="link" data-srcadd="fritzbox">＋ Datenquelle</button>',S.map(srcCard),'Noch keine. Mit „＋ Datenquelle“ legst du eine FRITZ!Box, einen UniFi-Server oder ein SNMP-Gerät an.'); }
@@ -402,6 +406,11 @@ page.addEventListener('click',async e=>{
       if(t!==data.meta.title){ logEntry(`Titel: ${data.meta.title} → ${t}`); data.meta.title=t; $('#title').textContent=t; document.title=t; await commitSettings('Titel geändert'); } renderPage(); renderSide(); return; }
     if(x==='home'){ const v=await uiPrompt('Name des Hauptstandorts:',data.meta.homeName||'',{title:'Hauptstandort'}); if(v===null) return; const t=v.trim();
       if(t!==(data.meta.homeName||'')){ logEntry(`Hauptstandort: ${data.meta.homeName||'Zuhause'} → ${t||'Zuhause'}`); if(t) data.meta.homeName=t; else delete data.meta.homeName; await commitSettings('Name des Hauptstandorts geändert'); renderCanvas(); } renderPage(); renderSide(); return; }
+    if(x==='aufraeumen'){ if(!scan) return; const weg=unknownHosts().filter(e=>!e.on);
+      if(!weg.length){ toast('Nichts aufzuräumen – alle unbekannten Geräte sind gerade online.'); return; }
+      if(!await uiConfirm(`${weg.length} unbekannte${weg.length===1?'s Gerät':' Geräte'}, die gerade offline ${weg.length===1?'ist':'sind'}, aus der IP-Liste entfernen? Eingetragene Geräte im Plan bleiben unberührt. Kommt eines davon wieder online, taucht es neu auf.`,{title:'Unbekannte Geräte aufräumen',ok:'Aufräumen'})) return;
+      data.meta.forgetBefore=Math.floor(scan.zeit); logEntry(`Aufgeräumt: ${weg.length} unbekannte Geräte (offline) entfernt`);
+      await commitSettings(`${weg.length} Geräte aufgeräumt`); scanJetzt(); renderPage(); renderSide(); return; }
     if(x==='forget'){ const v=await uiDialog({title:'Unbekannte Geräte vergessen',fields:[{k:'tage',l:'Nach wie vielen Tagen offline?',value:String(forgetDays()),mono:true,hint:'0 = nie. Gilt nur für Geräte aus dem Scan, die nicht im Plan eingetragen sind – eingetragene Geräte werden nie automatisch entfernt.'}],ok:'Speichern',
         check:y=>/^\d{1,4}$/.test(y.tage.trim())?null:{tage:'Bitte eine Zahl zwischen 0 und 3650.'}});
       if(!v) return; const d=Math.max(0,Math.min(3650,parseInt(v.tage,10)||0)); if(d!==forgetDays()){ data.meta.forgetDays=d; logEntry(`Unbekannte Geräte vergessen nach: ${d?d+' Tagen':'nie'}`); await commitSettings('Einstellung geändert'); } renderPage(); renderSide(); return; }

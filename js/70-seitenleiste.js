@@ -46,7 +46,7 @@ function ipUsage(n){ n=n||data.nets[0]; return memo('ipu:'+(n&&n.id), ()=>_ipUsa
 function _ipUsage(n){
   n=n||data.nets[0]; const c=n&&cidr(n.subnet);
   const dev=new Set(data.devices.flatMap(d=>ifacesOf(d).filter(i=>i.ip&&ifNet(d,i)===n).map(i=>i.ip)));
-  const scanned=new Set(); if(scan){const lim=forgetDays()?Date.now()/1000-forgetDays()*86400:-Infinity;
+  const scanned=new Set(); if(scan){const lim=forgetLimit(Date.now()/1000);
     for(const e of scan.online) scanned.add(e.ip); for(const e of scan.bekannt||[]) if((e.zuletzt||0)>=lim) scanned.add(e.ip);}
   const scanOnly=new Set([...scanned].filter(ip=>inNet(ip,n)&&netOfIp(ip)===n&&!dev.has(ip)));
   const r=netDhcp(n), inDhcp=v=>!!r&&v>=r[0]&&v<=r[1];

@@ -82,12 +82,15 @@ function vendorOfI(i){ if(!scan) return ''; const m=nmac(i.mac); if(!m){const o=
 function vendorOf(d){ for(const i of ifacesOf(d)){const v=vendorOfI(i); if(v&&!/zufällig/.test(v)) return v;} return vendorOfI(ifacesOf(d)[0]); }
 /* Nach wie vielen Tagen unbekannte Geräte aus der IP-Liste verschwinden (0 = nie). Das Scan-Skript räumt seen.tsv genauso auf. */
 const forgetDays=()=>{const v=data.meta.forgetDays; return v===undefined||v===null||v===''?30:Math.max(0,parseInt(v,10)||0);};
+/* Ab wann zählt ein unbekanntes Gerät noch: „vergessen nach X Tagen“ und „Jetzt aufräumen“ (meta.forgetBefore = Zeit des
+   Scans beim Aufräumen – alles, was damals offline war, fällt weg; kommt es wieder, taucht es neu auf) */
+const forgetLimit=(jetzt)=>{const fd=forgetDays(); return Math.max(fd?jetzt-fd*86400:-Infinity, +data.meta.forgetBefore||-Infinity);};
 function unknownHosts(){
   if(!scan) return [];
   const macs=allMacs(), ips=new Set(); for(const d of data.devices) for(const i of ifacesOf(d)) if(!i.mac&&i.ip) ips.add(i.ip);
   const ign=new Set(data.meta.ignoredMacs||[]), on=new Map(scan.online.map(e=>[e.mac||e.ip,e]));
   const all=new Map(); for(const e of [...(scan.bekannt||[]),...scan.online]) all.set(e.mac||'ip:'+e.ip,e);
-  const fd=forgetDays(), lim=fd?scan.zeit-fd*86400:-Infinity;
+  const lim=forgetLimit(scan.zeit);
   /* alte Einträge ohne MAC ausblenden, wenn es für dieselbe IP inzwischen einen neueren mit MAC gibt (räumt der Scan auch auf) */
   const macZ=new Map(); for(const e of all.values()) if(e.mac) macZ.set(e.ip,Math.max(macZ.get(e.ip)||0,e.zuletzt||scan.zeit));
   for(const [k,e] of [...all]) if(!e.mac&&macZ.has(e.ip)&&macZ.get(e.ip)>=(e.zuletzt||scan.zeit)) all.delete(k);

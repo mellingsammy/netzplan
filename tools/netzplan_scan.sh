@@ -44,6 +44,10 @@ nets = plan.get('nets') or []
 try: tage = int((plan.get('meta') or {}).get('forgetDays', 30))
 except (TypeError, ValueError): tage = 30
 open(tmp + '/tage', 'w').write(str(max(0, tage)) + '\n')
+# „Jetzt aufräumen“ in den Einstellungen: alles, was beim Aufräumen offline war (zuletzt vor diesem Zeitpunkt), fällt weg
+try: vor = int(float((plan.get('meta') or {}).get('forgetBefore') or 0))
+except (TypeError, ValueError): vor = 0
+open(tmp + '/vor', 'w').write(str(max(0, vor)) + '\n')
 # MACs/IPs der eingetragenen Geräte – deren Verlauf bleibt immer erhalten
 bek = set()
 for d in plan.get('devices') or []:
@@ -213,8 +217,11 @@ awk -F'\t' -v OFS='\t' '
 # Unbekannte Geräte, die länger als die eingestellte Zahl Tage nicht mehr da waren, vergessen
 # (nur wenn die Liste der eingetragenen Geräte gelesen werden konnte – sonst bleibt alles)
 TAGE="$(cat "$TMP/tage" 2>/dev/null)"
-if [ -s "$TMP/bekannte" ] && [ "${TAGE:-0}" -gt 0 ] 2>/dev/null; then
-    awk -F'\t' -v OFS='\t' -v grenze="$((JETZT - TAGE*86400))" '
+VOR="$(cat "$TMP/vor" 2>/dev/null)"; [[ "$VOR" =~ ^[0-9]+$ ]] || VOR=0
+GRENZE=0; [ "${TAGE:-0}" -gt 0 ] 2>/dev/null && GRENZE=$((JETZT - TAGE*86400))
+[ "$VOR" -gt "$GRENZE" ] && GRENZE=$VOR
+if [ -s "$TMP/bekannte" ] && [ "$GRENZE" -gt 0 ]; then
+    awk -F'\t' -v OFS='\t' -v grenze="$GRENZE" '
         FILENAME==ARGV[1] {bek[$1]=1; next}
         ($6+0 >= grenze) || ($1 in bek) || (("ip:"$2) in bek)
     ' "$TMP/bekannte" "$SEEN" > "$TMP/seen2" && mv -f "$TMP/seen2" "$SEEN"
