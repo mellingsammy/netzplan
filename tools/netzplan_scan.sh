@@ -272,5 +272,28 @@ chmod 644 "$ZIEL/scan.json"
 # ---------- 9. Begrüßung in der Konsole aktualisieren (nur auf einem Server „nur für den Netzplan“) ----------
 [ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$TOOLS/konsole_info.py" ] && "$PY" "$TOOLS/konsole_info.py" --schreiben >/dev/null 2>&1
 
+# ---------- 10. Bereitschaft bis zum nächsten Lauf: Anforderungen aus dem Browser sofort erledigen ----------
+# Statt bis zu 10 Minuten zu warten, bleibt das Skript nach dem Scan bis kurz vor dem nächsten Lauf wach und schaut alle
+# 3 Sekunden nach: „Ziel testen“/„Jetzt sichern“/Wiederherstellen (backup-anfrage.json), Neustart des Servers und
+# „Jetzt scannen“ (daten/scan-jetzt, z. B. nach dem Anlegen einer Datenquelle). Gilt überall – Synology, Proxmox, Linux.
+# Nur ein Wartender zur selben Zeit (flock); fehlt flock, wird nicht gewartet und alles läuft wie bisher alle 10 Minuten.
+if [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && [ -t 0 ] && [ "${NP_WARTEN:-}" != 1 ]; then :; # in der Konsole von Hand gestartet: nicht warten
+elif [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && command -v flock >/dev/null 2>&1; then
+  exec 9>"$TOOLS/.bereit.lock"
+  if flock -n 9; then
+    ENDE=$(( JETZT + 560 ))   # Start + 9 Min. 20 s – der nächste Lauf kommt nach 10 Minuten
+    while [ "$(date +%s)" -lt "$ENDE" ]; do
+      sleep 3
+      if [ -f "$ZIEL/daten/scan-jetzt" ]; then
+        rm -f "$ZIEL/daten/scan-jetzt"
+        bash "$0" --einmal >/dev/null 2>&1
+      else
+        [ -n "$PY" ] && [ -f "$ZIEL/backup-anfrage.json" ] && timeout 600 "$PY" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1
+        [ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$ZIEL/daten/server-befehl.php" ] && "$PY" "$TOOLS/server_befehl.py" >/dev/null 2>&1
+      fi
+    done
+  fi
+fi
+
 [ "$1" = "--zeigen" ] && { echo "Online: $(wc -l < "$TMP/aktuell") Geräte  (IP | MAC | Name | Hersteller | Ping)"; while IFS='|' read -r ip mac name ping; do echo "$ip | $mac | ${name:--} | ${mac:+${VENDOR[$mac]}} | Ping $ping"; done < <(tr '\t' '|' < "$TMP/aktuell"); }
 exit 0

@@ -116,9 +116,12 @@ button.link{width:auto}
 .ablage{display:block;margin:0 0 10px;border:1.5px dashed var(--line);border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;color:var(--text);font-size:13.5px}
 .ablage:hover,.ablage.ueber{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}.ablage.voll{border-style:solid;border-color:var(--accent)}
 .ablage input{position:absolute;width:1px;height:1px;opacity:0}.ablage u{color:var(--accent);text-decoration:none;font-weight:600}.ablage .ab2{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}.ablage b{word-break:break-all}
-.farben label.eigene{width:auto;height:30px;border-radius:15px;padding:0 10px 0 4px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
-.farben label.eigene input[type=color]{display:block;width:22px;height:22px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
-.farben label.eigene:has(input[type=radio]:checked){border-color:var(--text);color:var(--text)}
+.farben label.eigene{width:auto;height:30px;border-radius:15px;padding:0 12px 0 4px;display:flex;align-items:center;gap:7px;border:1px dashed var(--muted);font-size:13px;color:var(--text);font-weight:500}
+.farben label.eigene:hover{border-style:solid}
+.ekpunkt{width:22px;height:22px;border-radius:50%;flex:none;background:conic-gradient(#f44,#fd3,#4c4,#3cf,#46f,#c4f,#f44)}
+:root{--chip:color-mix(in srgb,var(--text) 8%,transparent)}
+.cpop input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px}.cpop .cp-btns button{padding:6px 12px}.cpop .cp-btns button.primary{width:auto;margin:0}
+.farben label.eigene:has(input[type=radio]:checked){border:2px solid var(--text)}
 .vorschau{display:flex;align-items:center;gap:10px;margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
 .vorschau .vk{width:5px;height:22px;border-radius:3px;background:var(--accent)}.vorschau div{flex:1}.vorschau small{display:block;color:var(--muted);font-size:12px}
 .vorschau .vb{background:var(--accent);color:#fff;border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600}

@@ -91,6 +91,11 @@ Benutzerdefiniertes Skript
 
 Test per SSH: `sudo bash /volume1/web/Netzplan/tools/netzplan_scan.sh --zeigen`
 
+Nach jedem Lauf bleibt das Skript bis kurz vor dem nächsten wach (braucht `flock`, auf Synology, Debian und Ubuntu
+vorhanden) und erledigt Anforderungen aus dem Browser binnen Sekunden: „Ziel testen“, „Jetzt sichern“,
+Wiederherstellen, Neustart des Servers und das erste Abfragen einer neuen Datenquelle. Von Hand in der Konsole
+gestartet, wartet es nicht.
+
 Mehrere Netze/VLANs: Netze, in denen der Server selbst eine Adresse hat, werden vollständig erfasst
 (mit MAC-Adresse). Andere Netze erreicht er nur über den Router bzw. die Firewall – dort muss Ping (ICMP)
 vom Server in diese Netze erlaubt sein. Aus solchen Netzen kommen nur IP und Name,

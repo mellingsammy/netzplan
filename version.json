@@ -1,9 +1,11 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Proxmox-Container und -VM zeigen in der Konsole eine Begrüßung wie Home Assistant: Adresse zum Öffnen im Browser, Version, Netzwerk-Scan, Einrichtung, Updates, Sicherung (Befehl „netzplan-info“)",
-    "Proxmox-Skript: „Arbeitsspeicher“ und „Speicherplatz“ statt „RAM“ und „GB“ ohne Erklärung, Größen-Abfrage übersichtlicher",
-    "Anleitung: Beispielbild der Konsole, Größen erklärt"
+    "Einrichtungsassistent: eigener Farbwähler wie im Netzplan statt des Browser-Farbfelds, „Eigene Farbe wählen …“ deutlich sichtbar",
+    "Einrichtungsassistent: Auswahllisten im Stil des Netzplans statt der grauen Browser-Liste",
+    "Netzwerk-Scan im Assistenten: schon eingerichtet (z. B. vom Proxmox-Skript) → keine Anleitung mehr, nur noch der Status; Zeit als „vor 5 Min.“",
+    "Anforderungen aus dem Browser in Sekunden statt bis zu 10 Minuten: Ziel testen, Jetzt sichern, Wiederherstellen, neue Datenquelle, Neustart – auf Synology, Proxmox und Linux",
+    "Gerät „Netzplan-Server“ im neuen Plan bekommt die richtige Art: NAS, Container, VM, Raspberry Pi oder Server"
   ]
 }

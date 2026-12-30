@@ -277,20 +277,6 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
 @media (max-width:900px){.setlbl{display:none}.setwrap{flex-direction:column}.setnav{flex-direction:row;position:static}}
 .fdays{width:56px;text-align:center;padding:3px 4px;font-size:13px;margin:0 3px}
 .cswatch{width:34px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--c);padding:0;cursor:pointer;box-shadow:inset 0 0 0 2px var(--panel)}.cswatch:hover{border-color:var(--accent)}
-.cpop{position:fixed;z-index:1000;width:252px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
-.cp-sw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.cp-s,.cp-s.on,.cp-s:hover{background:var(--c)!important}.cp-s{height:24px;border-radius:6px;border:0;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
-.cp-s.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
-.cp-sv{position:relative;height:130px;border-radius:8px;cursor:crosshair;touch-action:none}
-.cp-svk,.cp-huek{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);transform:translate(-50%,-50%);pointer-events:none}
-.cp-row{display:flex;align-items:center;gap:8px}.cp-prev{width:26px;height:26px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
-.cp-eye{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:7px}
-.cp-hue{position:relative;flex:1;height:12px;border-radius:6px;cursor:pointer;touch-action:none;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}.cp-huek{top:50%}
-.cp-modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--chip);border-radius:8px;padding:3px;gap:3px}
-.cp-modes button{border:0;background:transparent;border-radius:6px;padding:5px 0;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
-.cp-modes button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.cp-in{display:flex;gap:6px}.cp-f{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted)}
-.cp-f input{width:100%;text-align:center;font-size:13px;padding:5px 2px;-moz-appearance:textfield}.cp-f input::-webkit-inner-spin-button{display:none}.cp-f input.bad{border-color:var(--danger)}
-.cp-btns{display:flex;justify-content:flex-end;gap:8px}
 .nettbl tr.dragging{opacity:.4}.nettbl tr.dropabove td{box-shadow:inset 0 3px 0 var(--accent)}.nettbl tr.dropbelow td{box-shadow:inset 0 -3px 0 var(--accent)}.ngrip{width:22px;padding-right:0!important}
 .vlab rect{fill:var(--panel);stroke:var(--line)}.vlab text{font:600 10.5px ui-monospace,monospace;text-anchor:middle;dominant-baseline:middle}.vlab .vk{fill:var(--muted);font-weight:400}
 .chip.netf select{background:transparent;border:0;color:inherit;font:inherit;padding:0 2px;cursor:pointer}.chip.netf.act{border-color:var(--accent)}
@@ -581,16 +567,6 @@ body.edit.andere:not(.dirty):not(.canundo):not(.canredo) #savebar{padding-right:
 .pwregeln{list-style:none;padding:0;margin:6px 0 0;font-size:12px;color:var(--muted);display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:1px 14px}
 .pwregeln li::before{content:"○ "}.pwregeln li.ok{color:var(--ok,#1f9d55)}.pwregeln li.ok::before{content:"✓ "}.pwregeln li.breit{grid-column:1/-1}
 .pweye.an{background:color-mix(in srgb,var(--accent) 16%,var(--panel));border-color:var(--accent)}
-/* Eigene Auswahllisten (js/07-auswahl.js) statt der grauen Browser-Liste */
-.selpop{position:fixed;inset:auto;margin:0;z-index:1000;box-sizing:border-box;max-width:min(420px,94vw);overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 14px 36px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.08);font-size:13.5px;line-height:1.35;animation:selein .09s ease-out}
-@keyframes selein{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
-.selopt{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.selopt.akt{background:color-mix(in srgb,var(--accent) 12%,transparent)}
-.selopt.on{color:var(--accent);font-weight:600}.selopt.on::after{content:"✓";font-weight:700}
-.selopt.leer{color:var(--muted)}.selopt.dis{opacity:.45;cursor:default}
-.selgrp{padding:8px 10px 3px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.selgrp:first-child{padding-top:4px}
-select.selauf{outline:2px solid var(--accent);outline-offset:-1px}
 /* IP-Liste ohne seitlichen Verschiebebalken: lange Spalten (Name, Typ/Hersteller, Verbindung) dürfen umbrechen */
 #ipwrap .iptbl{width:100%}
 #ipwrap .iptbl th,#ipwrap .iptbl td{padding-left:7px;padding-right:7px}#ipwrap .iptbl th:first-child,#ipwrap .iptbl td:first-child{padding-left:12px}

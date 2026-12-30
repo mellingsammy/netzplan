@@ -48,6 +48,8 @@ function np_lesen(string $name, $std = []) {
     $d = json_decode($s, true);
     return is_array($d) ? $d : $std;
 }
+/** Einen Scan sofort anfordern: Das Skript wartet nach jedem Lauf bis kurz vor dem nächsten und erledigt das binnen Sekunden */
+function np_scan_anfordern(): void { @touch(__DIR__ . '/daten/scan-jetzt'); }
 function np_schreiben(string $name, $daten): bool {
     $p = np_daten_dir() . "/$name.php";
     $tmp = "$p.tmp" . bin2hex(random_bytes(3));

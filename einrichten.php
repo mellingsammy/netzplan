@@ -120,6 +120,17 @@ function scan_status(): ?array {
     $s = json_decode((string)@file_get_contents(__DIR__ . '/scan.json'), true);
     return is_array($s) ? $s : null;
 }
+/** Wo läuft der Netzplan? Für die Art des Geräts „Netzplan-Server“ im neuen Plan */
+function server_art(): string {
+    if (preg_match('#^/volume\d+/#', __DIR__) || is_file('/etc/synoinfo.conf')) return 'nas';
+    $env = (string)@file_get_contents('/proc/1/environ');
+    if (is_file('/run/systemd/container') || str_contains($env, 'container=') || is_file('/.dockerenv')) return 'container';
+    $dmi = strtolower((string)@file_get_contents('/sys/class/dmi/id/sys_vendor') . (string)@file_get_contents('/sys/class/dmi/id/product_name'));
+    if (preg_match('/qemu|kvm|vmware|virtualbox|innotek|microsoft corporation|xen|bochs|proxmox/', $dmi)) return 'vm';
+    if (stripos((string)@file_get_contents('/proc/device-tree/model'), 'raspberry') !== false) return 'sbc';
+    if (preg_match('/^flags\s*:.*\bhypervisor\b/m', (string)@file_get_contents('/proc/cpuinfo'))) return 'vm';
+    return 'server';
+}
 function scan_laeuft(): bool { $s = scan_status(); return $s && time() - (int)($s['zeit'] ?? 0) < 1800; }
 
 /* ---------- Aktionen ---------- */
@@ -224,7 +235,7 @@ if ($schritt === 'netz' && $aktion === 'speichern') {
             }
             $srv = (string)($_SERVER['SERVER_ADDR'] ?? '');
             if (filter_var($srv, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && np_ip_in_net($srv, $subnet) && $srv !== $gw) {
-                $p['devices'][] = ['id' => 'server', 'name' => 'Netzplan-Server', 'type' => 'nas', 'ip' => $srv, 'notes' => 'Hier läuft der Netzplan', 'pos' => ['x' => 400, 'y' => 300]];
+                $p['devices'][] = ['id' => 'server', 'name' => 'Netzplan-Server', 'type' => server_art(), 'ip' => $srv, 'notes' => 'Hier läuft der Netzplan', 'pos' => ['x' => 400, 'y' => 300]];
                 if ($gw !== '') $p['links'][] = ['id' => 'l2', 'from' => 'router', 'to' => 'server', 'kind' => 'lan', 'checked' => false];
             }
             plan_log($p, 'Netzplan eingerichtet (Assistent)', $wer);
@@ -262,7 +273,8 @@ if ($schritt === 'quellen' && $aktion === 'quelle_neu') {
             if ($typ === 'unifi') $q['site'] = $site;
             if ($typ === 'snmp') $q['version'] = '2c';
             plan_aendern(function (&$p) use ($q, $wer, $qTypen) { $p['meta']['sources'][] = $q; plan_log($p, "Datenquelle angelegt: {$q['name']} ({$qTypen[$q['type']]}, {$q['host']})", $wer); });
-            hinweis_merken("„{$name}“ hinzugefügt. Sie wird beim nächsten Scan-Lauf abgefragt.");
+            np_scan_anfordern();
+            hinweis_merken("„{$name}“ hinzugefügt. Sie wird gleich abgefragt – das Ergebnis erscheint in der Liste.");
             header('Location: einrichten.php'); exit;
         }
     }
@@ -491,20 +503,24 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
   <form method="post" id="planForm"><input type="hidden" name="t" value="<?= $e($t) ?>">
     <label for="ti">Name</label><input id="ti" type="text" name="titel" maxlength="60" required value="<?= $e($tt) ?>" placeholder="z. B. Netzplan Familie Muster">
     <label>Hauptfarbe</label>
+    <p class="sub" style="margin:0 0 6px">Eine Farbe antippen – oder unter <b>Eigene Farbe</b> jede beliebige wählen, z. B. die deiner Firma.</p>
     <div class="farben">
       <?php foreach (NP_FARBEN as $c): ?><label style="background:<?= $c ?>" title="<?= $c ?>"><input type="radio" name="farbe" value="<?= $c ?>"<?= $ff === $c ? ' checked' : '' ?>></label><?php endforeach; ?>
-      <label class="eigene" title="Eigene Farbe"><input type="radio" name="farbe" id="eigenRadio" value="<?= $e(in_array($ff, NP_FARBEN, true) ? '#888888' : $ff) ?>"<?= in_array($ff, NP_FARBEN, true) ? '' : ' checked' ?>><input type="color" id="eigenFarbe" value="<?= $e(in_array($ff, NP_FARBEN, true) ? '#888888' : $ff) ?>"><span>eigene</span></label>
+      <label class="eigene" id="eigenKnopf" title="Jede beliebige Farbe wählen"><input type="radio" name="farbe" id="eigenRadio" value="<?= $e(in_array($ff, NP_FARBEN, true) ? '#888888' : $ff) ?>"<?= in_array($ff, NP_FARBEN, true) ? '' : ' checked' ?>><span class="ekpunkt" id="eigenPunkt"<?= in_array($ff, NP_FARBEN, true) ? '' : ' style="background:' . $e($ff) . '"' ?>></span><span id="eigenText"><?= in_array($ff, NP_FARBEN, true) ? 'Eigene Farbe wählen …' : 'Eigene Farbe ' . $e(strtoupper($ff)) ?></span></label>
     </div>
     <div class="vorschau"><span class="vk"></span><div><b id="vorTitel"><?= $e($tt) ?></b><small>So sieht der Kopf aus</small></div><span class="vb">Speichern</span></div>
     <div class="knoepfe"><button class="primary" name="aktion" value="speichern">Weiter</button></div>
   </form>
   <script>
-  (function(){ var f=document.getElementById('planForm'), t=f.elements.t.value, ti=document.getElementById('ti'), er=document.getElementById('eigenRadio'), ef=document.getElementById('eigenFarbe');
+  (function(){ var f=document.getElementById('planForm'), t=f.elements.t.value, ti=document.getElementById('ti'), er=document.getElementById('eigenRadio'), ek=document.getElementById('eigenKnopf');
     function setze(c,speichern){ document.documentElement.style.setProperty('--accent',c);
       if(speichern){ var b=new FormData(); b.append('t',t); b.append('aktion','farbe'); b.append('farbe',c); fetch('einrichten.php',{method:'POST',body:b,credentials:'same-origin'}).catch(function(){}); } }
-    f.addEventListener('change',function(ev){ if(ev.target.name==='farbe') setze(ev.target.value,true); });
-    ef.addEventListener('input',function(){ er.value=ef.value; er.checked=true; setze(ef.value,false); });
-    ef.addEventListener('change',function(){ setze(ef.value,true); });
+    function eigen(c){ er.value=c; er.checked=true; document.getElementById('eigenPunkt').style.background=c; document.getElementById('eigenText').textContent='Eigene Farbe '+c.toUpperCase(); }
+    f.addEventListener('change',function(ev){ if(ev.target.name==='farbe'&&ev.target!==er) setze(ev.target.value,true); });
+    // eigener Farbwähler (wie im Netzplan) statt des Farbfelds des Browsers
+    ek.addEventListener('click',function(ev){ ev.preventDefault(); if(typeof openColorPop!=='function') return;
+      var vorher=(f.querySelector('input[name=farbe]:checked')||er).value;
+      openColorPop(ek, er.checked?er.value:vorher, function(c){ eigen(c); setze(c,true); }, function(c){ setze(c,false); }); });
     ti.addEventListener('input',function(){ var v=ti.value||'Netzplan'; document.getElementById('vorTitel').textContent=v; document.getElementById('kopfTitel').textContent=v; });
   })();
   </script>
@@ -545,10 +561,18 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
     <div class="knoepfe"><?php if (!$umzug): ?><button name="aktion" value="zurueck" formnovalidate>Zurück</button><?php endif; ?><button class="primary" name="aktion" value="speichern">Weiter</button></div>
   </form>
 
-<?php elseif ($schritt === 'scan'): $laeuft = scan_laeuft(); ?>
-  <h1>Netzwerk-Scan einrichten</h1>
+<?php elseif ($schritt === 'scan'): $laeuft = scan_laeuft();
+    // schon eingetragen (z. B. vom Proxmox-Skript), aber noch kein Lauf: nicht noch einmal zum Eintragen auffordern
+    $eingetragen = is_file('/etc/cron.d/netzplan') || is_file('/etc/netzplan/eigener-server');
+    $vorTxt = function (int $sek): string { $m = intdiv($sek, 60); return $m < 1 ? 'gerade eben' : ($m < 60 ? "vor $m Min." : 'vor ' . intdiv($m, 60) . ' Std.'); };
+    $ss = scan_status(); if (!$laeuft && $eingetragen) np_scan_anfordern(); ?>
+  <h1><?= $laeuft ? 'Netzwerk-Scan läuft' : 'Netzwerk-Scan einrichten' ?></h1>
+  <?php if ($laeuft || $eingetragen): ?>
+  <p class="sub">Ein kleines Skript schaut alle 10 Minuten, welche Geräte online sind, und zieht IPs nach. <?= $laeuft ? 'Es ist schon eingerichtet – hier gibt es nichts mehr zu tun.' : 'Es ist schon eingetragen – der erste Lauf kommt gleich.' ?></p>
+  <?php else: ?>
   <p class="sub">Ein kleines Skript schaut alle 10 Minuten, welche Geräte online sind, und zieht IPs nach. Es läuft auf dem Server, nicht im Browser – deshalb trägst du es einmal selbst ein.</p>
-  <div class="status<?= $laeuft ? ' ok' : ' warte' ?>" id="scanStatus"><?= $laeuft ? '✓ Der Scan läuft.' : 'Warte auf den ersten Scan …' ?></div>
+  <?php endif; ?>
+  <div class="status<?= $laeuft ? ' ok' : ' warte' ?>" id="scanStatus"><?= $laeuft ? $e('✓ Der Scan läuft – zuletzt ' . $vorTxt(time() - (int)$ss['zeit']) . ', ' . count($ss['online'] ?? []) . ' Geräte online.') : ($eingetragen ? 'Warte auf den ersten Lauf …' : 'Warte auf den ersten Scan …') ?></div>
   <?php $synoHtml = function () use ($e, $skript) { ?>
     <ol class="anleitung">
       <li>DSM → <b>Systemsteuerung</b> → <b>Aufgabenplaner</b> → <b>Erstellen</b> → <b>Geplante Aufgabe</b> → <b>Benutzerdefiniertes Skript</b></li>
@@ -566,18 +590,22 @@ echo '*/10 * * * * root bash <?= $e($skript) ?> >/dev/null 2>&1' | sudo tee /etc
 sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopieren</button></div>
     <p class="sub klein">Die letzte Zeile startet den ersten Scan sofort. <code>samba-common-bin</code> ist freiwillig (Namen von Windows-PCs).</p>
   <?php }; ?>
-  <div class="karte">
+  <?php if ($laeuft || $eingetragen): ?><details class="tipp" id="scanAnleitung"><summary>Anleitung trotzdem anzeigen (z. B. für einen anderen Server)</summary><div style="margin-top:8px"><?php endif; ?>
+  <div class="karte" id="scanKarte">
     <div class="kartekopf"><b><?= $synology ? 'Synology' : 'Linux-Server' ?></b></div>
     <?php $synology ? $synoHtml() : $linuxHtml(); ?>
   </div>
   <details class="tipp"><summary><?= $synology ? 'Anderer Linux-Server statt Synology' : 'Synology statt Linux-Server' ?></summary><div class="karte" style="margin-top:8px"><?php $synology ? $linuxHtml() : $synoHtml(); ?></div></details>
+  <?php if ($laeuft || $eingetragen): ?></div></details><?php endif; ?>
   <form method="post"><input type="hidden" name="t" value="<?= $e($t) ?>">
-    <div class="knoepfe"><button name="aktion" value="zurueck">Zurück</button><button class="primary" name="aktion" value="weiter" id="scanWeiter"><?= $laeuft ? 'Weiter' : 'Später erledigen' ?></button></div>
+    <div class="knoepfe"><button name="aktion" value="zurueck">Zurück</button><button class="primary" name="aktion" value="weiter" id="scanWeiter"><?= ($laeuft || $eingetragen) ? 'Weiter' : 'Später erledigen' ?></button></div>
   </form>
   <script>
   (function(){ var st=document.getElementById('scanStatus'), w=document.getElementById('scanWeiter');
     function frag(){ fetch('einrichten.php?scanstatus=1',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
-      if(d.ok){ st.className='status ok'; st.textContent='✓ Der Scan läuft – zuletzt vor '+d.vor+' s, '+d.online+' Geräte online.'; w.textContent='Weiter'; }
+      if(d.ok){ var m=Math.floor(d.vor/60); st.className='status ok'; st.textContent='✓ Der Scan läuft – zuletzt '+(m<1?'gerade eben':m<60?'vor '+m+' Min.':'vor '+Math.floor(m/60)+' Std.')+', '+d.online+' Geräte online.'; w.textContent='Weiter';
+        var h=document.querySelector('h1'); if(h) h.textContent='Netzwerk-Scan läuft';
+        var k=document.getElementById('scanKarte'); if(k&&!document.getElementById('scanAnleitung')){ var dt=document.createElement('details'); dt.className='tipp'; dt.id='scanAnleitung'; dt.innerHTML='<summary>Anleitung trotzdem anzeigen</summary>'; k.parentNode.insertBefore(dt,k); var nx=k.nextElementSibling; dt.appendChild(k); if(nx&&nx.tagName==='DETAILS') dt.appendChild(nx); } }
     }).catch(function(){}); }
     frag(); setInterval(frag,5000); })();
   </script>
@@ -648,7 +676,7 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
         <span class="sub" style="margin:0">behalten</span>
       </div>
       <label class="check"><input type="checkbox" name="geheim" value="1"<?= $bk['geheim'] ? ' checked' : '' ?>> Passwörter der Datenquellen mitsichern <span class="opt">nötig für einen vollständigen Umzug</span></label>
-      <?php if ($testLaeuft): ?><div class="status warte" id="bkStatus">Test angefordert – das Skript prüft den Ordner beim nächsten Lauf …</div><?php endif; ?>
+      <?php if ($testLaeuft): ?><div class="status warte" id="bkStatus">Test angefordert – das Skript prüft den Ordner gleich …</div><?php endif; ?>
       <div class="knoepfe links"><button name="aktion" value="bk_test">Ziel testen</button></div>
       <?php if (!scan_laeuft()): ?><p class="sub klein">Test und Sicherung laufen erst, wenn der Netzwerk-Scan eingerichtet ist.</p><?php endif; ?>
     </div>
@@ -740,6 +768,11 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
   </form>
 <?php endif; ?>
 </main>
+<?php $npv = rawurlencode((string)(json_decode((string)@file_get_contents(__DIR__ . '/version.json'), true)['version'] ?? '')); ?>
+<link rel="stylesheet" href="css/bausteine.css?v=<?= $npv ?>">
+<script>var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}; window.CP_FARBEN=<?= json_encode(array_values(NP_FARBEN)) ?>;</script>
+<script src="js/07-auswahl.js?v=<?= $npv ?>"></script>
+<script src="js/08-farbwahl.js?v=<?= $npv ?>"></script>
 <script>
 document.querySelectorAll('.kopieren').forEach(function(b){ b.addEventListener('click',function(){ var c=b.parentNode.querySelector('code').textContent;
   (navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(c):Promise.reject()).catch(function(){ var r=document.createRange(); r.selectNodeContents(b.parentNode.querySelector('code')); var s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); })

@@ -200,6 +200,12 @@ function secrets_load(string $f): array {
     $d = json_decode($p === false ? '' : substr($raw, $p + 1), true);
     return is_array($d) ? $d : [];
 }
+// ---- Scan sofort anfordern (nach dem Anlegen oder Ändern einer Datenquelle) ----
+if ($action === 'scanjetzt') {
+    recht('einstellungen');
+    np_scan_anfordern();
+    out(200, ['ok' => true]);
+}
 if ($action === 'secretlist') {
     recht('einstellungen', 'zugangsdaten');
     out(200, ['ok' => true, 'ids' => array_keys(secrets_load($SECRET_FILE))]);
@@ -223,6 +229,7 @@ if ($action === 'secret') {
     umask($old);
     if (!$okw) out(500, ['ok' => false, 'error' => 'Passwort konnte nicht gespeichert werden (Schreibrechte)']);
     @chmod($SECRET_FILE, 0600);
+    np_scan_anfordern();   // neue Zugangsdaten gleich ausprobieren
     out(200, ['ok' => true, 'ids' => array_keys($sec)]);
 }
 

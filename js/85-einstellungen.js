@@ -86,6 +86,8 @@ function srcCard(q){ const T=srcT(q.type), off=q.enabled===false, v={...q};
   return sEintrag(`${esc(q.name||T.n)} <span class="tag">${esc(T.n)}</span>${off?' <span class="tag">aus</span>':''}`,`${info.join(' · ')}<br>${srcStatus(q)}`,
     `<label class="switch" title="${off?'Abgeschaltet – anklicken zum Einschalten':'Aktiv – anklicken zum Abschalten'}"><input type="checkbox" data-srcon="${esc(q.id)}"${off?'':' checked'} aria-label="${esc(q.name)} aktiv"><span></span></label><button class="link" data-srcedit="${esc(q.id)}">Bearbeiten</button>`,T.icon);}
 /* Änderungen an Einstellungen gleich speichern – außer es gibt noch andere ungespeicherte Änderungen, dann über „Speichern“ */
+/* Datenquelle gleich abfragen lassen statt bis zu 10 Minuten zu warten */
+function scanJetzt(){ fetch('save.php?action=scanjetzt',{method:'POST',credentials:'same-origin'}).catch(()=>{}); }
 async function commitSettings(msg){ const was=dirty; setDirty(true);
   if(was){toast(`${msg} – oben „Speichern“ klicken (es gibt noch andere ungespeicherte Änderungen)`); return;}
   if(await saveQuiet()) toast(`${msg} · gespeichert`); else toast(`${msg} – automatisch speichern ging nicht, bitte oben „Speichern“`,true);}
@@ -108,7 +110,7 @@ function openSrcDialog(type,q,keep){
     ${fh}
     <label class="check"><input type="checkbox" name="on"${v.on?' checked':''}> aktiv – bei jedem Scan abfragen</label>
     <details class="srchelp"><summary>So richtest du ${esc(T.n)} dafür ein</summary>${T.help}</details>
-    <div class="dlgnote sub">Passwörter werden getrennt vom Netzplan auf der NAS abgelegt und nie wieder an den Browser geschickt. Ob die Verbindung klappt, siehst du nach dem nächsten Scan-Lauf an der Karte.</div>
+    <div class="dlgnote sub">Passwörter werden getrennt vom Netzplan auf der NAS abgelegt und nie wieder an den Browser geschickt. Ob die Verbindung klappt, siehst du kurz nach dem Speichern an der Karte.</div>
     <div class="dlgerr" hidden></div>
     <div class="dlgfoot">${q?'<button type="button" class="link danger" data-ddel>Datenquelle löschen</button>':''}<span class="spacer"></span><button type="button" data-dx>Abbrechen</button><button type="submit" class="primary">${q?'Speichern':'Hinzufügen'}</button></div></form>`;
   const f=srcDlg.querySelector('form'), E=f.elements;
@@ -151,9 +153,9 @@ async function submitSrc(type,q,x,f){
   if(q){ for(const fd of T.fields) if(fd.kind!=='secret'&&fd.k in upd&&String(q[fd.k]??'')!==String(upd[fd.k]??'')) ch.push(`${fd.l} ${q[fd.k]||'—'} → ${upd[fd.k]||'—'}`);
     if((q.enabled!==false)!==x.on) ch.push(x.on?'aktiv':'abgeschaltet');
     const old=q.name; Object.assign(q,upd); if(x.on) delete q.enabled; else q.enabled=false;
-    srcDlg.close(); if(ch.length){logEntry(`Datenquelle ${old}: ${ch.join(', ')}`); await commitSettings(`„${upd.name}“ geändert`);} renderPage(); }
+    srcDlg.close(); if(ch.length){logEntry(`Datenquelle ${old}: ${ch.join(', ')}`); await commitSettings(`„${upd.name}“ geändert`); scanJetzt();} renderPage(); }
   else { const n={id,type,...upd}; if(!x.on) n.enabled=false; (data.meta.sources??=[]).push(n);
-    logEntry(`Datenquelle angelegt: ${upd.name} (${T.n}, ${upd.host||''})`); srcDlg.close(); await commitSettings(`„${upd.name}“ hinzugefügt`); renderPage(); }
+    logEntry(`Datenquelle angelegt: ${upd.name} (${T.n}, ${upd.host||''})`); srcDlg.close(); await commitSettings(`„${upd.name}“ hinzugefügt`); scanJetzt(); renderPage(); }
 }
 async function deleteSrc(q){ if(!q||!await uiConfirm(`Datenquelle „${q.name}“ wirklich löschen? Gespeicherte Passwörter werden ebenfalls entfernt.`)) return;
   data.meta.sources=(data.meta.sources||[]).filter(x=>x!==q); if(srcDlg&&srcDlg.open) srcDlg.close();
@@ -176,7 +178,7 @@ function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf
   const status=!c.ziel?sTag(null,'nicht eingerichtet'):l&&l.ok===false?sTag(false,'✗ fehlgeschlagen'):w?sTag(false,'Achtung'):l?sTag(true,'✓ in Ordnung'):sTag(null,'noch keine Sicherung');
   const letzte=l?(l.ok?`${esc(agoTxt(l.zeit))} · ${mb(l.groesse||0)} · ${l.anzahl||1} ${l.anzahl===1?'Version':'Versionen'} im Ziel`:`${esc(agoTxt(l.zeit))} – ${esc(l.fehler||'unbekannter Fehler')}`):'noch keine';
   const tst=t&&(!l||t.zeit>=l.zeit)&&(t.ziel===undefined||t.ziel===c.ziel)?(t.ok?`<div class="okbox">✓ Ziel getestet ${esc(agoTxt(t.zeit))}: erreichbar und beschreibbar.${t.hinweis?`<br><span class="warnt">${esc(t.hinweis)}</span>`:''}</div>`:`<div class="errbox">✗ Ziel-Test ${esc(agoTxt(t.zeit))}: ${esc(t.fehler)}</div>`):'';
-  const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft beim nächsten Scan-Lauf (spätestens nach 10 Minuten). Die Seite aktualisiert sich von selbst.</div>`:'';
+  const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft in wenigen Sekunden (spätestens nach 10 Minuten). Die Seite aktualisiert sich von selbst.</div>`:'';
   return sKopf('Sicherung','Jeden Tag automatisch in einen Ordner auf dem Server – auch wenn kein PC an ist.')+
     (w&&!(l&&l.ok===false)?`<div class="warnbox">${esc(w)}</div>`:'')+(l&&l.ok===false?`<div class="errbox">Die letzte Sicherung ist fehlgeschlagen: ${esc(l.fehler||'unbekannter Fehler')}</div>`:'')+
     sKarte([sZeile('Status',l&&l.ok&&l.datei?`<span class="mono">${esc(l.datei)}</span>`:'',status,''),
@@ -209,7 +211,7 @@ const BK_TEILE={plan:'Plan-Daten',bilder:'Bilder',geheim:'Konten und Passwörter
 function restoreHTML(mb){ const s=bkStatus||{}, L=Array.isArray(s.liste)?s.liste:[], w0=s.wiederherstellung, w=w0&&Date.now()/1000-w0.zeit<3*86400?w0:null;   // Meldung nach 3 Tagen nicht mehr zeigen
   const res=w?(w.ok?`<div class="okbox">✓ ${esc(agoTxt(w.zeit))} wiederhergestellt aus <span class="mono">${esc(w.datei)}</span>: ${w.teile.map(t=>esc(BK_TEILE[t]||t)).join(', ')}. Der Stand davor liegt als <span class="mono">${esc(w.sicherung_vorher||'')}</span> im Zielordner.</div>`
     :`<div class="errbox">✗ Wiederherstellen ${esc(agoTxt(w.zeit))} fehlgeschlagen: ${esc(w.fehler||'unbekannter Fehler')}</div>`):'';
-  const pend=bkPending&&bkPending.art==='wiederherstellen'?`<div class="infobox">⏳ Wiederherstellen von <span class="mono">${esc(bkPending.datei)}</span> angefordert – läuft beim nächsten Lauf auf dem Server (spätestens nach 10 Minuten).</div>`:'';
+  const pend=bkPending&&bkPending.art==='wiederherstellen'?`<div class="infobox">⏳ Wiederherstellen von <span class="mono">${esc(bkPending.datei)}</span> angefordert – läuft in wenigen Sekunden (spätestens nach 10 Minuten).</div>`:'';
   return pend+res+sListe('Wiederherstellen',L.length?`<span class="sub" style="font-size:12.5px">${L.length} im Zielordner</span>`:'',
     L.map(x=>sEintrag(esc(new Date(x.zeit*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})),`${agoKurz(x.zeit)?esc(agoKurz(x.zeit))+' · ':''}${mb(x.groesse)} · ${(x.inhalt||[]).map(t=>esc(BK_TEILE[t]||t)).join(', ')}`,`<button class="link" data-bkrest="${esc(x.datei)}">Wiederherstellen …</button>`)),
     (s.ziel||bkCfg().ziel)?'Noch keine Sicherungen im Zielordner.':'Erst einen Zielordner eintragen und sichern.'); }
@@ -221,7 +223,7 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkrest]
       {k:'bilder',l:'Bilder',hint:'Fotos, Grundrisse, Logo – gehören zu den Plan-Daten',checked:has('bilder'),disabled:!has('bilder')},
       {k:'geheim',l:'Konten und Passwörter',hint:!KONTO.admin?'nur für Admins':has('geheim')?'Konten, Mail-Einstellungen und Passwörter der Datenquellen – ersetzt die jetzigen':'nicht in dieser Sicherung',disabled:!has('geheim')||!KONTO.admin},
       {k:'programm',l:'Programmdateien',hint:!KONTO.admin?'nur für Admins':'Seite, Skripte – nur nötig, wenn das Programm selbst kaputt ist',disabled:!has('programm')||!KONTO.admin}],
-    html:'<p class="sub" style="margin:4px 0 0">Läuft beim nächsten Lauf des Skripts auf dem Server (spätestens nach 10 Minuten). Ungespeicherte Änderungen hier im Browser gehen dabei verloren.</p>',
+    html:'<p class="sub" style="margin:4px 0 0">Läuft in wenigen Sekunden auf dem Server (spätestens nach 10 Minuten). Ungespeicherte Änderungen hier im Browser gehen dabei verloren.</p>',
     check:v=>Object.keys(BK_TEILE).some(k=>v[k])?null:{_checks:'Bitte mindestens einen Teil auswählen.'}});
   if(!v) return; const teile=Object.keys(BK_TEILE).filter(k=>v[k]);
   try{ const r=await fetch('save.php?action=backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({art:'wiederherstellen',datei,teile})}); const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) throw new Error(j.error||'HTTP '+r.status);
