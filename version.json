@@ -1,9 +1,8 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Online-Verlauf: Im Gerätefenster die letzten 7 Tage als Raster (je Tag eine Zeile, je Stunde ein Kästchen), Anteil online und Zahl der Ausfälle",
-    "Meldungen per Mail: neues unbekanntes Gerät im Netz (einschaltbar) und – für Geräte mit „Mail, wenn offline“ – ausgefallen bzw. wieder da; Minuten bis „ausgefallen“ einstellbar (⚙ Benachrichtigungen → Hinweise)",
-    "Ein verschluckter Ping zählt nicht als Ausfall – offline erst nach zwei verpassten Läufen"
+    "Live: Änderungen anderer, neue Scan-Ergebnisse, fertige Sicherungen und der Online-Verlauf erscheinen sofort in allen offenen Fenstern (live.php) statt nach 20–60 Sekunden",
+    "Fällt die Live-Verbindung aus, fragt die Seite wie bisher regelmäßig nach; im Hintergrund (Tab nicht sichtbar) wird sie geschlossen"
   ]
 }
