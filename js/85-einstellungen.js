@@ -169,12 +169,12 @@ function bkUmgebung(){ const u=bkStatus&&bkStatus.umgebung; if(u&&u.vorschlag) r
   return v?{art:'synology',vorschlag:v+'/Netzplan-Sicherung',freigabe:false}:{art:'linux',vorschlag:'/var/backups/netzplan',freigabe:false}; }
 const bkBeispiel=()=>bkUmgebung().vorschlag;
 function bkPfadFehler(z){ if(!z) return ''; if(/^[A-Za-z]:|\\/.test(z)||z.includes('\\')) return `Das ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. ${bkBeispiel()} – sonst klappt die Sicherung nicht, wenn der PC aus ist.`; if(!z.startsWith('/')) return `Bitte den vollständigen Pfad auf dem Server angeben, beginnend mit „/“, z. B. ${bkBeispiel()}.`; return ''; }
-function backupWarnung(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte; if(bkPending) return '';   // läuft gerade: erst das Ergebnis abwarten
+function backupWarnung(){ if(!bkGeladen) return ''; const c=bkCfg(), s=bkStatus||{}, l=s.letzte; if(bkPending) return '';   // läuft gerade: erst das Ergebnis abwarten
   if(l&&l.ok===false) return `Die letzte Sicherung ist fehlgeschlagen – ${l.fehler||'unbekannter Fehler'}`;
   if(c.taeglich&&c.ziel){ const ok=s.letzte_ok||0; if(!ok) return 'Die tägliche Sicherung ist eingeschaltet, hat aber noch nie geklappt.'; if(Date.now()/1000-ok>36*3600) return `Die letzte erfolgreiche Sicherung ist ${agoTxt(ok)} – die tägliche Sicherung läuft offenbar nicht.`; }
   return ''; }
 const bkMB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
-function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf=bkPfadFehler(c.ziel), w=backupWarnung();
+function backupHTML(){ if(!bkGeladen) return sKopf('Sicherung','')+'<p class="sub">Wird geladen …</p>'; const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf=bkPfadFehler(c.ziel), w=backupWarnung();
   const mb=bkMB;
   const status=!c.ziel?sTag(null,'nicht eingerichtet'):l&&l.ok===false?sTag(false,'✗ fehlgeschlagen'):w?sTag(false,'Achtung'):l?sTag(true,'✓ in Ordnung'):sTag(null,'noch keine Sicherung');
   const letzte=l?(l.ok?`${esc(agoTxt(l.zeit))} · ${mb(l.groesse||0)} · ${l.anzahl||1} ${l.anzahl===1?'Version':'Versionen'} im Ziel`:`${esc(agoTxt(l.zeit))} – ${esc(l.fehler||'unbekannter Fehler')}`):'noch keine';
@@ -260,7 +260,7 @@ function setTeile(){
   if(KONTO.admin&&!qr&&!srvBefehl) ladeSrvBefehl();
   return {konto:true, anmeldung:!qr, geraete:!qr, versand:can('admin')&&!qr, mailtexte:can('admin')&&!qr, wiederherstellen:can('backup'), neustart:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
     konten:can('admin')&&!qr, zugriff:can('einstellungen'), mail:can('admin')&&!qr, backup:can('backup'), export:true,
-    version:(KONTO.admin||can('update'))&&!qr, install:true, log:true, login:can('admin')&&!qr};
+    version:(KONTO.admin||can('update'))&&!qr, install:true, log:true, login:can('admin')&&!qr, kontoprot:can('admin')&&!qr};
 }
 const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung','geraete'],'Dein Konto, Passwort, Passkeys, Code-App und angemeldete Geräte.'],
   ['netzplan','Netzplan','pal',['general','look'],'Name, Standort, Farbe und Logo.'],
@@ -269,13 +269,13 @@ const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung','geraete'],'
   ['mail','Benachrichtigungen','bell',['mail','versand','mailtexte'],''],
   ['daten','Sicherung & Export','db',['backup','wiederherstellen','export'],'Sicherungen, Wiederherstellen, Export und Drucken.'],
   ['system','System','pkg',['version','neustart','install'],'Version, Updates, Neustart und Anleitungen.'],
-  ['protokolle','Protokolle','hist',['log','login'],'']];
+  ['protokolle','Protokolle','hist',['log','login','kontoprot'],'']];
 /* frühere Seitennamen (Links, ?einst=…) → neue Seite; der Teil wird nach dem Öffnen angesprungen */
 const SET_ALT={daten:'daten',skript:'scan',verlauf:'protokolle',backup:'daten',export:'daten',anmeldung:'konto',general:'netzplan',look:'netzplan',
-  sources:'scan',updates:'scan',unbekannt:'scan',geraete:'konto',versand:'mail',mailtexte:'mail',wiederherstellen:'daten',neustart:'system',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle'};
+  sources:'scan',updates:'scan',unbekannt:'scan',geraete:'konto',versand:'mail',mailtexte:'mail',wiederherstellen:'daten',neustart:'system',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle',kontoprot:'protokolle'};
 let setTeilZiel=null; const setTeilWahl={};   // je Seite: welcher Reiter offen ist
 const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',geraete:'Geräte',mail:'Hinweise',versand:'Versand',mailtexte:'Texte',wiederherstellen:'Wiederherstellen',neustart:'Neustart',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
-  updates:'Updates',konten:'Konten',zugriff:'Erreichbarkeit',backup:'Sicherung',export:'Export & Drucken',version:'Version & Update',install:'Anleitungen',log:'Änderungen',login:'Anmeldungen'};
+  updates:'Updates',konten:'Konten',zugriff:'Erreichbarkeit',backup:'Sicherung',export:'Export & Drucken',version:'Version & Update',install:'Anleitungen',log:'Änderungen am Plan',login:'Anmeldungen',kontoprot:'Konten & Zugänge'};
 const teilVon=k=>{ const S=setGruppen()[0][1].find(x=>x[0]===k); if(!S) return null; const w=setTeilWahl[k]; return S[3].includes(w)?w:S[3][0]; };
 function setGruppen(){ const T=setTeile();
   return [['',SET_SEITEN.map(([k,t,ic,teile])=>[k,t,ic,teile.filter(x=>T[x])]).filter(x=>x[3].length)]]; }
@@ -327,7 +327,7 @@ function settingsHTML(){
   const G=setGruppen(), alle=G.flatMap(g=>g[1]);
   if(!alle.some(x=>x[0]===setSec)){ setSec=alle[0][0]; }
   const n=(k)=>{
-    if(k==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Scan läuft nicht"></span>';
+    if(k==='scan'&&scanGeladen&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Scan läuft nicht"></span>';
     if(k==='scan'){ const u=geraeteInfo().filter(x=>x.update===true).length; if(u) return ` <span class="tag warn snum" title="Geräte mit Update">${u}</span>`; }
     if(k==='daten'&&can('backup')&&backupWarnung()) return ' <span class="sdot err" title="Sicherung: Achtung"></span>';
     return ''; };
@@ -338,7 +338,7 @@ function settingsHTML(){
 /* Eine Seite: Überschrift, Reiter für ihre Teile, darunter nur der gewählte Teil (ohne eigene Überschrift) */
 const teilOhneKopf=html=>html.replace(/<button class="setzurueck" data-setliste>‹ Einstellungen<\/button>/,'').replace(/<h2>[\s\S]*?<\/h2>/,'');
 function teilMarke(t){
-  if(t==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Läuft nicht"></span>';
+  if(t==='scan'&&scanGeladen&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Läuft nicht"></span>';
   if(t==='updates'){ const u=geraeteInfo().filter(x=>x.update===true).length; return u?` <span class="tag warn snum">${u}</span>`:''; }
   if(t==='unbekannt'&&scan){ const n=unknownHosts().filter(e=>!e.on).length; return n?` <span class="snum">${n}</span>`:''; }
   if(t==='sources'&&(data.meta.sources||[]).length) return ` <span class="snum">${data.meta.sources.length}</span>`;
@@ -361,7 +361,8 @@ function teilHTML(k){
   if(k==='wiederherstellen') return sKopf('Wiederherstellen','')+restoreHTML(bkMB);
   if(k==='neustart') return sKopf('Neustart','Nur auf einem Server, der allein für den Netzplan da ist.')+serverKarteHTML();
   if(k==='konten') return kontenHTML();
-  if(k==='login') return loginHTML();
+  if(k==='login') return loginHTML('anm');
+  if(k==='kontoprot') return loginHTML('aend');
   if(k==='mail') return mailHTML();
   if(k==='zugriff') return zugriffSeiteHTML();
   if(k==='look') return sKopf('Darstellung','Hell oder dunkel gilt nur für dieses Gerät.')+lookHTML();
@@ -428,6 +429,7 @@ function zugriffSeiteHTML(){
   h+=sKarte([sZeile('Bearbeiten erlaubt aus','aus anderen Netzen kann man den Plan nur ansehen',erlaubt.map(nn=>`<span class="ndot" style="background:${esc(nn.color)}"></span>${esc(nn.name)}`).join(', ')||'—',sKnopf('data-zx="edit"'))],'Wer ändern darf');
   return h; }
 function scanSeiteHTML(){
+  if(!scanGeladen) return sKopf('Netzwerk-Scan','')+'<p class="sub">Wird geladen …</p>';
   const alt=scan?Date.now()/1000-scan.zeit:Infinity, laeuft=scan&&alt<=1800;
   const stat=!scan?`<div class="errbox"><b>Der Scan läuft noch nicht.</b> Ohne das Skript auf dem Server gibt es keinen Online-Status, keine Datenquellen und keine Sicherung. Der Plan selbst funktioniert trotzdem.</div>`
     :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle ${scanAbstand()} Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
@@ -440,19 +442,15 @@ function scanSeiteHTML(){
     scan.python===false?sZeile('Python 3','','<span class="warnt">fehlt auf dem Server – ohne Python keine Datenquellen, keine Namen, keine Sicherung</span>',''):''] );
   if(can('einstellungen')) h+=sMehr(laeuft?'Anleitung zum Einrichten (läuft schon)':'So richtest du den Scan ein',skriptAnleitungHTML(),false);
   return h; }
-let loginFilter='anm';
-function loginHTML(){
-  if(!protokoll){ ladeProtokoll(); return sKopf('Anmeldungen')+'<p class="sub">Wird geladen …</p>'; }
-  if(protokoll.fehler) return sKopf('Anmeldungen')+`<div class="errbox">${esc(protokoll.fehler)}</div>`;
+function loginHTML(loginFilter='anm'){ const T=loginFilter==='aend'?'Konten & Zugänge':'Anmeldungen';
+  if(!protokoll){ ladeProtokoll(); return sKopf(T)+'<p class="sub">Wird geladen …</p>'; }
+  if(protokoll.fehler) return sKopf(T)+`<div class="errbox">${esc(protokoll.fehler)}</div>`;
   const alle=protZusammen(protokoll.eintraege), E=alle.filter(x=>loginFilter==='alle'||(loginFilter==='anm')===istAnmeldung(x.text)).slice(0,150);
-  const seg=(v,n)=>`<button data-lf="${v}" class="${loginFilter===v?'on':''}" aria-pressed="${loginFilter===v}">${n}</button>`;
-  let h=sKopf('Anmeldungen','');
+  let h=sKopf(T,loginFilter==='aend'?'Wer an Konten, Passwörtern und Zugängen etwas geändert hat.':'');
   if(protokoll.gesperrt.length) h+=`<div class="warnbox zwarn"><span>Gesperrt nach zu vielen Fehlversuchen: ${protokoll.gesperrt.map(g=>esc(g.was.replace(/^ip:/,'IP ').replace(/^konto:/,'Konto '))+' bis '+esc(new Date(g.bis*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))+' Uhr').join(', ')}</span><button data-kentsperren>Sperren aufheben</button></div>`;
-  h+=`<div class="seg" style="margin:0 0 4px">${seg('anm','Anmeldungen')}${seg('aend','Änderungen')}${seg('alle','Alle')}</div>`;
   h+=sListe(loginFilter==='anm'?'Anmeldungen':loginFilter==='aend'?'Änderungen an Konten und Zugängen':'Alle Einträge',`<span class="sub" style="font-size:12.5px">${E.length}</span>`,
     E.map(x=>sEintrag(`${x.name?`${esc(x.name)} · `:''}${protTitel(x)}`,`${esc(x.geraet)} · <span class="mono">${esc(x.ip)}</span>${x.ueber?' · über die Firewall':''}`,`<span class="sub zzeit">${dZeit(x.zeit)}</span>`)),'Keine Einträge.');
   return h; }
-page.addEventListener('click',e=>{ const b=e.target.closest('[data-lf]'); if(!b) return; loginFilter=b.dataset.lf; renderPage(); });
 /* Allgemein und Erreichbarkeit: Ändern über kleine Fenster */
 page.addEventListener('click',async e=>{
   const g=e.target.closest('[data-gx]'); if(g){ const x=g.dataset.gx;

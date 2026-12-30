@@ -14,4 +14,12 @@ $datei = ['plan' => 'netzplan.json', 'scan' => 'scan.json', 'backup' => 'backup-
 if (!$datei) { http_response_code(400); echo json_encode(['ok' => false, 'error' => 'Unbekannte Daten']); exit; }
 $p = __DIR__ . '/' . $datei;
 if (!is_file($p)) { http_response_code(404); echo json_encode(['ok' => false, 'error' => 'Noch nicht vorhanden']); exit; }
-readfile($p);
+$roh = (string)@file_get_contents($p);
+/* Kaputtes JSON (z. B. Steuerzeichen in einem Gerätenamen) nicht an den Browser geben – sonst zeigt er „Scan läuft nicht“ */
+if ($roh !== '' && json_decode($roh) === null && json_last_error() !== JSON_ERROR_NONE) {
+    $roh = (string)preg_replace('/[\x00-\x1F]/', ' ', $roh);   // Steuerzeichen (auch Tab/Zeilenumbruch in Texten) → Leerzeichen
+    $d = json_decode($roh, true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
+    if (!is_array($d)) { http_response_code(503); echo json_encode(['ok' => false, 'error' => 'Datei wird gerade geschrieben']); exit; }
+    $roh = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+echo $roh;

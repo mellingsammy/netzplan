@@ -327,7 +327,7 @@ page.addEventListener('click',async e=>{ if(!e.target.closest('[data-zg]')||!zug
 
 /* ---------- Einstellungen: Konten (nur Admin) ---------- */
 async function ladeKonten(){ try{ kontenListe=await kontoApi('liste'); }catch(e){ kontenListe={fehler:e.message}; } if(setZeigt('konten')) renderPage(); }
-async function ladeProtokoll(){ try{ protokoll=await kontoApi('protokoll'); }catch(e){ protokoll={fehler:e.message}; } if(setZeigt('login')) renderPage(); }
+async function ladeProtokoll(){ try{ protokoll=await kontoApi('protokoll'); }catch(e){ protokoll={fehler:e.message}; } if(setZeigt('login')||setZeigt('kontoprot')) renderPage(); }
 function kontenHTML(){
   if(!kontenListe){ ladeKonten(); return sKopf('Konten & Rechte')+'<p class="sub">Wird geladen …</p>'; }
   if(kontenListe.fehler) return sKopf('Konten & Rechte')+`<div class="errbox">${esc(kontenListe.fehler)}</div>`;

@@ -270,7 +270,7 @@ else
 fi
 
 # ---------- 5. scan.json schreiben ----------
-json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+json_esc() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'; }   # Steuerzeichen raus: sonst ungültiges JSON
 {
     ERST_NETZ="$(head -1 "$TMP/netze")"; SUBNETZ_ALT="$SUBNET"
     case "$ERST_NETZ" in *.0/24) SUBNETZ_ALT="${ERST_NETZ%.0/24}";; esac

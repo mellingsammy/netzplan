@@ -19,11 +19,13 @@ function normalize(){
   for(const l of data.links){l.kind??='lan'; l.checked??=true;}
 }
 /* ---------- Netzwerk-Scan (scan.json, wird von tools/netzplan_scan.sh auf der NAS geschrieben) ---------- */
-let scan=null;
+let scan=null, scanGeladen=false, bkGeladen=false;   // geladen = mindestens einmal gefragt (vorher: „wird geladen“, nicht „läuft nicht“)
 const nmac=m=>String(m||'').trim().toLowerCase().replace(/-/g,':');
 async function fetchScan(){
-  try{const r=await fetch('daten.php?was=scan&ts='+Date.now(),BG); if(!r.ok) throw 0; const s=await r.json(); if(!Array.isArray(s.online)) throw 0; scan=s;}
-  catch{scan=null;}
+  /* Nur „gibt es nicht“ (404) setzt den Scan zurück; ein kurzer Fehler (Netz, Server beschäftigt) behält den letzten Stand */
+  try{const r=await fetch('daten.php?was=scan&ts='+Date.now(),BG); if(r.status===404){ scan=null; } else { if(!r.ok) throw 0; const s=await r.json(); if(!Array.isArray(s.online)) throw 0; scan=s; } }
+  catch{}
+  scanGeladen=true;
 }
 /* Netzwerkanschlüsse: Hauptanschluss (d.ip/d.mac) + weitere in d.extra */
 function ifacesOf(d){return [{id:'main',name:d.ifname||'',ip:d.ip||'',mac:d.mac||''},...(d.extra||[])];}
@@ -139,7 +141,7 @@ function adoptHost(key){
 }
 /* Backup-Status (backup-status.json, schreibt tools/backup.py auf dem Server) */
 let bkStatus=null, bkPending=null;
-async function fetchBackupStatus(){ try{const r=await fetch('daten.php?was=backup&ts='+Date.now(),BG); bkStatus=r.ok?await r.json():null;}catch{bkStatus=null;}
+async function fetchBackupStatus(){ try{const r=await fetch('daten.php?was=backup&ts='+Date.now(),BG); if(r.status===404) bkStatus=null; else if(r.ok) bkStatus=await r.json();}catch{} bkGeladen=true;
   if(bkPending&&bkStatus){const t=bkPending.art==='test'?(bkStatus.test||{}).zeit:bkPending.art==='wiederherstellen'?(bkStatus.wiederherstellung||{}).zeit:(bkStatus.letzte||{}).zeit; if(t&&t*1000>=bkPending.zeit-60000) bkPending=null;}
   /* Wurde nach dem Laden dieser Seite etwas wiederhergestellt? Dann ist der Stand hier veraltet – neu laden */
   const w=bkStatus&&bkStatus.wiederherstellung;
@@ -147,7 +149,10 @@ async function fetchBackupStatus(){ try{const r=await fetch('daten.php?was=backu
     showBanner('Der Netzplan wurde aus einer Sicherung wiederhergestellt. Bitte neu laden, sonst würdest du beim Speichern den alten Stand zurückschreiben.',[['Neu laden',()=>{try{clearDraft();}catch{} dirty=false; location.reload();}]]); } }
 const PAGE_LOADED=Date.now(); let restoreShown=false;
 async function refreshScan(first){
-  await fetchScan(); await fetchBackupStatus(); if(setZeigt('backup')||setZeigt('wiederherstellen')) renderPage();
+  const vorher=JSON.stringify([scanGeladen&&scan?scan.zeit:0,bkGeladen,bkStatus]);
+  await fetchScan(); await fetchBackupStatus();
+  /* Einstellungen zeigen Scan- und Sicherungsstand: neu zeichnen, wenn sich daran etwas geändert hat (sonst bleiben z. B. aufgeklappte Abschnitte offen) */
+  if(view==='settings'&&JSON.stringify([scan?scan.zeit:0,bkGeladen,bkStatus])!==vorher&&!document.querySelector('.setmain input:focus,.setmain textarea:focus')) renderPage();
   /* IP/MAC/Modell nachziehen: macht inzwischen das Scan-Skript auf der NAS (scan.pflege) – nur bei älteren Skripten noch hier */
   const wasDirty=dirty, n=can('bearbeiten')&&!(scan&&scan.pflege)?applyScan():0;
   if(n){ /* Scan-Änderungen (IP/MAC) direkt speichern, solange nichts anderes ungespeichert ist */

@@ -1,10 +1,9 @@
 {
-  "version": "1.17.0",
+  "version": "1.17.1",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Mehr Reiter statt gemischter Seiten: Mein Konto (Konto · Anmeldung · Geräte), Benachrichtigungen (Hinweise · Versand · Texte), Sicherung & Export (Sicherung · Wiederherstellen · Export & Drucken), System (Version & Update · Neustart · Anleitungen)",
-    "Aufträge sofort: Jetzt sichern, Ziel testen, Wiederherstellen, Jetzt scannen und neue Datenquellen werden im eigenen Container sofort erledigt (systemd), nicht erst beim nächsten Scan",
-    "Die Seite zeigt das Ergebnis nach wenigen Sekunden von selbst an (vorher bis zu einer Minute Verzögerung) und meldet Erfolg oder Fehler",
-    "Nie zwei Sicherungen gleichzeitig"
+    "Einstellungen zeigten manchmal „Scan läuft noch nicht“ bzw. „Sicherung hat noch nie geklappt“, obwohl alles lief: Die Seite war schneller als die Daten – jetzt „Wird geladen …“ und danach von selbst der richtige Stand; ein kurzer Ladefehler löscht den letzten Stand nicht mehr",
+    "Steuerzeichen in Gerätenamen machen die Scan-Daten nicht mehr unlesbar",
+    "Protokolle: drei Reiter (Änderungen am Plan · Anmeldungen · Konten & Zugänge) statt Reiter im Reiter"
   ]
 }
