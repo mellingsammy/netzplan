@@ -1,14 +1,10 @@
 {
-  "version": "1.9.2",
+  "version": "1.10.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Installationshilfe herunterladen ging seit 1.9.1 nicht mehr (Klick ohne Wirkung) – behoben",
-    "„Sicherheits-Token fehlt“ nach langer Pause: Die Seite holt sich selbst ein frisches Token und wiederholt die Aktion – ohne Meldung; Downloads und Abmelden ebenso",
-    "Klappt das nicht, lädt die Seite selbst neu – ungespeicherte Änderungen werden vorher als Zwischenstand gesichert",
-    "Einrichtungsassistent: eigener Farbwähler wie im Netzplan statt des Browser-Farbfelds, „Eigene Farbe wählen …“ deutlich sichtbar",
-    "Einrichtungsassistent: Auswahllisten im Stil des Netzplans statt der grauen Browser-Liste",
-    "Netzwerk-Scan im Assistenten: schon eingerichtet (z. B. vom Proxmox-Skript) → keine Anleitung mehr, nur noch der Status; Zeit als „vor 5 Min.“",
-    "Anforderungen aus dem Browser in Sekunden statt bis zu 10 Minuten: Ziel testen, Jetzt sichern, Wiederherstellen, neue Datenquelle, Neustart – auf Synology, Proxmox und Linux",
-    "Gerät „Netzplan-Server“ im neuen Plan bekommt die richtige Art: NAS, Container, VM, Raspberry Pi oder Server"
+    "Begrüßung in der Konsole farbig: grün ✓ erledigt, gelb • offen, rot ! Problem; Adresse hervorgehoben",
+    "Begrüßung aktualisiert sich sofort auf dem Anmeldebildschirm (nicht erst nach einem Neustart)",
+    "Nach der Anmeldung nur noch eine kurze Zeile statt der ganzen Übersicht noch einmal",
+    "Hinweis: Übersicht nach erneutem Öffnen der Konsole mit Enter wieder anzeigen"
   ]
 }

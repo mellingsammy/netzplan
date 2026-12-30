@@ -8,7 +8,7 @@ Schriftzug, Adresse zum Öffnen im Browser, Version, Netzwerk-Scan, Einrichtung,
 Aufgerufen beim Start (netzplan-konsole.service) und alle 10 Minuten vom Netzwerk-Scan; eingerichtet von
 tools/eigener_server.sh. Ohne Argument wird die Übersicht nur ausgegeben (Befehl „netzplan-info“).
 """
-import json, os, socket, sys, time
+import json, os, socket, subprocess, sys, time
 
 ORDNER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -61,20 +61,32 @@ def vor(sekunden):
     return f'vor {m // 1440} Tagen'
 
 
-def zeilen(ip_text):
+# Farben (ANSI) – zeigt die Proxmox-Konsole, xterm.js, SSH-Programme und die Linux-Konsole an
+F = {'logo': '\033[1;36m', 'fett': '\033[1m', 'adr': '\033[1;4;36m', 'ok': '\033[32m', 'offen': '\033[33m',
+     'warn': '\033[1;31m', 'grau': '\033[2m', 'aus': '\033[0m'}
+
+
+def zustand(text, art, farbe):
+    zeichen = {'ok': '✓ ', 'offen': '• ', 'warn': '! '}[art]
+    return (F[art] + zeichen + text + F['aus']) if farbe else zeichen + text
+
+
+def zeilen(ip_text, farbe=True):
+    c = (lambda k: F[k]) if farbe else (lambda k: '')
     v = lies_json(os.path.join(ORDNER, 'version.json'), {})
     version = v.get('version', '?')
     jetzt = time.time()
     scan = lies_json(os.path.join(ORDNER, 'scan.json'), {})
     sz = float(scan.get('zeit') or 0)
     if not sz:
-        scan_t = 'noch nicht gelaufen (startet alle 10 Minuten)'
+        scan_t = zustand('noch nicht gelaufen – startet von selbst (alle 10 Minuten)', 'offen', farbe)
     elif jetzt - sz < 1800:
-        scan_t = f'läuft · letzter Lauf {vor(jetzt - sz)}'
+        scan_t = zustand(f'läuft · {len(scan.get("online") or [])} Geräte online · letzter Lauf {vor(jetzt - sz)}', 'ok', farbe)
     else:
-        scan_t = f'!! seit {vor(jetzt - sz)[4:]} nicht mehr gelaufen'
+        scan_t = zustand(f'seit {vor(jetzt - sz)[4:]} nicht mehr gelaufen', 'warn', farbe)
     konten = lies_daten('konten', {}).get('konten') or []
-    einr = f'erledigt · {len(konten)} Konto' + ('' if len(konten) == 1 else 'en') if konten else 'noch offen – die Adresse oben im Browser öffnen'
+    einr = zustand(f'erledigt · {len(konten)} Konto' + ('' if len(konten) == 1 else 'en'), 'ok', farbe) if konten \
+        else zustand('noch offen – die Adresse oben im Browser öffnen', 'offen', farbe)
     upd = lies_daten('update-status', {})
     auto = lies_daten('update', {}).get('auto')
     neu = upd.get('neueste')
@@ -82,42 +94,61 @@ def zeilen(ip_text):
         neuer = neu and tuple(map(int, neu.split('.'))) > tuple(map(int, version.split('.')))
     except Exception:
         neuer = False
-    upd_t = (f'Version {neu} verfügbar – im Netzplan unter Version & Update' if neuer else 'aktuell') + \
-            (' · automatisch eingeschaltet' if auto else '')
+    upd_t = zustand(f'Version {neu} verfügbar – im Netzplan unter Version & Update', 'offen', farbe) if neuer \
+        else zustand('aktuell' + (' · automatisch eingeschaltet' if auto else ''), 'ok', farbe)
     bk = lies_json(os.path.join(ORDNER, 'backup-status.json'), {})
     ok = float(bk.get('letzte_ok') or 0)
-    bk_t = f'letzte {vor(jetzt - ok)}' if ok else 'noch keine – im Netzplan unter Einstellungen → Sicherung'
-    z = [''] + LOGO + [
+    bk_t = zustand(f'letzte {vor(jetzt - ok)}', 'ok', farbe) if ok and jetzt - ok < 3 * 86400 else \
+        zustand(f'letzte {vor(jetzt - ok)} – bitte prüfen', 'warn', farbe) if ok else \
+        zustand('noch keine – im Netzplan unter Einstellungen → Sicherung', 'offen', farbe)
+    g = c('grau'); a = c('aus')
+    return [''] + [c('logo') + l + a for l in LOGO] + [
         '',
-        f'  Netzplan {version} – läuft.',
+        f'  {c("fett")}Netzplan {version}{a} – läuft.',
         '',
-        f'  Im Browser öffnen:  {ip_text}',
+        f'  {g}Im Browser öffnen:{a}  {c("adr")}{ip_text}{a}',
         '',
-        f'  Netzwerk-Scan:      {scan_t}',
-        f'  Einrichtung:        {einr}',
-        f'  Updates:            {upd_t}',
-        f'  Sicherung:          {bk_t}',
+        f'  {g}Netzwerk-Scan:{a}      {scan_t}',
+        f'  {g}Einrichtung:{a}        {einr}',
+        f'  {g}Updates:{a}            {upd_t}',
+        f'  {g}Sicherung:{a}          {bk_t}',
         '',
-        '  Anmelden hier in der Konsole: Benutzer „root“ und das Root-Passwort,',
-        '  das du beim Einrichten festgelegt hast. „netzplan-info“ zeigt diese Übersicht.',
+        f'  {g}Anmelden: Benutzer „root“ und das Root-Passwort vom Einrichten.{a}',
+        f'  {g}Übersicht fehlt (z. B. nach erneutem Öffnen der Konsole)? Einmal Enter drücken.{a}',
         '',
     ]
-    return z
+
+
+def kurz(ip_text):
+    """Nach der Anmeldung (/etc/motd): eine Zeile – die ausführliche Übersicht stand schon davor"""
+    v = lies_json(os.path.join(ORDNER, 'version.json'), {}).get('version', '?')
+    return f"\n  {F['fett']}Netzplan {v}{F['aus']} · {F['adr']}{ip_text}{F['aus']} · {F['grau']}Übersicht: netzplan-info{F['aus']}\n"
 
 
 def main():
     ip = eigene_ip()
+    adr = f'http://{ip}/' if ip else '(keine Adresse gefunden)'
     if len(sys.argv) > 1 and sys.argv[1] == '--schreiben':
         # /etc/issue: agetty setzt für \4 die aktuelle IPv4-Adresse ein – stimmt also auch nach einem IP-Wechsel.
         # Alle anderen Backslashes (im Schriftzug) verdoppeln, sonst liest agetty sie als Platzhalter.
         issue = [l.replace('\\', '\\\\') for l in zeilen('@@IP@@')]
-        issue = [l.replace('@@IP@@', 'http://\\4/') for l in issue]
-        with open('/etc/issue', 'w', encoding='utf-8') as f:
-            f.write('\n'.join(issue) + '\n')
+        issue = '\n'.join(l.replace('@@IP@@', 'http://\\4/') for l in issue) + '\n'
+        try:
+            alt = open('/etc/issue', encoding='utf-8').read()
+        except OSError:
+            alt = ''
+        if issue != alt:
+            with open('/etc/issue', 'w', encoding='utf-8') as f:
+                f.write(issue)
+            # wartende Anmeldungen zeigen den neuen Stand sofort (nicht erst nach dem nächsten Neustart)
+            try:
+                subprocess.run(['agetty', '--reload'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            except Exception:
+                pass
         with open('/etc/motd', 'w', encoding='utf-8') as f:
-            f.write('\n'.join(zeilen(f'http://{ip}/' if ip else '(keine Adresse gefunden)')) + '\n')
+            f.write(kurz(adr))
         return 0
-    print('\n'.join(zeilen(f'http://{ip}/' if ip else '(keine Adresse gefunden)')))
+    print('\n'.join(zeilen(adr, sys.stdout.isatty())))
     return 0
 
 
