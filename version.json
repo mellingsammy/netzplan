@@ -1,9 +1,10 @@
 {
- "version": "1.21.0",
+ "version": "1.22.0",
  "datum": "2026-12-30",
  "aenderungen": [
-  "Sicherung: auf Wunsch jede Sicherung zusätzlich auf eine SMB-Freigabe (z. B. die NAS) oder in einen zweiten Ordner kopieren – standardmäßig aus, unter Einstellungen → Sicherung → „Zusätzliche Kopie“",
-  "Das Passwort der Freigabe liegt getrennt wie die der Datenquellen und geht nie an den Browser; „Ziel testen“ prüft auch die Kopie, ein Fehler erscheint bei „Zu erledigen“",
-  "Automatische Tests bei jedem Update auf GitHub (Syntax, Installer, Scan, Oberfläche)"
+  "HTTPS direkt im Netzplan (Einstellungen → System → HTTPS): Zertifikat von Let's Encrypt über die DNS-Prüfung bei do.de – der Netzplan muss dafür nicht aus dem Internet erreichbar sein, ein Reverse Proxy davor wird nicht mehr gebraucht",
+  "Das Zertifikat wird von selbst erneuert; der Zugangsschlüssel geht nie an den Browser",
+  "Auf Wunsch leitet http auf https um (über die IP-Adresse bleibt http als Rückweg erreichbar)",
+  "Reiter in den Einstellungen passen auf schmalen Handys besser"
  ]
 }

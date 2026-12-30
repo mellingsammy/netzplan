@@ -3,6 +3,9 @@
  * Netzplan – Neustarts (nur Admins, jeweils mit Bestätigung per Passkey oder Code)
  *   GET  aktion.php?server              → {moeglich}: läuft der Netzplan auf einem eigenen Server (tools/eigener_server.sh)?
  *   POST aktion.php?server  {art}       → „neustart“ oder „aus“ anfordern; ausgeführt von tools/server_befehl.py (root)
+ *   GET  aktion.php?https               → HTTPS-Einstellungen und -Status (Token nur als „gespeichert ja/nein“)
+ *   POST aktion.php?https  {an,domain,email,anbieter,umleiten[,token]} → speichern; {holen:true} → Zertifikat jetzt holen
+ *                                         (ausgeführt von tools/https.py als root)
  *   POST aktion.php?geraet  {quelle,mac} → ein Gerät über seine Datenquelle neu starten:
  *                                         FRITZ!Box (TR-064, nur die Box selbst) oder UniFi-Gerät (über den UniFi-Server)
  * Adresse und Zugangsdaten kommen immer aus der eingerichteten Datenquelle, nie aus der Anfrage.
@@ -32,6 +35,48 @@ if (isset($_GET['server'])) {
     np_schreiben('server-befehl', ['art' => $art, 'zeit' => time(), 'wer' => $ich['name']]);
     np_protokoll($ich['name'], $art === 'neustart' ? 'Server-Neustart angefordert' : 'Herunterfahren angefordert', true);
     $aus(200, ['ok' => true]);
+}
+
+/* ---------- HTTPS direkt auf diesem Server (tools/https.py) ---------- */
+if (isset($_GET['https'])) {
+    $cfg = array_merge(['an' => false, 'domain' => '', 'email' => '', 'anbieter' => 'dode', 'umleiten' => false], np_lesen('https', []));
+    $hatToken = (string)(np_lesen('https-geheim', [])['token'] ?? '') !== '';
+    $antwort = function () use (&$cfg, &$hatToken, $aus) {
+        $st = np_lesen('https-status', []);
+        unset($st['lego_fehler']);
+        $aus(200, ['ok' => true, 'moeglich' => np_eigener_server(), 'cfg' => $cfg, 'token' => $hatToken, 'status' => $st,
+            'jetzt_https' => (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off'),
+            'angefordert' => is_file(np_daten_dir() . '/https-anfrage.php')]);
+    };
+    if (!$post) $antwort();
+    if (!np_eigener_server()) $aus(400, ['ok' => false, 'error' => 'HTTPS lässt sich nur auf einem eigenen Netzplan-Server einrichten (Proxmox-Container oder VM).']);
+    np_bestaetigung_noetig();
+    if (!empty($in['holen'])) {
+        if (!$cfg['an']) $aus(400, ['ok' => false, 'error' => 'HTTPS ist ausgeschaltet.']);
+        np_schreiben('https-anfrage', ['zeit' => time()]);
+        np_protokoll($ich['name'], 'HTTPS-Zertifikat angefordert', true);
+        $antwort();
+    }
+    $domain = strtolower(trim((string)($in['domain'] ?? '')));
+    $email = trim((string)($in['email'] ?? ''));
+    $an = !empty($in['an']);
+    if ($an && !preg_match('/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $domain)) $aus(400, ['ok' => false, 'error' => 'Bitte einen gültigen Namen eintragen, z. B. netzplan.example.org.', 'feld' => 'domain']);
+    if ($an && !preg_match('/^[^@\s"\'<>\\\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/', $email)) $aus(400, ['ok' => false, 'error' => 'Bitte eine gültige E-Mail-Adresse eintragen.', 'feld' => 'email']);
+    if (strlen($domain) > 253 || strlen($email) > 254) $aus(400, ['ok' => false, 'error' => 'Zu lang']);
+    if (array_key_exists('token', $in) && is_string($in['token']) && $in['token'] !== '') {
+        if (strlen($in['token']) > 500 || preg_match('/[\x00-\x1F]/', $in['token'])) $aus(400, ['ok' => false, 'error' => 'Ungültiger Token', 'feld' => 'token']);
+        np_schreiben('https-geheim', ['token' => $in['token']]);
+        $hatToken = true;
+    }
+    if ($an && !$hatToken) $aus(400, ['ok' => false, 'error' => 'Bitte den Zugangsschlüssel (Token) des DNS-Anbieters eintragen.', 'feld' => 'token']);
+    $neu = ['an' => $an, 'domain' => $domain, 'email' => $email, 'anbieter' => 'dode', 'umleiten' => $an && !empty($in['umleiten'])];
+    $geaendert = $neu !== $cfg;
+    np_schreiben('https', $neu);
+    if (!$an && $hatToken) { @unlink(np_daten_dir() . '/https-geheim.php'); $hatToken = false; }   // aus: Schlüssel nicht liegen lassen
+    $cfg = $neu;
+    np_schreiben('https-anfrage', ['zeit' => time()]);   // gleich umsetzen (Zertifikat holen bzw. HTTPS abschalten)
+    np_protokoll($ich['name'], $an ? "HTTPS eingestellt: $domain" . ($neu['umleiten'] ? ', http → https' : '') : 'HTTPS ausgeschaltet', true);
+    $antwort();
 }
 
 /* ---------- Gerät über seine Datenquelle ---------- */

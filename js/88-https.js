@@ -1,0 +1,63 @@
+/* ---------- HTTPS direkt auf diesem Server (⚙ System → HTTPS) ----------
+   Nur Admins, nur auf einem eigenen Netzplan-Server (Proxmox-Container/VM). Das Zertifikat holt tools/https.py (root)
+   über die DNS-Prüfung von Let's Encrypt – der Netzplan muss dafür nicht aus dem Internet erreichbar sein.
+   Der Zugangsschlüssel des DNS-Anbieters geht nur zum Server, nie zurück: hier steht nur „gespeichert“. */
+let httpsInfo=null, httpsLaedt=false, httpsT=null;
+async function ladeHttps(){ if(httpsLaedt) return; httpsLaedt=true;
+  try{ const r=await fetch('aktion.php?https'); const j=await r.json(); if(j.ok) httpsInfo=j; }catch{}
+  httpsLaedt=false; if(setZeigt('https')) renderPage(); httpsVerfolgen(); }
+/* während das Zertifikat geholt wird: alle 3 s nachsehen, am Ende Bescheid geben */
+function httpsVerfolgen(){ clearTimeout(httpsT); const i=httpsInfo; if(!i) return; const laeuft=i.angefordert||(i.status&&i.status.laeuft);
+  if(laeuft){ i._lief=true; httpsT=setTimeout(ladeHttps,3000); return; }
+  if(i._lief){ i._lief=false; const s=i.status||{}; if(i.cfg.an) toast(s.ok?'HTTPS ist eingerichtet':(s.fehler||'HTTPS hat nicht geklappt'),!s.ok); } }
+const httpsDatum=t=>t?new Date(t*1000).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}):'—';
+function httpsHTML(){
+  const kopf=sKopf('HTTPS','Verschlüsselte Verbindung mit Schloss im Browser – direkt auf diesem Server, ohne Reverse Proxy davor.');
+  if(!httpsInfo){ ladeHttps(); return kopf+'<p class="sub">Wird geladen …</p>'; }
+  const i=httpsInfo, c=i.cfg||{}, s=i.status||{}, laeuft=i.angefordert||s.laeuft;
+  if(!i.moeglich) return kopf+'<p class="sub">Geht nur auf einem eigenen Netzplan-Server (Proxmox-Container oder VM).</p>';
+  const tag=!c.an?sTag(null,'aus'):laeuft?sTag(null,'⏳ wird eingerichtet'):s.ok?sTag(true,'✓ aktiv'):sTag(false,'✗ nicht aktiv');
+  const rest=s.ablauf?Math.round((s.ablauf-Date.now()/1000)/86400):0;
+  const meld=!c.an?'':laeuft?`<div class="infobox">⏳ Das Zertifikat wird geholt – das dauert meist ein bis zwei Minuten. Diese Seite meldet sich, wenn es fertig ist.</div>`
+    :s.fehler?`<div class="${s.ok?'warnbox':'errbox'}">${esc(s.fehler)}</div>`:'';
+  const hilfe=sHilfe(`<ol style="margin:0;padding-left:20px;line-height:1.6">
+    <li>Beim DNS-Anbieter einen Zugangsschlüssel für Let's Encrypt holen – bei do.de: <i>Domains → Einstellungen → Let's Encrypt API-Token</i>. Dieser Schlüssel kann nur Prüfeinträge anlegen, sonst nichts an der Domain ändern.</li>
+    <li>Hier „Einrichten …“: Name (z. B. netzplan.example.org), E-Mail und Schlüssel eintragen. Der Netzplan holt das Zertifikat und erneuert es danach von selbst.</li>
+    <li>Wenn „aktiv“ steht: im eigenen Router bzw. in der Firewall den Namen auf die IP-Adresse dieses Servers zeigen lassen (DNS-Eintrag). Ein Reverse Proxy davor wird dann nicht mehr gebraucht.</li>
+    <li>Danach „http → https umleiten“ einschalten. Über die IP-Adresse bleibt der Netzplan weiter per http erreichbar – falls einmal etwas klemmt.</li></ol>
+    <p class="sub" style="margin:8px 0 0">Der Netzplan muss dafür nicht aus dem Internet erreichbar sein: Let's Encrypt prüft über einen kurzen DNS-Eintrag, nicht über eine Verbindung zum Server.</p>`);
+  if(!c.an) return kopf+sKarte([sZeile('Status','',tag,sKnopf('data-httpsx="einrichten"','Einrichten …','primary'))])+hilfe;
+  return kopf+meld+sKarte([
+    sZeile('Status',s.ok&&s.ablauf?`Zertifikat gültig bis ${esc(httpsDatum(s.ablauf))} (noch ${rest} Tage) – wird von selbst erneuert`:'',tag,''),
+    sZeile('Name','so wird der Netzplan aufgerufen',`<span class="mono">${esc(c.domain)}</span>`,sKnopf('data-httpsx="einrichten"')),
+    sZeile('E-Mail','für Let\'s Encrypt',esc(c.email),''),
+    sZeile('DNS-Anbieter','',i.token?'do.de · Schlüssel gespeichert':'do.de · <span class="warnt">Schlüssel fehlt</span>',''),
+    sZeile('http → https umleiten',c.umleiten?'Aufrufe mit diesem Namen gehen immer verschlüsselt':'erst einschalten, wenn der Name direkt auf diesen Server zeigt',c.umleiten?'an':'aus',sKnopf('data-httpsx="umleiten"',c.umleiten?'Ausschalten':'Einschalten'))])+
+    `<div class="btns"><button data-httpsx="holen"${laeuft?' disabled':''}>Zertifikat jetzt holen</button><button class="danger" data-httpsx="aus">HTTPS ausschalten</button></div>`+hilfe;
+}
+async function httpsSenden(body,txt){
+  try{ const r=await fetch('aktion.php?https',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({ok:false,error:'Antwort vom Server unverständlich'})); if(!j.ok) throw new Error(j.error||'Fehler');
+    httpsInfo=j; if(txt) toast(txt); }
+  catch(err){ if(err.message) toast(err.message,true); return false; }
+  renderPage(); httpsVerfolgen(); return true; }
+page.addEventListener('click',async e=>{ const b=e.target.closest('[data-httpsx]'); if(!b||!httpsInfo) return; const x=b.dataset.httpsx, c=httpsInfo.cfg||{};
+  if(x==='holen') return httpsSenden({holen:true},'Zertifikat wird geholt …');
+  if(x==='umleiten'){ if(!c.umleiten&&!await uiConfirm(`Zeigt ${c.domain} schon direkt auf diesen Server (DNS-Eintrag im Router bzw. in der Firewall)? Sonst kann ein Reverse Proxy davor in eine Schleife geraten.`)) return;
+    return httpsSenden({...c,umleiten:!c.umleiten},c.umleiten?'Umleitung aus':'Ab jetzt immer https'); }
+  if(x==='aus'){ if(!await uiConfirm('HTTPS ausschalten? Der Netzplan ist danach nur noch per http erreichbar; der gespeicherte Schlüssel wird gelöscht.')) return;
+    return httpsSenden({...c,an:false},'HTTPS ausgeschaltet'); }
+  const v=await uiDialog({title:'HTTPS einrichten',fields:[
+      {k:'domain',l:'Name',value:c.domain||'',ph:'netzplan.example.org',mono:true,hint:'Der Name, unter dem du den Netzplan aufrufst. Die Domain muss bei do.de liegen.'},
+      {k:'email',l:'E-Mail',value:c.email||'',ph:'name@example.org',hint:'Verlangt Let\'s Encrypt für das Konto.'},
+      {k:'token',l:'Let\'s-Encrypt-Token von do.de',type:'password',value:'',ph:httpsInfo.token?'leer lassen = unverändert':'Token',hint:'do.de: Domains → Einstellungen → Let\'s Encrypt API-Token'}],
+    ok:'Speichern und Zertifikat holen',
+    check:y=>{ const d=y.domain.trim().toLowerCase();
+      if(!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)) return {domain:'Bitte einen gültigen Namen, z. B. netzplan.example.org.'};
+      if(!/^[^@\s"'<>\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/.test(y.email.trim())) return {email:'Bitte eine gültige E-Mail-Adresse.'};
+      if(!y.token&&!httpsInfo.token) return {token:'Bitte den Token eintragen.'};
+      if(/[\x00-\x1F]/.test(y.token)) return {token:'Bitte ohne Zeilenumbruch.'}; return null; }});
+  if(!v) return;
+  const body={an:true,domain:v.domain.trim().toLowerCase(),email:v.email.trim(),anbieter:'dode',umleiten:!!c.umleiten&&c.domain===v.domain.trim().toLowerCase()};
+  if(v.token) body.token=v.token;
+  httpsSenden(body,'Gespeichert – das Zertifikat wird geholt …'); });

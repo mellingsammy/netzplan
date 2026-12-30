@@ -611,6 +611,7 @@ def danach():
     if EIGEN and os.path.isfile(os.path.join(ZIEL, 'daten', 'server-befehl.php')):
         py('server_befehl.py')
     if EIGEN:
+        py('https.py', timeout=1000)
         py('konsole_info.py', '--schreiben', timeout=60)
 
 
@@ -644,6 +645,8 @@ def auftrag():
             os.remove(anfrage)   # nie im Kreis auslösen
         except OSError:
             pass
+    if os.path.exists(os.path.join(ZIEL, 'daten', 'https-anfrage.php')) and os.path.isfile(os.path.join(TOOLS, 'https.py')):
+        lauf([PY, os.path.join(TOOLS, 'https.py')], 1000)
     jetzt = os.path.join(ZIEL, 'daten', 'scan-jetzt')
     if os.path.exists(jetzt):
         try:

@@ -202,8 +202,8 @@ def auftraege_einrichten():
     if os.geteuid() != 0 or not os.path.isfile('/etc/netzplan/eigener-server') or not os.path.isdir('/run/systemd/system'):
         return
     pfad = (f'[Unit]\nDescription=Netzplan: Auftraege aus dem Browser sofort erledigen\n[Path]\n'
-            f'PathExists={ORDNER}/backup-anfrage.json\nPathExists={ORDNER}/daten/scan-jetzt\n[Install]\nWantedBy=multi-user.target\n')
-    dienst = (f'[Unit]\nDescription=Netzplan: Auftrag aus dem Browser (Sicherung, Scan)\nStartLimitIntervalSec=0\n[Service]\n'
+            f'PathExists={ORDNER}/backup-anfrage.json\nPathExists={ORDNER}/daten/scan-jetzt\nPathExists={ORDNER}/daten/https-anfrage.php\n[Install]\nWantedBy=multi-user.target\n')
+    dienst = (f'[Unit]\nDescription=Netzplan: Auftrag aus dem Browser (Sicherung, Scan, HTTPS)\nStartLimitIntervalSec=0\n[Service]\n'
               f'Type=oneshot\nExecStart=/bin/bash {ORDNER}/tools/netzplan_scan.sh --auftrag\n')
     neu = False
     for ziel, inhalt in ((AUFTRAG_PATH, pfad), (AUFTRAG_SERVICE, dienst)):

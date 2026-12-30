@@ -12,7 +12,7 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 5 | Live-Aktualisierung statt regelmäßigem Nachfragen (Scan, Bearbeitungen anderer, Sicherung) | ✓ erledigt (1.20.0) |
 | 6 | Sicherung zusätzlich auf eine SMB-Freigabe oder in einen zweiten Ordner (NFS: auf dem Proxmox-Host einbinden) – standardmäßig aus | ✓ erledigt (1.21.0) |
 | 7 | Automatische Tests auf GitHub bei jedem Push (`.github/workflows/tests.yml`, `tests/`) | ✓ erledigt (1.21.0) |
-| 8 | HTTPS direkt im Container (ohne fremden Reverse Proxy) | als Nächstes |
-| 9 | Daten in SQLite (zusammen mit dem Verlauf aus 3) | offen |
+| 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung, zunächst do.de; `tools/https.py`) | ✓ erledigt (1.22.0) – weitere DNS-Anbieter bei Bedarf |
+| 9 | Daten in SQLite (zusammen mit dem Verlauf aus 3) | als Nächstes |
 | 10 | Aufräumen: restliche Synology-Sonderfälle, große Einstellungsdatei aufteilen | offen |
 | 4 | Anbindung an Home Assistant (Online-Status als Sensoren) | später |

@@ -6,6 +6,7 @@ und SNMP-Geräte (Router, Firewalls, Switches) liefern Namen, MAC-Adressen und O
 
 - Eigene Konten mit Rechten, zweiter Faktor Pflicht (Passkey oder Code-App)
 - Mehrere Personen können gleichzeitig bearbeiten, Änderungen werden zusammengeführt
+- HTTPS direkt im Container mit Let's-Encrypt-Zertifikat (DNS-Prüfung, auch ohne Erreichbarkeit aus dem Internet)
 - Tägliche Sicherung auf dem Server, auf Wunsch zusätzlich auf eine SMB-Freigabe (z. B. die NAS), Wiederherstellen mit Auswahl
 - Mail bei Anmeldung von einem neuen Gerät oder bei Sperren (Google-Konto oder SMTP)
 - Einrichtungsassistent beim ersten Start, Updates direkt aus dem Netzplan
