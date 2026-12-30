@@ -217,22 +217,36 @@ def arp_scan(netze):
     return gefunden
 
 
+def neigh_lesen(text):
+    """Ausgabe von „ip neigh show“ → ({ip: mac} alle bekannten, {ip: mac} gerade bestätigte).
+    Nur REACHABLE/PERMANENT/NOARP zählt als „da“: Linux behält Einträge als STALE oft stunden- oder tagelang
+    (bei kleinen Netzen wird die Tabelle nie aufgeräumt) – ein ausgeschaltetes Gerät stünde sonst ewig als online da.
+    Weil vorher alle Adressen angepingt wurden, hat der Server jedes vorhandene Gerät eben frisch per ARP gefragt –
+    auch Geräte, die Ping sperren, stehen deshalb als REACHABLE in der Tabelle."""
+    alle, frisch = {}, {}
+    for z in text.splitlines():
+        t = z.split()
+        if 'lladdr' not in t or any(x in t for x in ('FAILED', 'INCOMPLETE')):
+            continue
+        m = norm_mac(t[t.index('lladdr') + 1])
+        if not m:
+            continue
+        alle[t[0]] = m
+        if any(x in t for x in ('REACHABLE', 'PERMANENT', 'NOARP')):
+            frisch[t[0]] = m
+    return alle, frisch
+
+
 def arp_tabelle():
-    """{ip: mac} aus der Nachbartabelle des Servers"""
-    out = {}
+    """({ip: mac} alle, {ip: mac} gerade erreichbar) aus der Nachbartabelle des Servers"""
     if werkzeug('ip'):
-        for z in lauf(['ip', 'neigh', 'show'], 10).splitlines():
-            t = z.split()
-            if 'lladdr' in t and not any(x in t for x in ('FAILED', 'INCOMPLETE')):
-                m = norm_mac(t[t.index('lladdr') + 1])
-                if m:
-                    out[t[0]] = m
-    else:
-        for z in lauf(['arp', '-an'], 10).splitlines():
-            mm = re.search(r'\(([\d.]+)\) at ([0-9a-fA-F:]{17})', z)
-            if mm:
-                out[mm.group(1)] = norm_mac(mm.group(2))
-    return out
+        return neigh_lesen(lauf(['ip', 'neigh', 'show'], 10))
+    out = {}   # ohne „ip“ (selten): kein Zustand bekannt – wie früher alles zählen
+    for z in lauf(['arp', '-an'], 10).splitlines():
+        mm = re.search(r'\(([\d.]+)\) at ([0-9a-fA-F:]{17})', z)
+        if mm:
+            out[mm.group(1)] = norm_mac(mm.group(2))
+    return out, dict(out)
 
 
 # ---------------------------------------------------------------- 2. Datenquellen
@@ -550,8 +564,12 @@ def scan():
     with cf.ThreadPoolExecutor(2) as ex:   # Ping und arp-scan gleichzeitig
         f_ping, f_arpscan = ex.submit(ping_alle, cfg['ziele']), ex.submit(arp_scan, netze)
         ping, arpscan = f_ping.result(), f_arpscan.result()
-    arp = {ip: m for ip, m in arp_tabelle().items() if im_netz(ip)}
+    arp_alle, arp_frisch = arp_tabelle()
+    arp = {ip: m for ip, m in arp_frisch.items() if im_netz(ip)}   # nur gerade bestätigte Einträge zählen als online
     arp.update({ip: m for ip, m in arpscan.items() if im_netz(ip)})
+    for ip in ping:   # per Ping erreichbar: MAC auch aus einem älteren Eintrag übernehmen
+        if ip not in arp and ip in arp_alle:
+            arp[ip] = arp_alle[ip]
     for _, ip, _, mac in eigene_schnittstellen():   # eigene Adresse (steht nicht in der eigenen ARP-Tabelle)
         if mac and im_netz(ip):
             arp[ip] = mac

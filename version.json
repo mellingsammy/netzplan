@@ -1,8 +1,7 @@
 {
- "version": "1.23.1",
+ "version": "1.23.2",
  "datum": "2026-12-30",
  "aenderungen": [
-  "Aufgeräumt: alte Bash-Fassung des Scans und restliche Synology-Sonderfälle entfernt (Schutz vor Herunterfahren einer NAS bleibt), Einstellungs-Programmteil in fünf kleinere Dateien aufgeteilt",
-  "Datenbank- und Schema-Dateien sind zusätzlich gegen Abruf im Browser gesperrt"
+  "Korrektur: Ausgeschaltete Geräte blieben als online stehen, weil der Server sie noch in seiner Nachbartabelle (ARP) hatte – jetzt zählt nur, was beim Scan wirklich antwortet"
  ]
 }

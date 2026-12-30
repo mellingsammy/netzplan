@@ -82,5 +82,20 @@ with tempfile.TemporaryDirectory() as t:
     ips = sorted(b['ip'] for b in s['bekannt'])
     ok('127.0.0.3' not in ips and '127.0.0.2' in ips, f'Aufräumen entfernt Unbekannte, behält Eingetragene ({ips})')
 
+# Nachbartabelle: alte (STALE) Einträge dürfen ein ausgeschaltetes Gerät nicht online halten
+sys.path.insert(0, os.path.join(QUELLE, 'tools'))
+import importlib.util
+spec = importlib.util.spec_from_file_location('scanmod', os.path.join(QUELLE, 'tools', 'scan.py'))
+scanmod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(scanmod)
+alle, frisch = scanmod.neigh_lesen(
+    '192.168.1.1 dev eth0 lladdr aa:bb:cc:00:00:01 REACHABLE\n'
+    '192.168.1.50 dev eth0 lladdr aa:bb:cc:00:00:50 STALE\n'
+    '192.168.1.51 dev eth0 lladdr aa:bb:cc:00:00:51 DELAY\n'
+    '192.168.1.52 dev eth0  FAILED\n'
+    '192.168.1.53 dev eth0 lladdr aa:bb:cc:00:00:53 PERMANENT\n')
+ok(sorted(frisch) == ['192.168.1.1', '192.168.1.53'], f'nur bestätigte Nachbarn zählen als online ({sorted(frisch)})')
+ok('192.168.1.50' in alle and '192.168.1.52' not in alle, 'alte Einträge liefern weiter die MAC')
+
 print(f'\n{len(FEHLER)} Fehler' if FEHLER else '\nAlles in Ordnung')
 sys.exit(1 if FEHLER else 0)
