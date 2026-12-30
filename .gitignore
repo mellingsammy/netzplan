@@ -13,3 +13,6 @@ tools/seen.tsv
 tools/__pycache__/
 netzplan-installer-*.php
 *.tmp
+__pycache__/
+*.pyc
+*.lock

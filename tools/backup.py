@@ -78,7 +78,7 @@ def ziel_pruefen(ziel):
         os.remove(probe)
     except Exception as e:
         import errno
-        grund = {errno.ENOENT: 'den Ordner gibt es nicht, und er lässt sich auch nicht anlegen (Freigabe/Volume vorhanden?)',
+        grund = {errno.ENOENT: 'den Ordner gibt es nicht, und er lässt sich auch nicht anlegen (Laufwerk eingebunden?)',
                  errno.EACCES: 'keine Schreibrechte', errno.EPERM: 'keine Schreibrechte', errno.EROFS: 'das Laufwerk ist nur lesbar',
                  errno.ENOSPC: 'kein Platz mehr frei', errno.ENOTDIR: 'ein Teil des Pfads ist eine Datei, kein Ordner'}.get(getattr(e, 'errno', None), str(e))
         return False, f'In „{ziel}“ kann nicht gespeichert werden: {grund}.', hinweis
@@ -90,35 +90,23 @@ def ziel_pruefen(ziel):
 
 def umgebung(ziel):
     """Wo läuft der Netzplan, welcher Sicherungsordner passt (Vorschlag zum Übernehmen), liegt das Ziel auf der Systemplatte?"""
-    if os.path.isfile('/etc/synoinfo.conf'):
-        art = 'synology'
-        vol = (re.match(r'^(/volume\d+)/', ORDNER + '/') or [None, '/volume1'])[1]
-        vorschlag, freigabe = f'{vol}/Netzplan-Sicherung', False
-        for v in [vol] + sorted(glob.glob('/volume[0-9]*')):   # vorhandener Freigabe-Ordner für Sicherungen?
-            for n in ('Backup', 'backup', 'Backups', 'Sicherung', 'Sicherungen', 'NetBackup'):
-                if os.path.isdir(f'{v}/{n}'):
-                    vorschlag, freigabe = f'{v}/{n}/Netzplan', True
-                    break
-            if freigabe:
-                break
-    else:
-        art = 'linux'
+    art = 'linux'
+    try:
+        c = open('/run/systemd/container', encoding='utf-8').read().strip()
+        if c:
+            art = 'container'
+    except OSError:
+        if os.path.exists('/.dockerenv'):
+            art = 'container'
+    if art == 'linux':
         try:
-            c = open('/run/systemd/container', encoding='utf-8').read().strip()
-            if c:
-                art = 'container'
+            if re.search(r'QEMU|KVM|Proxmox', open('/sys/class/dmi/id/sys_vendor', encoding='utf-8').read() + open('/sys/class/dmi/id/product_name', encoding='utf-8').read(), re.I):
+                art = 'vm'
         except OSError:
-            if os.path.exists('/.dockerenv'):
-                art = 'container'
-        if art == 'linux':
-            try:
-                if re.search(r'QEMU|KVM|Proxmox', open('/sys/class/dmi/id/sys_vendor', encoding='utf-8').read() + open('/sys/class/dmi/id/product_name', encoding='utf-8').read(), re.I):
-                    art = 'vm'
-            except OSError:
-                pass
-        vorschlag, freigabe = '/var/backups/netzplan', False
+            pass
+    vorschlag, freigabe = '/var/backups/netzplan', False
     lokal = None
-    if ziel and art != 'synology':
+    if ziel:
         try:   # gleiches Dateisystem wie das System → geht mit dem Container/der VM verloren
             p = os.path.realpath(ziel)
             while not os.path.exists(p) and p != '/':

@@ -6,7 +6,7 @@ quellen_abfrage.py – fragt die im Netzplan eingetragenen Datenquellen ab
 SNMP-Geräte (Router, Firewalls wie Sophos, LANCOM, managed Switches) über die ARP-Tabelle.
 
 Neuen Typ ergänzen: Funktion  def typname(q, geheim) -> [(ip, mac, name, aktiv), …]  schreiben und
-unten in TYPEN eintragen; die Felder dafür beschreibt SRC_TYPES in js/85-einstellungen.js.
+unten in TYPEN eintragen; die Felder dafür beschreibt SRC_TYPES in js/81-einst-quellen.js.
 geheim('') ist das Passwort der Quelle, geheim('-priv') ein zweites (z. B. SNMPv3-Verschlüsselung).
 
 Aufruf (durch netzplan_scan.sh):  python3 quellen_abfrage.py <netzplan.json> <quellen-geheim.php> <ausgabe-ordner>

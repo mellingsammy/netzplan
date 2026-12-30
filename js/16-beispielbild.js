@@ -23,7 +23,7 @@ var BSP_BILDER = {
     '  Sicherung:          ✓ letzte vor 7 Std.', '',
     '  Enter drücken, um dich anzumelden.'], mark: 9},
   px_backup: {fenster: 'Backup-Job erstellen', zeilen: [
-    {feld: 'Speicher', wert: 'synology-backup', liste: true, mark: true}, {feld: 'Zeitplan', wert: '02:00', liste: true},
+    {feld: 'Speicher', wert: 'nas-backup', liste: true, mark: true}, {feld: 'Zeitplan', wert: '02:00', liste: true},
     {feld: 'Auswahlmodus', wert: 'Alle', liste: true, mark: true}, {feld: 'Modus', wert: 'Snapshot', liste: true}], knopf: 'Erstellen'},
   lx_browser: {browser: 'http://192.168.1.20/', zeilen: [{titel: 'Willkommen beim Netzplan'}, {text: 'Der Einrichtungsassistent führt durch die ersten Schritte.'}, {gross: 'Los geht’s', mark: true}]},
   np_sicherung: {netzplan: 'Einstellungen → Sicherung', zeilen: [{text: 'Letzte Sicherung: gestern, 03:00'}, {knoepfe: ['Jetzt sichern', 'Ziel testen', 'Herunterladen …'], mark: 2}]},

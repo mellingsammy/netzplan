@@ -70,7 +70,7 @@ $req
 </RequireAny>
 
 # Daten und interne Dateien nie direkt ausliefern – nur über daten.php / bild.php nach Anmeldung
-<FilesMatch "(\.(json|tsv|md|py|sh|idx|lock|gz|tmp)$|^(oberflaeche\.html|_[A-Za-z0-9-]+\.(php|html)|quellen-geheim\.php|quellen-rohdaten\.php)$)">
+<FilesMatch "(\.(json|tsv|md|py|sh|idx|lock|gz|tmp|sql|db|alt)$|^(oberflaeche\.html|_[A-Za-z0-9-]+\.(php|html)|quellen-geheim\.php|quellen-rohdaten\.php)$)">
     Require all denied
 </FilesMatch>
 

@@ -14,5 +14,5 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 7 | Automatische Tests auf GitHub bei jedem Push (`.github/workflows/tests.yml`, `tests/`) | ✓ erledigt (1.21.0) |
 | 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung, zunächst do.de; `tools/https.py`) | ✓ erledigt (1.22.0) – weitere DNS-Anbieter bei Bedarf |
 | 9 | SQLite für das, was wächst: Plan-Protokoll, Anmeldungen, Online-Verlauf, gesehene Geräte (`daten/netzplan.db`, `_db.php`, `tools/datenbank.py`) – Plan, Konten, Einstellungen bleiben Dateien | ✓ erledigt (1.23.0) |
-| 10 | Aufräumen: restliche Synology-Sonderfälle, große Einstellungsdatei aufteilen, alte Bash-Scan-Fassung entfernen | als Nächstes |
+| 10 | Aufräumen: Synology-Sonderfälle, Einstellungsdatei aufgeteilt (js/81–85), alte Bash-Scan-Fassung entfernt | ✓ erledigt (1.23.1) |
 | 4 | Anbindung an Home Assistant (Online-Status als Sensoren) | später |

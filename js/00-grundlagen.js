@@ -132,7 +132,7 @@ const fitted={topo:false,plan:false};
 const $=s=>document.querySelector(s);
 const svg=$('#canvas'), side=$('#side'), page=$('#page');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Kopieren – navigator.clipboard gibt es nur über HTTPS/localhost; die Synology-Seite läuft über http, daher Ersatzweg */
+/* Kopieren – navigator.clipboard gibt es nur über HTTPS/localhost; über http (ohne HTTPS) daher ein Ersatzweg */
 function copyText(txt,what){
   const ok=()=>toast(`${what||'Text'} kopiert: ${txt}`), fallback=()=>{
     const ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.cssText='position:absolute;left:-9999px;top:0;opacity:0';

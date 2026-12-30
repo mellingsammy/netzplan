@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-scan.py – der Netzwerk-Scan des Netzplans (Nachfolger der Bash-Fassung in netzplan_scan.sh).
+scan.py – der Netzwerk-Scan des Netzplans.
 
 Läuft als root, normalerweise per Cron über tools/netzplan_scan.sh (das nur noch hierher weiterreicht):
   python3 tools/scan.py              regulärer Lauf, danach Bereitschaft bis kurz vor dem nächsten Lauf
@@ -10,9 +10,9 @@ Läuft als root, normalerweise per Cron über tools/netzplan_scan.sh (das nur no
   python3 tools/scan.py --auftrag    nur Aufträge aus dem Browser erledigen (systemd startet das sofort)
 
 Ablauf: Netze aus netzplan.json → Ping (fping, sonst ping) und arp-scan (wenn installiert) → MAC-Adressen aus der
-ARP-Tabelle → Datenquellen (quellen_abfrage.py) → Namen (Datenquelle, mDNS, NetBIOS, DNS) → Hersteller → Verlauf
-(seen.tsv) → scan.json. Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, Konsole.
-Das Format von scan.json und seen.tsv ist dasselbe wie bei der Bash-Fassung.
+ARP-Tabelle → Datenquellen (quellen_abfrage.py) → Namen (Datenquelle, mDNS, NetBIOS, DNS) → Hersteller → gesehene
+Geräte und Online-Verlauf (daten/netzplan.db, siehe datenbank.py) → scan.json.
+Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, HTTPS, Konsole.
 """
 import concurrent.futures as cf
 import csv

@@ -1,12 +1,8 @@
 {
- "version": "1.23.0",
+ "version": "1.23.1",
  "datum": "2026-12-30",
  "aenderungen": [
-  "Protokolle und Online-Verlauf liegen jetzt in einer Datenbank (daten/netzplan.db) – bisherige Daten werden beim ersten Start von selbst übernommen",
-  "Änderungen am Plan und Anmeldungen bleiben ein Jahr, der Online-Verlauf 90 Tage (bisher 500 Einträge bzw. 14 Tage); im Gerätefenster lassen sich 7, 30 oder 90 Tage anzeigen",
-  "Im Protokoll steht jetzt, wer etwas geändert hat; ältere Einträge lassen sich nachladen",
-  "Der gespeicherte Plan ist rund drei Viertel kleiner – Speichern und gemeinsames Bearbeiten gehen schneller",
-  "Sicherungen enthalten die Datenbank immer als einheitlichen Stand",
-  "Braucht php-sqlite3 – auf einem eigenen Server installiert der Scan es von selbst nach"
+  "Aufgeräumt: alte Bash-Fassung des Scans und restliche Synology-Sonderfälle entfernt (Schutz vor Herunterfahren einer NAS bleibt), Einstellungs-Programmteil in fünf kleinere Dateien aufgeteilt",
+  "Datenbank- und Schema-Dateien sind zusätzlich gegen Abruf im Browser gesperrt"
  ]
 }

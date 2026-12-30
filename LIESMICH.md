@@ -106,7 +106,7 @@ Online-Status auch aus Netzen hinter einem Router oder VPN-Tunnel (z. B. eines z
 in `quellen-geheim.php` (nur für den Webserver-Benutzer lesbar, im Browser nicht abrufbar) – nicht in
 netzplan.json. Bei einer Sicherung/einem Umzug diese Datei mitnehmen.
 SNMP v2c funktioniert ohne Zusatzprogramme. SNMP v3 braucht `snmpwalk` (net-snmp) auf dem Server.
-Neuen Quellentyp ergänzen: Feldbeschreibung in `SRC_TYPES` (js/85-einstellungen.js) + Abfragefunktion in `TYPEN` (tools/quellen_abfrage.py).
+Neuen Quellentyp ergänzen: Feldbeschreibung in `SRC_TYPES` (js/81-einst-quellen.js) + Abfragefunktion in `TYPEN` (tools/quellen_abfrage.py).
 
 Aufräumen: Unbekannte Geräte (nicht eingetragen), die länger als 30 Tage nicht mehr gesehen wurden,
 verschwinden aus der IP-Liste und aus `tools/seen.tsv`. Die Zahl der Tage stellst du unter ⚙ Scan & Geräte

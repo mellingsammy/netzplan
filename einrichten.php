@@ -123,7 +123,7 @@ function scan_status(): ?array {
 }
 /** Wo läuft der Netzplan? Für die Art des Geräts „Netzplan-Server“ im neuen Plan */
 function server_art(): string {
-    if (preg_match('#^/volume\d+/#', __DIR__) || is_file('/etc/synoinfo.conf')) return 'nas';
+    if (is_file('/etc/synoinfo.conf')) return 'nas';
     $env = (string)@file_get_contents('/proc/1/environ');
     if (is_file('/run/systemd/container') || str_contains($env, 'container=') || is_file('/.dockerenv')) return 'container';
     $dmi = strtolower((string)@file_get_contents('/sys/class/dmi/id/sys_vendor') . (string)@file_get_contents('/sys/class/dmi/id/product_name'));
@@ -328,7 +328,7 @@ if ($schritt === 'backup' && in_array($aktion, ['bk_speichern', 'bk_test'], true
     $ziel = rtrim(trim((string)($_POST['ziel'] ?? '')), '/');
     $neu = ['ziel' => $ziel, 'taeglich' => !empty($_POST['taeglich']), 'stunde' => max(0, min(23, (int)($_POST['stunde'] ?? 3))),
         'behalten' => max(1, min(365, (int)($_POST['behalten'] ?? 14))), 'geheim' => !empty($_POST['geheim'])];
-    if ($ziel !== '' && (!str_starts_with($ziel, '/') || str_contains($ziel, '..'))) $fehler = 'Bitte einen Ordner auf dem Server angeben, z. B. ' . (preg_match('#^/volume\d+/#', __DIR__) ? '/volume1/Backup/Netzplan' : '/var/backups/netzplan') . ' (kein Windows-Pfad wie N:\\).';
+    if ($ziel !== '' && (!str_starts_with($ziel, '/') || str_contains($ziel, '..'))) $fehler = 'Bitte einen Ordner auf dem Server angeben, z. B. ' . '/var/backups/netzplan' . ' (kein Windows-Pfad wie N:\\).';
     elseif ($ziel !== '' && (str_starts_with($ziel . '/', __DIR__ . '/') || str_starts_with($ziel . '/', dirname(__DIR__) . '/'))) $fehler = 'Der Zielordner darf nicht im Web-Ordner liegen – sonst wären die Sicherungen über den Browser abrufbar.';
     elseif ($neu['taeglich'] && $ziel === '') $fehler = 'Für die tägliche Sicherung bitte einen Zielordner angeben.';
     elseif ($aktion === 'bk_test' && $ziel === '') $fehler = 'Bitte zuerst einen Zielordner angeben.';
@@ -433,7 +433,6 @@ if ($schritt === 'konto') { header('Location: anmelden.php'); exit; }
 $t = np_csrf();
 $liste = array_keys(NP_SCHRITTE); $nr = (int)array_search($schritt, $liste, true);
 $weit = max($nr, (int)($ein['weit'] ?? 0));
-$synology = (bool)preg_match('#^/volume\d+/#', __DIR__);
 $skript = __DIR__ . '/tools/netzplan_scan.sh';
 $meldung = (string)($_SESSION['np_assi_ok'] ?? ''); unset($_SESSION['np_assi_ok']);
 if ($f2 = (string)($_SESSION['np_assi_fehler'] ?? '')) { $fehler = $fehler ?: $f2; unset($_SESSION['np_assi_fehler']); }
@@ -488,7 +487,7 @@ np_seite_anfang('Einrichtung', 'assi');
   <?php if ($nurSchutz && stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'nginx') !== false): ?>
   <details class="tipp" open><summary>Abschnitt für die nginx-Konfiguration</summary>
   <pre class="befehl">location ~ ^<?= $e(np_pfad()) ?>(daten|bilder|backups|tools|lib)/ { deny all; }
-location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberflaeche\.html|_[A-Za-z0-9-]+\.(php|html)|quellen-geheim\.php|quellen-rohdaten\.php)$ { deny all; }</pre>
+location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp|sql|db|alt)|oberflaeche\.html|_[A-Za-z0-9-]+\.(php|html)|quellen-geheim\.php|quellen-rohdaten\.php)$ { deny all; }</pre>
   Zusätzlich den Zugriff auf das eigene Netz beschränken (allow 192.168.1.0/24; deny all;).</details>
   <?php endif; ?>
   <form method="post"><input type="hidden" name="t" value="<?= $e($t) ?>">
@@ -695,10 +694,10 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
       <label for="bz" style="margin-top:0">Zielordner auf dem Server</label>
       <?php /* Vorschlag: was tools/backup.py (root) ermittelt hat, sonst eine Schätzung aus dem Ordner */
         $bkVor = (string)($bs['umgebung']['vorschlag'] ?? '');
-        if ($bkVor === '') $bkVor = $synology ? (preg_match('#^(/volume\d+)/#', __DIR__, $vm) ? $vm[1] : '/volume1') . '/Netzplan-Sicherung' : '/var/backups/netzplan'; ?>
+        if ($bkVor === '') $bkVor = '/var/backups/netzplan'; ?>
       <input id="bz" class="mono" type="text" name="ziel" value="<?= $e($bk['ziel']) ?>" placeholder="<?= $e($bkVor) ?>">
       <p class="sub klein" style="margin:6px 0 0">Vorschlag: <span class="mono"><?= $e($bkVor) ?></span> <button type="button" class="klein" id="bzvor" data-vor="<?= $e($bkVor) ?>">Übernehmen</button></p>
-      <p class="sub klein"><?= $synology ? 'Am besten ein freigegebener Ordner, z. B. „Backup“ – nicht im Web-Ordner. Fehlende Unterordner werden angelegt.' : 'Ein Ordner außerhalb des Web-Ordners – fehlende Ordner werden angelegt. In einem Proxmox-Container sichert ihn das Proxmox-Backup mit.' ?></p>
+      <p class="sub klein"><?= 'Ein Ordner außerhalb des Web-Ordners – fehlende Ordner werden angelegt. In einem Proxmox-Container sichert ihn das Proxmox-Backup mit.' ?></p>
       <div class="zeile mitte">
         <label class="check"><input type="checkbox" name="taeglich" value="1"<?= $bk['taeglich'] || $bk['ziel'] === '' ? ' checked' : '' ?>> Täglich um</label>
         <select name="stunde" style="width:auto"><?php for ($h = 0; $h < 24; $h++) echo '<option value="' . $h . '"' . ((int)$bk['stunde'] === $h ? ' selected' : '') . '>' . sprintf('%02d:00', $h) . '</option>'; ?></select>
