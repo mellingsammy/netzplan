@@ -1,9 +1,9 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Synology ist kein Installationsweg mehr: Anleitungen, Installationshilfe, Installer, Assistent und README zeigen nur noch Proxmox (am einfachsten) und Linux-Server – alles kürzer und übersichtlicher",
-    "Bestehende Synology-Installationen laufen weiter, bekommen aber keine eigenen Anleitungen mehr",
-    "Netzwerk-Scan-Anleitung: nur noch Cron, beim Proxmox-Skript schon erledigt"
+    "Einstellungen: jede Seite mit Reitern oben – es ist immer nur ein Abschnitt zu sehen (z. B. Scan & Geräte: Scan · Unbekannte Geräte · Datenquellen · Updates), Zahlen und Warnpunkte direkt am Reiter",
+    "Deutlich weniger Text: doppelte Einleitungen, Verweise und lange Erklärungen gestrichen, Anleitungen eingeklappt",
+    "Suche und alte Links öffnen direkt den richtigen Reiter"
   ]
 }

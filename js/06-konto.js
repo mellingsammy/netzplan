@@ -129,14 +129,14 @@ function meinKontoHTML(teil='konto'){ const T=teil==='anmeldung'?'Anmeldung':'Me
     <div class="warnbox">Du bist hier nur kurz per QR-Code angemeldet (längstens bis ${esc(new Date(KONTO.qr*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))} Uhr). Passwort, Passkeys, Code-Apps und Konten lassen sich so nicht ändern – dafür bitte richtig anmelden.</div>
     <div class="btns" style="margin:12px 0 0"><button data-ka="ab">Abmelden</button></div>${qrHTML}`;
   if(teil==='anmeldung') return anmeldungHTML(G,Q);
-  return `${sKopf('Mein Konto','Dein Name, deine Rechte und wohin Hinweise gehen.')}
+  return `${sKopf('Mein Konto','')}
     ${sKarte([sZeile('Name','',`<b>${esc(k.name)}</b>`,''),
       sZeile('Rechte','',k.admin?'Admin – alles':esc(['Ansehen',...(k.rechte||[]).map(r=>RECHTE_NAMEN[r]||r)].join(', ')),''),
       sZeile('E-Mail für Hinweise','z. B. bei Anmeldung von einem neuen Gerät',k.email?esc(k.email):'<span class="sub">keine</span>',`<button class="link" data-ka="email">${k.email?'Ändern':'Eintragen'}</button>`),
       sZeile('Passwort','','••••••••••••','<button class="link" data-ka="pw">Ändern</button>'),
       sZeile('Zuletzt angemeldet','',k.letzte_anmeldung?esc(new Date(k.letzte_anmeldung*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})):'—','')])}
     <div class="btns"><button data-ka="ab">Abmelden</button></div>
-    <p class="sub" style="font-size:12.5px">Passkeys, Code-Apps und angemeldete Geräte findest du unter <a href="#" data-setsec="anmeldung">Anmeldung</a>, hell oder dunkel unter <a href="#" data-setsec="look">Darstellung</a>.</p>`; }
+`; }
 const NP_MERKEN_TAGE_TXT='jeweils 30 Tage';
 /* Seite „Anmeldung“: Anmeldewege, angemeldete Geräte, letzte Anmeldungen – ruhige Listen, Details im Fenster */
 const ICO_USER='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/></svg>';
@@ -158,7 +158,7 @@ function anmeldungHTML(G,Q){
     ...Q.map(q=>sEintrag(`${esc(q.geraet)} <span class="tag">per QR-Code</span>${q.dieses?' <span class="tag okt">dieses Gerät</span>':''}`,`${KONTO.admin&&q.konto?esc(q.konto)+' · ':''}<span class="mono">${esc(q.ip)}</span> · bis ${esc(new Date(q.ende*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))} Uhr`,`<button class="link" data-qrab="${esc(q.id)}">Abmelden</button>`,ICO_QR))];
   const A=protZusammen((meinKonto.anmeldungen||[]).filter(x=>istAnmeldung(x.text))), AZ=anmAlle?A:A.slice(0,5);
   const anm=AZ.map(x=>sEintrag(protTitel(x),`${esc(x.geraet)} · <span class="mono">${esc(x.ip)}</span>${x.ueber?' · über die Firewall':''}`,`<span class="sub zzeit">${dZeit(x.zeit)}</span>`));
-  return `${sKopf('Anmeldung','Womit du dich anmeldest und wo du gerade angemeldet bist.')}
+  return `${sKopf('Anmeldung','')}
     ${!pkGeht?'<div class="infobox">Passkeys (Anmelden per Fingerabdruck, Gesicht oder PIN) gehen nur über die HTTPS-Adresse, z. B. https://netzplan.beispiel.de.</div>':''}
     ${sListe('Anmeldewege',plus,wege)}
     ${sListe('Angemeldete Geräte',G.length>1?'<button class="link" data-kgab="*">Alle abmelden</button>':'',ger,'Kein Gerät gemerkt – du meldest dich jedes Mal neu an.')}
@@ -234,7 +234,7 @@ const mailVersandOk=c=>!!(c.methode==='oauth2'?(c.google_verbunden&&c.oauth_clie
 const mailBereit=c=>c.aktiv&&mailVersandOk(c);
 const mailWarum=c=>c.methode==='oauth2'?(!c.oauth_client_id||!c.secret_gesetzt?'Erst Client-ID und Secret eintragen':'Erst „Mit Google verbinden“'):'Erst SMTP-Server, Benutzer und Passwort eintragen';
 function mailHTML(){
-  const H=sKopf('Benachrichtigungen','Eine Mail, wenn sich jemand von einem neuen Gerät anmeldet oder ein Konto nach Fehlversuchen gesperrt wird.');
+  const H=sKopf('Benachrichtigungen','Mails bei Anmeldung von einem neuen Gerät oder bei Sperren.');
   if(!mailCfg){ ladeMail(); return H+'<p class="sub">Wird geladen …</p>'; }
   if(mailCfg.fehler) return H+`<div class="errbox">${esc(mailCfg.fehler)}</div>`;
   const c=mailCfg, ja=b=>b?'<span class="tag okt">an</span>':'<span class="tag">aus</span>', g=c.methode==='oauth2';
@@ -329,7 +329,7 @@ function kontenHTML(){
   const L=kontenListe.konten;
   const rechteTxt=k=>k.admin?'<span class="tag okt">Admin</span>':(k.rechte.length?k.rechte.map(r=>`<span class="tag kind">${esc(RECHTE_NAMEN[r]||r)}</span>`).join(' '):'<span class="sub">nur ansehen</span>');
   const anm=k=>[k.passkeys?`${k.passkeys} Passkey${k.passkeys>1?'s':''}`:'kein Passkey',k.totp?`${k.totp} Code-App${k.totp>1?'s':''}`:'<span class="warnt">Code-App fehlt</span>',k.letzte_anmeldung?'zuletzt '+esc(agoTxt(k.letzte_anmeldung)):'noch nie angemeldet'].join(' · ');
-  let h=sKopf('Konten & Rechte','Wer den Netzplan öffnen darf und was er ändern darf.')+
+  let h=sKopf('Konten & Rechte','')+
     sListe('Konten','<button class="link" data-knew>＋ Konto</button>',L.map(k=>sEintrag(`${esc(k.name)}${k.id===KONTO.id?' <span class="sub">(du)</span>':''} ${rechteTxt(k)}${k.gesperrt?' <span class="tag warn">gesperrt</span>':''}${k.pw_aendern?' <span class="tag">muss Passwort ändern</span>':''}`,anm(k),`<button class="link" data-kedit="${esc(k.id)}">Bearbeiten</button>`,ICO_USER)))+
     sHilfe(`<ul class="steps"><li>Ansehen darf jedes Konto. Was es zusätzlich ändern darf, legst du unter „Bearbeiten“ fest; ein Admin darf alles.</li><li>Zum Anmelden braucht jedes Konto einen zweiten Faktor – Passkey oder Code-App. Die Code-App richtet die Person beim ersten Anmelden selbst ein.</li><li>Wer sich wann angemeldet hat, steht unter <a href="#" data-setsec="login">Protokolle → Anmeldungen</a>.</li></ul>`);
   return h; }

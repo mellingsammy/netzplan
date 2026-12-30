@@ -702,3 +702,12 @@ dialog.dlg{overflow-x:hidden}
 .setteil+.setteil{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
 h3.setabschnitt{font-size:15.5px;margin:0 0 2px;font-weight:650}
 .setteil .setintro{margin-top:2px}
+/* Einstellungen: Reiter je Seite */
+.settabs{display:flex;gap:2px;margin:2px 0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.settabs::-webkit-scrollbar{display:none}
+.settabs button{border:0;background:none;padding:9px 12px 10px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.settabs button:hover{color:var(--text)}
+.settabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.settabs .snum{font-size:11.5px;color:var(--muted);font-weight:400}
+.setteil>.setintro:first-child{margin-top:0}
+@media (max-width:760px){.settabs{margin-left:-4px;margin-right:-4px}.settabs button{padding:10px 11px}}

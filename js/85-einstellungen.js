@@ -179,7 +179,7 @@ function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf
   const letzte=l?(l.ok?`${esc(agoTxt(l.zeit))} · ${mb(l.groesse||0)} · ${l.anzahl||1} ${l.anzahl===1?'Version':'Versionen'} im Ziel`:`${esc(agoTxt(l.zeit))} – ${esc(l.fehler||'unbekannter Fehler')}`):'noch keine';
   const tst=t&&(!l||t.zeit>=l.zeit)&&(t.ziel===undefined||t.ziel===c.ziel)?(t.ok?`<div class="okbox">✓ Ziel getestet ${esc(agoTxt(t.zeit))}: erreichbar und beschreibbar.${t.hinweis?`<br><span class="warnt">${esc(t.hinweis)}</span>`:''}</div>`:`<div class="errbox">✗ Ziel-Test ${esc(agoTxt(t.zeit))}: ${esc(t.fehler)}</div>`):'';
   const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft in wenigen Sekunden (spätestens nach 10 Minuten). Die Seite aktualisiert sich von selbst.</div>`:'';
-  return sKopf('Sicherung','Jeden Tag automatisch in einen Ordner auf dem Server – auch wenn kein PC an ist.')+
+  return sKopf('Sicherung','')+
     (w&&!(l&&l.ok===false)?`<div class="warnbox">${esc(w)}</div>`:'')+(l&&l.ok===false?`<div class="errbox">Die letzte Sicherung ist fehlgeschlagen: ${esc(l.fehler||'unbekannter Fehler')}</div>`:'')+
     sKarte([sZeile('Status',l&&l.ok&&l.datei?`<span class="mono">${esc(l.datei)}</span>`:'',status,''),
       sZeile('Letzte Sicherung','',letzte,''),
@@ -262,11 +262,14 @@ const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung'],'Dein Konto
 /* frühere Seitennamen (Links, ?einst=…) → neue Seite; der Teil wird nach dem Öffnen angesprungen */
 const SET_ALT={daten:'daten',skript:'scan',verlauf:'protokolle',backup:'daten',export:'daten',anmeldung:'konto',general:'netzplan',look:'netzplan',
   sources:'scan',updates:'scan',unbekannt:'scan',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle'};
-let setTeilZiel=null, protTeil='log';
+let setTeilZiel=null; const setTeilWahl={};   // je Seite: welcher Reiter offen ist
+const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
+  updates:'Updates',konten:'Konten',zugriff:'Erreichbarkeit',backup:'Sicherung',export:'Export & Drucken',version:'Version & Update',install:'Anleitungen',log:'Änderungen',login:'Anmeldungen'};
+const teilVon=k=>{ const S=setGruppen()[0][1].find(x=>x[0]===k); if(!S) return null; const w=setTeilWahl[k]; return S[3].includes(w)?w:S[3][0]; };
 function setGruppen(){ const T=setTeile();
   return [['',SET_SEITEN.map(([k,t,ic,teile])=>[k,t,ic,teile.filter(x=>T[x])]).filter(x=>x[3].length)]]; }
 /* Ist dieser Teil gerade zu sehen? (für Nachladen: nur neu zeichnen, wenn er auf der offenen Seite steht) */
-function setZeigt(teil){ if(view!=='settings') return false; const S=SET_SEITEN.find(x=>x[0]===setSec); return !!S&&S[3].includes(teil)&&(setSec!=='protokolle'||protTeil===teil); }
+function setZeigt(teil){ return view==='settings'&&teilVon(setSec)===teil; }
 /* Bausteine */
 const sKopf=(t,s)=>`<button class="setzurueck" data-setliste>‹ Einstellungen</button><h2>${t}</h2>${s?`<p class="sub setintro">${s}</p>`:''}`;
 const sZeile=(l,sub,wert,akt)=>`<div class="zrow"><div class="zl">${l}${sub?`<small>${sub}</small>`:''}</div><div class="zv">${wert??''}</div>${akt?`<div class="za">${akt}</div>`:''}</div>`;
@@ -309,9 +312,7 @@ page.addEventListener('click',async e=>{
 let setListe=true;   // Handy: erst die Liste der Seiten, dann die Seite
 
 function settingsHTML(){
-  if(SET_ALT[setSec]&&!SET_SEITEN.some(x=>x[0]===setSec)){ setTeilZiel=setSec; if(setSec==='login'||setSec==='log') protTeil=setSec; setSec=SET_ALT[setSec]; }
-  else if(setSec==='daten'&&setTeilZiel==='daten') setTeilZiel=null;
-  if(setTeilZiel){ const z=setTeilZiel; setTeilZiel=null; setTimeout(()=>{ const el=page.querySelector(`[data-teilwrap="${z}"]`); if(el&&el.previousElementSibling&&el.previousElementSibling.classList.contains('setteil')) el.scrollIntoView({block:'start',behavior:'smooth'}); },30); }
+  if(SET_ALT[setSec]&&!SET_SEITEN.some(x=>x[0]===setSec)){ setTeilWahl[SET_ALT[setSec]]=setSec; setSec=SET_ALT[setSec]; }
   const G=setGruppen(), alle=G.flatMap(g=>g[1]);
   if(!alle.some(x=>x[0]===setSec)){ setSec=alle[0][0]; }
   const n=(k)=>{
@@ -323,22 +324,24 @@ function settingsHTML(){
   const suche=`<div class="setsuche"><input type="search" id="setSucheFeld" placeholder="Einstellungen durchsuchen …" aria-label="Einstellungen durchsuchen" autocomplete="off" value="${esc(setSucheText)}"></div>`;
   return `<div class="setwrap${setListe?' liste':''}"><nav class="setnav" aria-label="Einstellungen">${suche}<div class="setnavliste">${setSucheText.trim()?setSucheErgebnisse():nav}</div></nav><div class="setmain">${setSeite(setSec)}</div></div>`;
 }
-/* Eine Seite: Überschrift, dann ihre Teile mit Zwischenüberschrift */
-const teilAlsAbschnitt=(k,html)=>html.replace(/<button class="setzurueck" data-setliste>‹ Einstellungen<\/button>/,'')
-  .replace(/<h2>([\s\S]*?)<\/h2>/,`<h3 class="setabschnitt" data-teil="${k}">$1</h3>`);
+/* Eine Seite: Überschrift, Reiter für ihre Teile, darunter nur der gewählte Teil (ohne eigene Überschrift) */
+const teilOhneKopf=html=>html.replace(/<button class="setzurueck" data-setliste>‹ Einstellungen<\/button>/,'').replace(/<h2>[\s\S]*?<\/h2>/,'');
+function teilMarke(t){
+  if(t==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Läuft nicht"></span>';
+  if(t==='updates'){ const u=geraeteInfo().filter(x=>x.update===true).length; return u?` <span class="tag warn snum">${u}</span>`:''; }
+  if(t==='unbekannt'&&scan){ const n=unknownHosts().filter(e=>!e.on).length; return n?` <span class="snum">${n}</span>`:''; }
+  if(t==='sources'&&(data.meta.sources||[]).length) return ` <span class="snum">${data.meta.sources.length}</span>`;
+  if(t==='backup'&&backupWarnung()) return ' <span class="sdot err" title="Achtung"></span>';
+  return ''; }
 function setSeite(k){
   const G=setGruppen()[0][1], S=G.find(x=>x[0]===k)||G[0]; if(!S) return '';
-  const [sk,titel,,teile]=S, info=(SET_SEITEN.find(x=>x[0]===sk)||[])[4]||'';
+  const [sk,titel,,teile]=S;
   if(teile.length===1) return teilHTML(teile[0]);
-  if(sk==='protokolle'){ if(!teile.includes(protTeil)) protTeil=teile[0];
-    const seg=(v,n)=>`<button data-protteil="${v}" class="${protTeil===v?'on':''}" aria-pressed="${protTeil===v}">${n}</button>`;
-    return sKopf(titel,'Was am Netzplan geändert wurde und wer sich wann angemeldet hat.')+`<div class="seg" style="margin:0 0 6px">${seg('log','Änderungen am Plan')}${seg('login','Anmeldungen')}</div>`+teilAlsAbschnitt(protTeil,teilHTML(protTeil)); }
-  const einklappen=(t,h)=>{ if(t!=='install') return h;   // lange Anleitungen: eingeklappt, die Suche klappt sie bei einem Treffer auf
-    const m=h.match(/^([\s\S]*?<\/h3>(?:\s*<p class="sub setintro">[\s\S]*?<\/p>)?)([\s\S]*)$/); return m?m[1]+sMehr('Anleitungen anzeigen',m[2]):h; };
-  const ohneDoppel=h=>h.replace(new RegExp(`<h3 class="setabschnitt"([^>]*)>${titel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}</h3>(\\s*<p class="sub setintro">[\\s\\S]*?</p>)?`),'<span class="setabschnitt"$1 hidden></span>');   // Teil heißt wie die Seite: Überschrift nicht doppelt
-  return sKopf(titel,info)+teile.map(t=>`<section class="setteil" data-teilwrap="${t}">${ohneDoppel(einklappen(t,teilAlsAbschnitt(t,teilHTML(t))))}</section>`).join('');
+  const w=teilVon(sk);
+  const reiter=`<div class="settabs" role="tablist">${teile.map(t=>`<button role="tab" data-setteil="${t}" class="${t===w?'on':''}" aria-selected="${t===w}">${esc(TEIL_NAMEN[t]||t)}${teilMarke(t)}</button>`).join('')}</div>`;
+  return sKopf(titel,'')+reiter+`<div class="setteil" data-teilwrap="${w}">${teilOhneKopf(teilHTML(w))}</div>`;
 }
-page.addEventListener('click',e=>{ const b=e.target.closest('[data-protteil]'); if(!b) return; protTeil=b.dataset.protteil; renderPage(); });
+page.addEventListener('click',e=>{ const b=e.target.closest('[data-setteil]'); if(!b||b.closest('.settreffer')) return; setTeilWahl[setSec]=b.dataset.setteil; renderPage(); });
 function teilHTML(k){
   if(k==='konto') return meinKontoHTML('konto');
   if(k==='anmeldung') return meinKontoHTML('anmeldung');
@@ -346,31 +349,31 @@ function teilHTML(k){
   if(k==='login') return loginHTML();
   if(k==='mail') return mailHTML();
   if(k==='zugriff') return zugriffSeiteHTML();
-  if(k==='look') return sKopf('Darstellung','Farbe und Logo gelten für alle, hell oder dunkel nur für dieses Gerät.')+lookHTML();
+  if(k==='look') return sKopf('Darstellung','Hell oder dunkel gilt nur für dieses Gerät.')+lookHTML();
   if(k==='general')
-    return sKopf('Allgemein','Name des Netzplans und des Standorts.')+sKarte([
+    return sKopf('Allgemein','')+sKarte([
       sZeile('Titel','oben links, im Browser-Tab und in Mails',`<b>${esc(data.meta.title||'Netzplan')}</b>`,sKnopf('data-gx="title"')),
       sZeile('Hauptstandort','Name des Standorts im Plan',esc(data.meta.homeName||'Zuhause'),sKnopf('data-gx="home"'))]);
   if(k==='unbekannt'){ const fd=forgetDays();
-    return sKopf('Unbekannte Geräte','Geräte aus dem Scan, die nicht im Plan eingetragen sind.')+sKarte([
+    return sKopf('Unbekannte Geräte','Aus dem Scan, nicht im Plan eingetragen.')+sKarte([
       sZeile('Automatisch vergessen','nach so vielen Tagen offline',fd?`nach ${fd} Tagen`:'nie',can('einstellungen')?sKnopf('data-gx="forget"'):''),
       sZeile('Jetzt aufräumen','alle unbekannten Geräte entfernen, die gerade offline sind – übrig bleibt, was jetzt online ist',
         (()=>{const n=unknownHosts().filter(e=>!e.on).length; return n?`${n} offline`:'nichts aufzuräumen';})()+(data.meta.forgetBefore?` · zuletzt ${esc(agoTxt(+data.meta.forgetBefore))}`:''),
         can('einstellungen')?`<button data-gx="aufraeumen"${scan&&unknownHosts().some(e=>!e.on)?'':' disabled'}>Aufräumen</button>`:'')]); }
   if(k==='sources'){ const S=data.meta.sources||[];
-    return sKopf('Datenquellen','Router und Controller liefern Namen, MAC-Adressen und Online-Status – auch von Geräten, die der Server selbst nicht sieht.')+
+    return sKopf('Datenquellen','')+
       sListe('Angebunden','<button class="link" data-srcadd="fritzbox">＋ Datenquelle</button>',S.map(srcCard),'Noch keine. Mit „＋ Datenquelle“ legst du eine FRITZ!Box, einen UniFi-Server oder ein SNMP-Gerät an.'); }
   if(k==='updates') return updatesHTML();
   if(k==='scan') return scanSeiteHTML();
   if(k==='backup') return backupHTML();
   if(k==='export'){ const imp=can('bearbeiten')&&can('einstellungen');
-    return sKopf('Export & Drucken','Den Plan als Datei herunterladen oder ausdrucken.')+sKarte([
+    return sKopf('Export & Drucken','')+sKarte([
       sZeile('Daten exportieren','Geräte, Verbindungen, Netze und Einstellungen als JSON-Datei – ohne Passwörter','',sKnopf('data-act3="export"','Exportieren','')),
       imp?sZeile('Daten importieren','eine solche Datei einspielen – ersetzt die aktuellen Daten (vorher wird gefragt)','',sKnopf('data-act3="import"','Importieren …','')):'',
       sZeile('Drucken / PDF','Plan, IP-Liste und Geräte auf Papier oder als PDF','',sKnopf('data-act3="print"','Drucken','')) ])+
       `<p class="sub" style="font-size:12.5px">Für einen kompletten Umzug mit Konten und Bildern nimm lieber „Sicherung herunterladen“ unter <a href="#" data-setsec="backup">Sicherung</a>.</p>`; }
   if(k==='install') return installHTML();
-  if(k==='version') return sKopf('Version & Update','Welche Version läuft, und wie du den Netzplan aktualisierst oder auf einen anderen Server bringst.')+sKarte([
+  if(k==='version') return sKopf('Version & Update','')+sKarte([
       sZeile('Installiert','',`<b>Version ${esc(KONTO.version||'?')}</b>`,''),
       sZeile('Neue Version',updSuche&&updSuche.ok&&updSuche.vergleich>0&&updSuche.neu.aenderungen.length?esc(updSuche.neu.aenderungen.slice(0,3).join(' · ')):'von github.com/mellingsammy/netzplan',
         !updSuche?'<span class="sub">noch nicht gesucht</span>':updSuche.laeuft?'<span class="sub">wird gesucht …</span>':!updSuche.ok?`<span class="warnt">${esc(updSuche.error)}</span>`:updSuche.vergleich>0?`${sTag(false,'Version '+esc(updSuche.neu.version)+' verfügbar')}`:sTag(true,'aktuell'),
@@ -382,13 +385,13 @@ function teilHTML(k){
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
       KONTO.admin?sZeile('Update aus Datei','ohne Internet: die Installationshilfe oder eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
       KONTO.admin?sZeile('Installationshilfe herunterladen','die laufende Version als eine Datei zum Doppelklicken – für eine neue Installation oder ein Update aus Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+serverKarteHTML()+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
-  return sKopf('Änderungen','Alle Änderungen am Netzplan, neueste oben.')+logHTML();
+  return sKopf('Änderungen','')+logHTML();
 }
 function updatesHTML(){
   const L=geraeteInfo().slice().sort((a,b)=>(b.update===true)-(a.update===true)||(a.art==='controller')-(b.art==='controller')||String(a.name).localeCompare(String(b.name),'de'));
   const planDev=x=>data.devices.find(d=>ifacesOf(d).some(i=>x.mac&&nmac(i.mac)===x.mac))||data.devices.find(d=>ifacesOf(d).some(i=>x.ip&&i.ip===x.ip));
   const n=L.filter(x=>x.update===true).length;
-  return sKopf('Geräte & Updates',`Modell, Firmware und Updates der Geräte, die deine Datenquellen kennen. Stand: ${scan?esc(agoTxt(scan.zeit)):'noch kein Scan'}.`)+
+  return sKopf('Geräte & Updates',`Stand: ${scan?esc(agoTxt(scan.zeit)):'noch kein Scan'}`)+
     (!L.length?`<div class="setcard sub">Noch keine Angaben. Sie kommen von den <a href="#" data-setsec="sources">Datenquellen</a> (FRITZ!Box, UniFi, SNMP) beim nächsten Scan-Lauf.</div>`:
     `${n?`<div class="warnbox"><b>${n}</b> ${n>1?'Updates stehen':'Update steht'} bereit.</div>`:'<div class="okbox">✓ Alles auf dem neuesten Stand, soweit die Quellen es melden.</div>'}
     <div class="tblwrap"><table class="iptbl" data-sortkey="upd"><thead><tr><th>Gerät</th><th>Modell</th><th>Firmware</th><th>Update</th><th>Läuft seit</th><th>Quelle</th></tr></thead><tbody>${L.map(x=>{const pd=planDev(x);
@@ -397,7 +400,7 @@ function updatesHTML(){
 function zugriffSeiteHTML(){
   const ids=Array.isArray(data.meta.editNets)?data.meta.editNets:[data.nets[0]&&data.nets[0].id];
   const erlaubt=data.nets.filter(nn=>ids.includes(nn.id));
-  let h=sKopf('Erreichbarkeit','Wer den Netzplan überhaupt öffnen kann – und aus welchen Netzen geändert werden darf. Aus dem Internet ist er nie erreichbar.');
+  let h=sKopf('Erreichbarkeit','Aus dem Internet ist der Netzplan nie erreichbar.');
   if(KONTO.admin&&!KONTO.qr){
     if(!zugriffCfg){ ladeZugriff(); h+=sKarte([sZeile('Erreichbar aus','','<span class="sub">wird geladen …</span>','')],'Wer den Netzplan öffnen kann'); }
     else if(zugriffCfg.fehler) h+=`<div class="errbox">${esc(zugriffCfg.fehler)}</div>`;
@@ -413,14 +416,14 @@ function scanSeiteHTML(){
   const alt=scan?Date.now()/1000-scan.zeit:Infinity, laeuft=scan&&alt<=1800;
   const stat=!scan?`<div class="errbox"><b>Der Scan läuft noch nicht.</b> Ohne das Skript auf dem Server gibt es keinen Online-Status, keine Datenquellen und keine Sicherung. Der Plan selbst funktioniert trotzdem.</div>`
     :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle ${scanAbstand()} Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
-  let h=sKopf('Netzwerk-Scan',`Ein Skript auf dem Server prüft alle ${scanAbstand()} Minuten, welche Geräte online sind, fragt die Datenquellen ab und macht die Sicherung. Mit „Jetzt scannen“ läuft es sofort.`)+stat;
+  let h=sKopf('Netzwerk-Scan','')+stat;
   if(scan) h+=sKarte([sZeile('Status','',laeuft?sTag(true,'✓ läuft'):sTag(false,'läuft nicht'),scanKnopf()),
     sZeile('Wie oft',scan.abstand_einstellbar?'auf diesem Server einstellbar':'auf diesem Server fest (Cron)',`alle ${scanAbstand()} Minuten`,scan.abstand_einstellbar&&can('einstellungen')?sKnopf('data-scanabst'):''),
     sZeile('Letzter Lauf','',`${esc(agoTxt(scan.zeit))}${scan.dauer!=null?` <span class="sub">· dauerte ${scan.dauer} s</span>`:''}`,''),
     sZeile('Geräte online','',String(scan.online.length),''),
     sZeile('Gescannte Netze','welche, stellst du unter Netze ein',esc((scan.netze||[scan.subnetz+'.0/24']).join(', ')),`<a href="#" class="link" data-goview="nets">Netze</a>`),
     scan.python===false?sZeile('Python 3','','<span class="warnt">fehlt auf dem Server – ohne Python keine Datenquellen, keine Namen, keine Sicherung</span>',''):''] );
-  if(can('einstellungen')) h+=sMehr(laeuft?'Anleitung zum Einrichten (läuft schon)':'So richtest du den Scan ein',skriptAnleitungHTML(),!laeuft);
+  if(can('einstellungen')) h+=sMehr(laeuft?'Anleitung zum Einrichten (läuft schon)':'So richtest du den Scan ein',skriptAnleitungHTML(),false);
   return h; }
 let loginFilter='anm';
 function loginHTML(){
@@ -428,7 +431,7 @@ function loginHTML(){
   if(protokoll.fehler) return sKopf('Anmeldungen')+`<div class="errbox">${esc(protokoll.fehler)}</div>`;
   const alle=protZusammen(protokoll.eintraege), E=alle.filter(x=>loginFilter==='alle'||(loginFilter==='anm')===istAnmeldung(x.text)).slice(0,150);
   const seg=(v,n)=>`<button data-lf="${v}" class="${loginFilter===v?'on':''}" aria-pressed="${loginFilter===v}">${n}</button>`;
-  let h=sKopf('Anmeldungen','Wer sich wann angemeldet hat – und wer an Konten und Zugängen etwas geändert hat.');
+  let h=sKopf('Anmeldungen','');
   if(protokoll.gesperrt.length) h+=`<div class="warnbox zwarn"><span>Gesperrt nach zu vielen Fehlversuchen: ${protokoll.gesperrt.map(g=>esc(g.was.replace(/^ip:/,'IP ').replace(/^konto:/,'Konto '))+' bis '+esc(new Date(g.bis*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))+' Uhr').join(', ')}</span><button data-kentsperren>Sperren aufheben</button></div>`;
   h+=`<div class="seg" style="margin:0 0 4px">${seg('anm','Anmeldungen')}${seg('aend','Änderungen')}${seg('alle','Alle')}</div>`;
   h+=sListe(loginFilter==='anm'?'Anmeldungen':loginFilter==='aend'?'Änderungen an Konten und Zugängen':'Alle Einträge',`<span class="sub" style="font-size:12.5px">${E.length}</span>`,
