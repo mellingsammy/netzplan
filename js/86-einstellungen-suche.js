@@ -6,21 +6,22 @@ let setSucheText='', setIndex=null;
 const SET_SYNONYME={konto:'passwort passkey zwei faktor totp code app profil name',anmeldung:'passwort passkey angemeldet bleiben geräte totp',
   konten:'benutzer nutzer rechte familie admin',zugriff:'erreichbar netze vpn https domain zugang außen sperre',mail:'e-mail smtp gmail google benachrichtigung',
   scan:'skript cron aufgabenplaner ping zeitplan',backup:'backup sicherung wiederherstellen restore uhrzeit täglich ordner',version:'update aktualisieren github neustart herunterfahren server uhrzeit automatisch installationshilfe',
-  install:'installieren proxmox synology linux umzug anleitung container vm',look:'farbe logo dunkel hell theme design',general:'titel name vergessen aufräumen offline unbekannt',
+  install:'installieren proxmox synology linux umzug anleitung container vm',look:'farbe logo dunkel hell theme design',general:'titel name standort',unbekannt:'vergessen aufräumen offline unbekannt löschen',
   sources:'fritzbox unifi snmp router controller quelle',updates:'firmware modell geräte update',export:'drucken pdf csv bild export',log:'verlauf protokoll änderungen',login:'anmeldeprotokoll fehlversuche'};
 const sNorm=t=>String(t||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
 function setIndexBauen(){
   const L=[], div=document.createElement('div');
-  for(const [gruppe,seiten] of setGruppen()) for(const [k,titel] of seiten){
-    L.push({k,seite:titel,titel,sub:gruppe,text:sNorm(titel+' '+gruppe+' '+(SET_SYNONYME[k]||'')),gewicht:3});
+  for(const [,seiten] of setGruppen()) for(const [k,titel,,teile] of seiten){
+    const info=(SET_SEITEN.find(x=>x[0]===k)||[])[4]||'';
+    L.push({k,seite:titel,titel,sub:info,text:sNorm(titel+' '+info+' '+(teile||[k]).map(t=>SET_SYNONYME[t]||'').join(' ')),gewicht:3});
     let html=''; try{ html=setSeite(k); }catch{ continue; }
     div.innerHTML=html; div.querySelectorAll('.setzurueck,script,style').forEach(x=>x.remove());
     L[L.length-1].text+=' '+sNorm(div.textContent);   // ganze Seite: jedes Wort darauf findet wenigstens die Seite
     const gesehen=new Set();
-    div.querySelectorAll('.zrow .zl, .zkopf b, h3, h4, summary, .setcard>b, label.chk, .anl li>b, li>b').forEach(el=>{
+    div.querySelectorAll('.zrow .zl, .zkopf b, h3:not(.setabschnitt), h3.setabschnitt, h4, summary, .setcard>b, label.chk, .anl li>b, li>b').forEach(el=>{
       let t=el.cloneNode(true), sm=t.querySelector('small'); const sub=sm?sm.textContent.trim():''; if(sm) sm.remove();
       const ti=t.textContent.replace(/\s+/g,' ').trim(); if(!ti||ti.length>90||gesehen.has(ti)) return; gesehen.add(ti);
-      L.push({k,seite:titel,titel:ti,sub,text:sNorm(ti+' '+sub),gewicht:el.matches('.zrow .zl')?2:1}); });
+      L.push({k,seite:titel,titel:ti,sub,text:sNorm(ti+' '+sub),gewicht:el.matches('.zrow .zl')?2:1,anl:!!el.closest('details')}); });
   }
   return L;
 }
@@ -28,7 +29,7 @@ function setSucheErgebnisse(){
   if(!setIndex) setIndex=setIndexBauen();
   const w=sNorm(setSucheText).split(' ').filter(Boolean);
   const T=setIndex.filter(x=>w.every(v=>x.text.includes(v)))
-    .map(x=>{ const t=sNorm(x.titel); return {...x,p:(x.k==='install'&&x.titel!==x.seite?-15:0)+x.gewicht*5+(w.every(v=>t.includes(v))?30:0)+(t.startsWith(w[0])?8:0)+(x.titel!==x.seite&&w.every(v=>sNorm(x.titel+' '+x.sub).includes(v))?12:0)}; })
+    .map(x=>{ const t=sNorm(x.titel); return {...x,p:(x.anl?-40:0)+x.gewicht*5+(w.every(v=>t.includes(v))?30:0)+(t.startsWith(w[0])?8:0)+(x.titel!==x.seite&&w.every(v=>sNorm(x.titel+' '+x.sub).includes(v))?12:0)}; })
     .sort((a,b)=>b.p-a.p).slice(0,30);
   if(!T.length) return `<div class="setkeine">Nichts gefunden für „${esc(setSucheText.trim())}“.</div>`;
   return `<div class="sgruppe">${T.length===30?'Die ersten 30 Treffer':T.length+' Treffer'}</div>`+T.map((x,i)=>`<button class="settreffer${i===0?' erst':''}" data-setsec="${esc(x.k)}" data-setfind="${esc(x.titel===x.seite?'':x.titel)}">

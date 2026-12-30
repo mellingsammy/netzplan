@@ -1,7 +1,7 @@
 /* Netzplan – Einstellungen: Allgemein, Datenquellen, Updates, Verlauf */
 "use strict";
 /* ---------- Einstellungen: Allgemein · Datenquellen · Verlauf ---------- */
-let setSec='general', secretIds=null;
+let setSec='netzplan', secretIds=null;
 async function loadSecretIds(){ try{const r=await fetch('save.php?action=secretlist',{method:'POST'}); const j=await r.json(); if(j.ok){secretIds=new Set(j.ids); if(view==='settings') renderPage();}}catch{} }
 async function setSecret(id,pw){
   try{const r=await fetch('save.php?action=secret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,password:pw||''})});
@@ -40,7 +40,7 @@ async function srcErrDialog(id){ const q=(data.meta.sources||[]).find(x=>x.id===
     ${st.technisch?`<details class="more"><summary>Technische Meldung</summary><div class="mono sub" style="white-space:pre-wrap;word-break:break-all;font-size:12px;padding:6px 0">${esc(st.technisch)}</div></details>`:''}
     <p class="sub" style="font-size:12px;margin:8px 0 0">Die Quelle wird bei jedem Lauf des Skripts (alle 10 Minuten) neu abgefragt.</p>`;
   const v=await uiDialog({title:'Fehler bei der Datenquelle',html,wide:true,ok:q?'Datenquelle bearbeiten':'Schließen',cancel:q?'Schließen':false});
-  if(v&&q){ if(view!=='settings'||setSec!=='sources'){view='settings'; setSec='sources'; renderAll();} openSrcDialog(q.type||'fritzbox',q); } }
+  if(v&&q){ if(!setZeigt('sources')){view='settings'; setSec='sources'; renderAll();} openSrcDialog(q.type||'fritzbox',q); } }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-srcerr]'); if(b){ e.preventDefault(); e.stopPropagation(); srcErrDialog(b.dataset.srcerr); return; }
   const d=e.target.closest('[data-errdev]'); if(d){ e.preventDefault(); const dlg=d.closest('dialog'); if(dlg) dlg.querySelector('[data-x]')?.click()||dlg.close(); if(view==='settings'){view='topo'; renderAll();} select({t:'dev',id:d.dataset.errdev}); } },true);
 /* Datenquellen-Typen: jeder Typ beschreibt seine Felder selbst – Fenster, Prüfung und Karte richten sich danach.
@@ -235,7 +235,6 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bk]'); 
     bkPending={art,zeit:Date.now()}; toast(art==='test'?'Test angefordert':'Sicherung angefordert'); renderPage(); }
   catch(err){ toast('Anfordern ging nicht: '+err.message,true); } });
 /* ---------- Einstellungen: Aufbau (Gruppen im Menü, jede Seite gleich: Überschrift, eine Zeile Erklärung, Karten mit Zeilen „Was | Wert | Ändern“) ---------- */
-const SET_ALT={daten:'backup',skript:'scan',verlauf:'log'};   // alte Seitennamen (Links, ?einst=…)
 const SICO={inst:'<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/>',lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
   adj:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',pal:'<path d="M12 4a8 8 0 100 16c1.2 0 1.6-.9 1.2-1.8-.5-1 .2-2.2 1.3-2.2H17a3 3 0 003-3c0-5-3.6-9-8-9z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="11" r="1"/>',
   plug:'<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0V8zM12 16v5"/>',upd:'<path d="M20 12a8 8 0 11-2.3-5.6M20 4v4h-4"/>',users:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.6c2.3.2 3.8 1.6 4.5 4.4"/>',
@@ -244,14 +243,30 @@ const SICO={inst:'<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8
   exp:'<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M12 11v6M9 14l3 3 3-3"/>',pkg:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
   hist:'<path d="M4 12a8 8 0 102.3-5.6M4 4v4h4M12 8v4l3 2"/>',login:'<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l4-4-4-4M14 12H4"/>'};
 const sIco=k=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SICO[k]||''}</svg>`;
-function setGruppen(){
+/* Seiten der Einstellungen. Jede Seite besteht aus Teilen (den früheren Einzelseiten); ein Teil erscheint nur, wenn das
+   Konto ihn sehen darf, eine Seite nur, wenn mindestens ein Teil übrig bleibt. */
+function setTeile(){
   const qr=!!KONTO.qr;
-  const G=[['Persönlich',[['konto','Mein Konto','user'],['anmeldung','Anmeldung','lock',!qr]]],
-    ['Netzplan',[['general','Allgemein','adj',can('einstellungen')],['look','Darstellung','pal'],['sources','Datenquellen','plug',can('einstellungen')],['updates','Geräte & Updates','upd']]],
-    ['Zugriff',[['konten','Konten & Rechte','users',can('admin')&&!qr],['zugriff','Erreichbarkeit','globe',can('einstellungen')],['mail','Benachrichtigungen','bell',can('admin')&&!qr]]],
-    ['Server & Daten',[['scan','Netzwerk-Scan','radar'],['backup','Sicherung','db',can('backup')],['export','Export & Drucken','exp'],['install','Installation','inst'],['version','Version & Update','pkg',(KONTO.admin||can('update'))&&!qr]]],
-    ['Protokolle',[['log','Änderungen','hist'],['login','Anmeldungen','login',can('admin')&&!qr]]]];
-  return G.map(([n,L])=>[n,L.filter(x=>x[3]!==false)]).filter(g=>g[1].length); }
+  return {konto:true, anmeldung:!qr, general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
+    konten:can('admin')&&!qr, zugriff:can('einstellungen'), mail:can('admin')&&!qr, backup:can('backup'), export:true,
+    version:(KONTO.admin||can('update'))&&!qr, install:true, log:true, login:can('admin')&&!qr};
+}
+const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung'],'Dein Konto, Passwort, Passkeys, Code-App und angemeldete Geräte.'],
+  ['netzplan','Netzplan','pal',['general','look'],'Name, Standort, Farbe und Logo.'],
+  ['scan','Scan & Geräte','radar',['scan','unbekannt','sources','updates'],'Netzwerk-Scan, Datenquellen, unbekannte Geräte und Geräte-Updates.'],
+  ['zugang','Konten & Zugriff','users',['konten','zugriff'],'Wer den Netzplan benutzen darf und von wo aus er erreichbar ist.'],
+  ['mail','Benachrichtigungen','bell',['mail'],''],
+  ['daten','Sicherung & Export','db',['backup','export'],'Sicherungen, Wiederherstellen, Export und Drucken.'],
+  ['system','System','pkg',['version','install'],'Version, Updates, Neustart und Anleitungen.'],
+  ['protokolle','Protokolle','hist',['log','login'],'']];
+/* frühere Seitennamen (Links, ?einst=…) → neue Seite; der Teil wird nach dem Öffnen angesprungen */
+const SET_ALT={daten:'daten',skript:'scan',verlauf:'protokolle',backup:'daten',export:'daten',anmeldung:'konto',general:'netzplan',look:'netzplan',
+  sources:'scan',updates:'scan',unbekannt:'scan',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle'};
+let setTeilZiel=null, protTeil='log';
+function setGruppen(){ const T=setTeile();
+  return [['',SET_SEITEN.map(([k,t,ic,teile])=>[k,t,ic,teile.filter(x=>T[x])]).filter(x=>x[3].length)]]; }
+/* Ist dieser Teil gerade zu sehen? (für Nachladen: nur neu zeichnen, wenn er auf der offenen Seite steht) */
+function setZeigt(teil){ if(view!=='settings') return false; const S=SET_SEITEN.find(x=>x[0]===setSec); return !!S&&S[3].includes(teil)&&(setSec!=='protokolle'||protTeil===teil); }
 /* Bausteine */
 const sKopf=(t,s)=>`<button class="setzurueck" data-setliste>‹ Einstellungen</button><h2>${t}</h2>${s?`<p class="sub setintro">${s}</p>`:''}`;
 const sZeile=(l,sub,wert,akt)=>`<div class="zrow"><div class="zl">${l}${sub?`<small>${sub}</small>`:''}</div><div class="zv">${wert??''}</div>${akt?`<div class="za">${akt}</div>`:''}</div>`;
@@ -273,7 +288,7 @@ function protZusammen(L){ const out=[]; const neu=[];
   return out.sort((a,b)=>b.zeit-a.zeit); }
 const protTitel=x=>`${x.ok?'':'<span class="tag warn">✗</span> '}${esc((x.text||'').charAt(0).toUpperCase()+(x.text||'').slice(1))}${x.neu?' <span class="tag">neues Gerät</span>':''}`;
 let updSuche=null, autoUpd=null, autoUpdLaedt=false;
-async function ladeAutoUpd(){ if(autoUpdLaedt) return; autoUpdLaedt=true; try{ const r=await fetch('paket.php?auto',{credentials:'same-origin'}); const j=await r.json(); if(j.ok) autoUpd=j; }catch{} autoUpdLaedt=false; if(view==='settings'&&setSec==='version'&&autoUpd) renderPage(); }
+async function ladeAutoUpd(){ if(autoUpdLaedt) return; autoUpdLaedt=true; try{ const r=await fetch('paket.php?auto',{credentials:'same-origin'}); const j=await r.json(); if(j.ok) autoUpd=j; }catch{} autoUpdLaedt=false; if(setZeigt('version')&&autoUpd) renderPage(); }
 page.addEventListener('click',async e=>{ if(!e.target.closest('[data-updauto]')||!autoUpd) return; const c=autoUpd.cfg;
   const v=await uiDialog({title:'Automatisch aktualisieren',text:'Neue Versionen von github.com/mellingsammy/netzplan werden einmal am Tag zur gewählten Uhrzeit eingespielt – das Server-Skript (Netzwerk-Scan) erledigt das, auch wenn niemand den Netzplan offen hat. Das bisherige Programm wird vorher gesichert, deine Daten bleiben unberührt.',
     html:`<label style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">Uhrzeit</label><select name="stunde" style="width:auto">${Array.from({length:24},(_,h)=>`<option value="${h}"${+c.stunde===h?' selected':''}>${String(h).padStart(2,'0')}:00 Uhr</option>`).join('')}</select>`,
@@ -294,19 +309,37 @@ page.addEventListener('click',async e=>{
 let setListe=true;   // Handy: erst die Liste der Seiten, dann die Seite
 
 function settingsHTML(){
-  if(SET_ALT[setSec]) setSec=SET_ALT[setSec];
+  if(SET_ALT[setSec]&&!SET_SEITEN.some(x=>x[0]===setSec)){ setTeilZiel=setSec; if(setSec==='login'||setSec==='log') protTeil=setSec; setSec=SET_ALT[setSec]; }
+  else if(setSec==='daten'&&setTeilZiel==='daten') setTeilZiel=null;
+  if(setTeilZiel){ const z=setTeilZiel; setTeilZiel=null; setTimeout(()=>{ const el=page.querySelector(`[data-teilwrap="${z}"]`); if(el&&el.previousElementSibling&&el.previousElementSibling.classList.contains('setteil')) el.scrollIntoView({block:'start',behavior:'smooth'}); },30); }
   const G=setGruppen(), alle=G.flatMap(g=>g[1]);
   if(!alle.some(x=>x[0]===setSec)){ setSec=alle[0][0]; }
-  const n=(k)=>{ if(k==='sources'&&(data.meta.sources||[]).length) return ` <span class="snum">${data.meta.sources.length}</span>`;
-    if(k==='updates'){ const u=geraeteInfo().filter(x=>x.update===true).length; return u?` <span class="tag warn snum">${u}</span>`:''; }
-    if(k==='backup'&&backupWarnung()) return ' <span class="sdot err" title="Achtung"></span>';
-    if(k==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Läuft nicht"></span>';
+  const n=(k)=>{
+    if(k==='scan'&&(!scan||Date.now()/1000-scan.zeit>1800)) return ' <span class="sdot err" title="Scan läuft nicht"></span>';
+    if(k==='scan'){ const u=geraeteInfo().filter(x=>x.update===true).length; if(u) return ` <span class="tag warn snum" title="Geräte mit Update">${u}</span>`; }
+    if(k==='daten'&&can('backup')&&backupWarnung()) return ' <span class="sdot err" title="Sicherung: Achtung"></span>';
     return ''; };
-  const nav=G.map(([gn,L])=>`<div class="sgruppe">${esc(gn)}</div>${L.map(([k,t,ic])=>`<button data-setsec="${k}" class="${setSec===k?'on':''}">${sIco(ic)}<span>${esc(t)}</span>${n(k)}</button>`).join('')}`).join('');
+  const nav=G.map(([gn,L])=>`${gn?`<div class="sgruppe">${esc(gn)}</div>`:''}${L.map(([k,t,ic])=>`<button data-setsec="${k}" class="${setSec===k?'on':''}">${sIco(ic)}<span>${esc(t)}</span>${n(k)}</button>`).join('')}`).join('');
   const suche=`<div class="setsuche"><input type="search" id="setSucheFeld" placeholder="Einstellungen durchsuchen …" aria-label="Einstellungen durchsuchen" autocomplete="off" value="${esc(setSucheText)}"></div>`;
   return `<div class="setwrap${setListe?' liste':''}"><nav class="setnav" aria-label="Einstellungen">${suche}<div class="setnavliste">${setSucheText.trim()?setSucheErgebnisse():nav}</div></nav><div class="setmain">${setSeite(setSec)}</div></div>`;
 }
+/* Eine Seite: Überschrift, dann ihre Teile mit Zwischenüberschrift */
+const teilAlsAbschnitt=(k,html)=>html.replace(/<button class="setzurueck" data-setliste>‹ Einstellungen<\/button>/,'')
+  .replace(/<h2>([\s\S]*?)<\/h2>/,`<h3 class="setabschnitt" data-teil="${k}">$1</h3>`);
 function setSeite(k){
+  const G=setGruppen()[0][1], S=G.find(x=>x[0]===k)||G[0]; if(!S) return '';
+  const [sk,titel,,teile]=S, info=(SET_SEITEN.find(x=>x[0]===sk)||[])[4]||'';
+  if(teile.length===1) return teilHTML(teile[0]);
+  if(sk==='protokolle'){ if(!teile.includes(protTeil)) protTeil=teile[0];
+    const seg=(v,n)=>`<button data-protteil="${v}" class="${protTeil===v?'on':''}" aria-pressed="${protTeil===v}">${n}</button>`;
+    return sKopf(titel,'Was am Netzplan geändert wurde und wer sich wann angemeldet hat.')+`<div class="seg" style="margin:0 0 6px">${seg('log','Änderungen am Plan')}${seg('login','Anmeldungen')}</div>`+teilAlsAbschnitt(protTeil,teilHTML(protTeil)); }
+  const einklappen=(t,h)=>{ if(t!=='install') return h;   // lange Anleitungen: eingeklappt, die Suche klappt sie bei einem Treffer auf
+    const m=h.match(/^([\s\S]*?<\/h3>(?:\s*<p class="sub setintro">[\s\S]*?<\/p>)?)([\s\S]*)$/); return m?m[1]+sMehr('Anleitungen anzeigen',m[2]):h; };
+  const ohneDoppel=h=>h.replace(new RegExp(`<h3 class="setabschnitt"([^>]*)>${titel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}</h3>(\\s*<p class="sub setintro">[\\s\\S]*?</p>)?`),'<span class="setabschnitt"$1 hidden></span>');   // Teil heißt wie die Seite: Überschrift nicht doppelt
+  return sKopf(titel,info)+teile.map(t=>`<section class="setteil" data-teilwrap="${t}">${ohneDoppel(einklappen(t,teilAlsAbschnitt(t,teilHTML(t))))}</section>`).join('');
+}
+page.addEventListener('click',e=>{ const b=e.target.closest('[data-protteil]'); if(!b) return; protTeil=b.dataset.protteil; renderPage(); });
+function teilHTML(k){
   if(k==='konto') return meinKontoHTML('konto');
   if(k==='anmeldung') return meinKontoHTML('anmeldung');
   if(k==='konten') return kontenHTML();
@@ -314,11 +347,13 @@ function setSeite(k){
   if(k==='mail') return mailHTML();
   if(k==='zugriff') return zugriffSeiteHTML();
   if(k==='look') return sKopf('Darstellung','Farbe und Logo gelten für alle, hell oder dunkel nur für dieses Gerät.')+lookHTML();
-  if(k==='general'){ const fd=forgetDays();
-    return sKopf('Allgemein','Name des Netzplans und wie mit Geräten aus dem Scan umgegangen wird.')+sKarte([
+  if(k==='general')
+    return sKopf('Allgemein','Name des Netzplans und des Standorts.')+sKarte([
       sZeile('Titel','oben links, im Browser-Tab und in Mails',`<b>${esc(data.meta.title||'Netzplan')}</b>`,sKnopf('data-gx="title"')),
-      sZeile('Hauptstandort','Name des Standorts im Plan',esc(data.meta.homeName||'Zuhause'),sKnopf('data-gx="home"')),
-      sZeile('Unbekannte Geräte vergessen','aus dem Scan, nicht im Plan eingetragen',fd?`nach ${fd} Tagen offline`:'nie',sKnopf('data-gx="forget"')),
+      sZeile('Hauptstandort','Name des Standorts im Plan',esc(data.meta.homeName||'Zuhause'),sKnopf('data-gx="home"'))]);
+  if(k==='unbekannt'){ const fd=forgetDays();
+    return sKopf('Unbekannte Geräte','Geräte aus dem Scan, die nicht im Plan eingetragen sind.')+sKarte([
+      sZeile('Automatisch vergessen','nach so vielen Tagen offline',fd?`nach ${fd} Tagen`:'nie',can('einstellungen')?sKnopf('data-gx="forget"'):''),
       sZeile('Jetzt aufräumen','alle unbekannten Geräte entfernen, die gerade offline sind – übrig bleibt, was jetzt online ist',
         (()=>{const n=unknownHosts().filter(e=>!e.on).length; return n?`${n} offline`:'nichts aufzuräumen';})()+(data.meta.forgetBefore?` · zuletzt ${esc(agoTxt(+data.meta.forgetBefore))}`:''),
         can('einstellungen')?`<button data-gx="aufraeumen"${scan&&unknownHosts().some(e=>!e.on)?'':' disabled'}>Aufräumen</button>`:'')]); }
@@ -536,12 +571,12 @@ side.addEventListener('click',e=>{ const s=e.target.closest('[data-setsec]'); if
 /* ---------- Server-Skript: Status und Anleitung zum Einrichten ---------- */
 let srvOrdner=null, skriptOS='synology';
 async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
-  try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(view==='settings'&&setSec==='scan') renderPage();}}catch{} }
+  try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(setZeigt('scan')) renderPage();}}catch{} }
 /* ---------- Installation: Anleitungen für alle Wege an einer Stelle ---------- */
 const NP_REPO='https://github.com/mellingsammy/netzplan', NP_PROXMOX=`bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"`;
 /* Server neu starten / herunterfahren – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh), nur Admins */
 let srvBefehl=null;
-async function ladeSrvBefehl(){ srvBefehl={laedt:true}; try{ const r=await fetch('aktion.php?server'); srvBefehl=await r.json(); }catch{ srvBefehl={ok:false}; } if(setSec==='version') renderPage(); }
+async function ladeSrvBefehl(){ srvBefehl={laedt:true}; try{ const r=await fetch('aktion.php?server'); srvBefehl=await r.json(); }catch{ srvBefehl={ok:false}; } if(setZeigt('version')) renderPage(); }
 function serverKarteHTML(){
   if(!KONTO.admin||KONTO.qr) return '';
   if(!srvBefehl){ ladeSrvBefehl(); return ''; }

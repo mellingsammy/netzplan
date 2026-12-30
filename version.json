@@ -1,9 +1,9 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "„↻ Jetzt scannen“: in der Seitenleiste, in der IP-Liste und unter ⚙ Netzwerk-Scan – startet sofort, zeigt „Scan läuft …“ und meldet das Ergebnis",
-    "Wie oft scannen: im eigenen Container bzw. auf einem Linux-Server einstellbar – jede Minute, alle 2, 5 oder 10 Minuten",
-    "Es läuft nie mehr als ein Scan gleichzeitig"
+    "Einstellungen neu geordnet: 8 Seiten statt 16 – Mein Konto, Netzplan, Scan & Geräte, Konten & Zugriff, Benachrichtigungen, Sicherung & Export, System, Protokolle",
+    "Alles zum Scan auf einer Seite: Status, Jetzt scannen, Wie oft, unbekannte Geräte mit Aufräumen, Datenquellen, Geräte-Updates",
+    "Anleitungen unter System eingeklappt; Protokolle mit Umschalter Änderungen/Anmeldungen; alte Links führen auf die neue Seite und springen zum Abschnitt"
   ]
 }

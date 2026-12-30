@@ -147,7 +147,7 @@ async function fetchBackupStatus(){ try{const r=await fetch('daten.php?was=backu
     showBanner('Der Netzplan wurde aus einer Sicherung wiederhergestellt. Bitte neu laden, sonst würdest du beim Speichern den alten Stand zurückschreiben.',[['Neu laden',()=>{try{clearDraft();}catch{} dirty=false; location.reload();}]]); } }
 const PAGE_LOADED=Date.now(); let restoreShown=false;
 async function refreshScan(first){
-  await fetchScan(); await fetchBackupStatus(); if(view==='settings'&&setSec==='backup') renderPage();
+  await fetchScan(); await fetchBackupStatus(); if(setZeigt('backup')) renderPage();
   /* IP/MAC/Modell nachziehen: macht inzwischen das Scan-Skript auf der NAS (scan.pflege) – nur bei älteren Skripten noch hier */
   const wasDirty=dirty, n=can('bearbeiten')&&!(scan&&scan.pflege)?applyScan():0;
   if(n){ /* Scan-Änderungen (IP/MAC) direkt speichern, solange nichts anderes ungespeichert ist */

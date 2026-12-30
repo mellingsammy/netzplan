@@ -696,3 +696,9 @@ dialog.dlg{overflow-x:hidden}
 .scanlaeuft{display:inline-flex;align-items:center;gap:7px}
 .dreh{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dreh .8s linear infinite;display:inline-block}
 @keyframes dreh{to{transform:rotate(360deg)}}
+
+/* Einstellungen: Seiten aus mehreren Teilen */
+.setteil{margin:0 0 6px;scroll-margin-top:12px}
+.setteil+.setteil{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+h3.setabschnitt{font-size:15.5px;margin:0 0 2px;font-weight:650}
+.setteil .setintro{margin-top:2px}

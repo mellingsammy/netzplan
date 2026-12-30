@@ -95,7 +95,7 @@ document.addEventListener('click',e=>{
 
 /* ---------- Einstellungen: Mein Konto ---------- */
 let meinKonto=null, kontenListe=null, protokoll=null;
-async function ladeMeinKonto(){ try{ meinKonto=await kontoApi('ich'); if(KONTO.passkey&&location.protocol==='https:'){ try{ meinKonto.passkeys=(await pkApi('liste')).passkeys; }catch{ meinKonto.passkeys=[]; } } }catch(e){ meinKonto={fehler:e.message}; } if(view==='settings'&&(setSec==='konto'||setSec==='anmeldung')) renderPage(); }
+async function ladeMeinKonto(){ try{ meinKonto=await kontoApi('ich'); if(KONTO.passkey&&location.protocol==='https:'){ try{ meinKonto.passkeys=(await pkApi('liste')).passkeys; }catch{ meinKonto.passkeys=[]; } } }catch(e){ meinKonto={fehler:e.message}; } if(view==='settings'&&(setZeigt('konto')||setZeigt('anmeldung'))) renderPage(); }
 /* ---------- Passkeys ---------- */
 async function pkApi(aktion,body={}){
   const r=await fetch('passkey.php?aktion='+aktion,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -228,7 +228,7 @@ page.addEventListener('click',async e=>{
 
 /* ---------- Einstellungen: Benachrichtigungen per Mail (nur Admin) ---------- */
 let mailCfg=null, mailVorl=null;
-async function ladeMail(){ try{ mailCfg=(await kontoApi('mail_laden')).mail; mailVorl=await kontoApi('mail_vorlagen'); }catch(e){ mailCfg={fehler:e.message}; } if(view==='settings'&&setSec==='mail') renderPage(); }
+async function ladeMail(){ try{ mailCfg=(await kontoApi('mail_laden')).mail; mailVorl=await kontoApi('mail_vorlagen'); }catch(e){ mailCfg={fehler:e.message}; } if(setZeigt('mail')) renderPage(); }
 /* Versand eingerichtet? (für die Test-Mail egal, ob die Hinweise schon eingeschaltet sind) */
 const mailVersandOk=c=>!!(c.methode==='oauth2'?(c.google_verbunden&&c.oauth_client_id&&c.secret_gesetzt):(c.host&&c.benutzer&&c.passwort_gesetzt));
 const mailBereit=c=>c.aktiv&&mailVersandOk(c);
@@ -314,15 +314,15 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-mv]'); 
 
 /* ---------- Einstellungen → Erreichbarkeit: aus welchen Netzen der Webserver den Netzplan überhaupt ausliefert (.htaccess) ---------- */
 let zugriffCfg=null;
-async function ladeZugriff(){ try{ zugriffCfg=await kontoApi('zugriff_laden'); }catch(e){ zugriffCfg={fehler:e.message}; } if(view==='settings'&&setSec==='zugriff') renderPage(); }
+async function ladeZugriff(){ try{ zugriffCfg=await kontoApi('zugriff_laden'); }catch(e){ zugriffCfg={fehler:e.message}; } if(setZeigt('zugriff')) renderPage(); }
 page.addEventListener('click',async e=>{ if(!e.target.closest('[data-zg]')||!zugriffCfg||zugriffCfg.fehler) return;
   const v=await uiDialog({title:'Erreichbar aus',fields:[{k:'netze',l:'Netze, eins pro Zeile',type:'textarea',rows:4,value:zugriffCfg.netze.join('\n'),ph:'192.168.1.0/24',hint:'z. B. das Heimnetz und ein VPN wie 10.8.0.0/24. Damit du dich nicht aussperrst, muss deine eigene Adresse in einem der Netze liegen.'}],ok:'Speichern'});
   if(!v) return;
   try{ zugriffCfg=await kontoApi('zugriff_speichern',{netze:v.netze.split(/[\s,;]+/).filter(Boolean)}); toast('Gespeichert'); renderPage(); }catch(err){ toast(err.message,true); } });
 
 /* ---------- Einstellungen: Konten (nur Admin) ---------- */
-async function ladeKonten(){ try{ kontenListe=await kontoApi('liste'); }catch(e){ kontenListe={fehler:e.message}; } if(view==='settings'&&setSec==='konten') renderPage(); }
-async function ladeProtokoll(){ try{ protokoll=await kontoApi('protokoll'); }catch(e){ protokoll={fehler:e.message}; } if(view==='settings'&&setSec==='login') renderPage(); }
+async function ladeKonten(){ try{ kontenListe=await kontoApi('liste'); }catch(e){ kontenListe={fehler:e.message}; } if(setZeigt('konten')) renderPage(); }
+async function ladeProtokoll(){ try{ protokoll=await kontoApi('protokoll'); }catch(e){ protokoll={fehler:e.message}; } if(setZeigt('login')) renderPage(); }
 function kontenHTML(){
   if(!kontenListe){ ladeKonten(); return sKopf('Konten & Rechte')+'<p class="sub">Wird geladen …</p>'; }
   if(kontenListe.fehler) return sKopf('Konten & Rechte')+`<div class="errbox">${esc(kontenListe.fehler)}</div>`;
