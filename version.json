@@ -1,7 +1,8 @@
 {
-  "version": "1.9.1",
+  "version": "1.9.2",
   "datum": "2026-12-30",
   "aenderungen": [
+    "Installationshilfe herunterladen ging seit 1.9.1 nicht mehr (Klick ohne Wirkung) – behoben",
     "„Sicherheits-Token fehlt“ nach langer Pause: Die Seite holt sich selbst ein frisches Token und wiederholt die Aktion – ohne Meldung; Downloads und Abmelden ebenso",
     "Klappt das nicht, lädt die Seite selbst neu – ungespeicherte Änderungen werden vorher als Zwischenstand gesichert",
     "Einrichtungsassistent: eigener Farbwähler wie im Netzplan statt des Browser-Farbfelds, „Eigene Farbe wählen …“ deutlich sichtbar",

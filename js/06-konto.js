@@ -35,10 +35,10 @@ function neuLadenNach(ziel){ try{ if(typeof dirty!=='undefined'&&dirty&&typeof d
   try{ dirty=false; }catch{} location.href=ziel; }
 /* Links und Weiterleitungen mit Token in der Adresse (Download, Abmelden, Google): vorher frisches Token holen */
 async function mitFrischemToken(url){ await tokenAuffrischen(); return url.replace(/([?&]t=)[^&]*/,'$1'+encodeURIComponent(KONTO.csrf)); }
-document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('a[href*="t="]'); if(!a||!window.NP_KONTO) return;
+document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('a[href*="t="]'); if(!a||!window.NP_KONTO||a.dataset.frisch) return;
   const h=a.getAttribute('href')||''; if(!/^[a-z_]+\.php\?[^#]*\bt=/i.test(h)||e.ctrlKey||e.metaKey||e.shiftKey) return;
   e.preventDefault(); const neu=await mitFrischemToken(h);
-  if(a.hasAttribute('download')){ const x=document.createElement('a'); x.href=neu; x.download=''; document.body.appendChild(x); x.click(); x.remove(); } else location.href=neu; },true);
+  if(a.hasAttribute('download')){ const x=document.createElement('a'); x.href=neu; x.download=''; x.dataset.frisch='1'; document.body.appendChild(x); x.click(); x.remove(); } else location.href=neu; },true);
 /* „Bitte bestätige, dass du es bist“ – mit Passkey (nur HTTPS) oder Code aus der Code-App. Gilt dann 5 Minuten. */
 let bestaetigenLaeuft=null;
 function bestaetigen(){ return bestaetigenLaeuft||(bestaetigenLaeuft=bestaetigenDialog().finally(()=>{bestaetigenLaeuft=null;})); }
