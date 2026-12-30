@@ -7,7 +7,7 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 |---|---|---|
 | 1 | Scan-Skript von Bash auf Python (`tools/scan.py`) | ✓ erledigt (1.18.0) |
 | 2 | Bessere Geräteerkennung: fping, arp-scan (automatisch nachinstalliert) | ✓ erledigt (1.18.0) |
-| 2b | Switch-Ports per LLDP | offen – braucht Switches, die LLDP melden |
+| 2b | Switch-Ports per LLDP | später – erst wenn ein Switch da ist, der LLDP meldet (zum Testen) |
 | 3 | Online-Verlauf je Gerät (letzte 7 Tage, Ausfälle) und Meldungen (neues Gerät im Netz, Gerät offline/wieder da) | ✓ erledigt (1.19.0) |
 | 5 | Live-Aktualisierung statt regelmäßigem Nachfragen (Scan, Bearbeitungen anderer, Sicherung) | ✓ erledigt (1.20.0) |
 | 6 | Sicherung zusätzlich auf eine SMB-Freigabe oder in einen zweiten Ordner (NFS: auf dem Proxmox-Host einbinden) – standardmäßig aus | ✓ erledigt (1.21.0) |
@@ -15,4 +15,4 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung, zunächst do.de; `tools/https.py`) | ✓ erledigt (1.22.0) – weitere DNS-Anbieter bei Bedarf |
 | 9 | SQLite für das, was wächst: Plan-Protokoll, Anmeldungen, Online-Verlauf, gesehene Geräte (`daten/netzplan.db`, `_db.php`, `tools/datenbank.py`) – Plan, Konten, Einstellungen bleiben Dateien | ✓ erledigt (1.23.0) |
 | 10 | Aufräumen: Synology-Sonderfälle, Einstellungsdatei aufgeteilt (js/81–85), alte Bash-Scan-Fassung entfernt | ✓ erledigt (1.23.1) |
-| 4 | Anbindung an Home Assistant (Online-Status als Sensoren) | später |
+| 4 | Anbindung an Home Assistant über MQTT (Mosquitto, Geräte per MQTT-Discovery) – nur Geräte mit Häkchen „In Home Assistant zeigen“ (Standard aus), keine unbekannten Geräte, kein Sammel-Sensor | als Nächstes (nach der HTTPS-Einrichtung) |
