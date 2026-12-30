@@ -1,8 +1,9 @@
 {
-  "version": "1.20.0",
-  "datum": "2026-12-30",
-  "aenderungen": [
-    "Live: Änderungen anderer, neue Scan-Ergebnisse, fertige Sicherungen und der Online-Verlauf erscheinen sofort in allen offenen Fenstern (live.php) statt nach 20–60 Sekunden",
-    "Fällt die Live-Verbindung aus, fragt die Seite wie bisher regelmäßig nach; im Hintergrund (Tab nicht sichtbar) wird sie geschlossen"
-  ]
+ "version": "1.21.0",
+ "datum": "2026-12-30",
+ "aenderungen": [
+  "Sicherung: auf Wunsch jede Sicherung zusätzlich auf eine SMB-Freigabe (z. B. die NAS) oder in einen zweiten Ordner kopieren – standardmäßig aus, unter Einstellungen → Sicherung → „Zusätzliche Kopie“",
+  "Das Passwort der Freigabe liegt getrennt wie die der Datenquellen und geht nie an den Browser; „Ziel testen“ prüft auch die Kopie, ein Fehler erscheint bei „Zu erledigen“",
+  "Automatische Tests bei jedem Update auf GitHub (Syntax, Installer, Scan, Oberfläche)"
+ ]
 }

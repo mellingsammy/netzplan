@@ -333,7 +333,7 @@ if ($schritt === 'backup' && in_array($aktion, ['bk_speichern', 'bk_test'], true
     elseif ($aktion === 'bk_test' && $ziel === '') $fehler = 'Bitte zuerst einen Zielordner angeben.';
     $bk = $neu;
     if (!$fehler) {
-        plan_aendern(function (&$p) use ($neu, $wer) { $p['meta']['backup'] = $neu; plan_log($p, 'Sicherung eingestellt: ' . ($neu['ziel'] ?: 'kein Ziel') . ($neu['taeglich'] ? ', täglich ' . $neu['stunde'] . ' Uhr' : ''), $wer); });
+        plan_aendern(function (&$p) use ($neu, $wer) { $p['meta']['backup'] = $neu + array_intersect_key((array)($p['meta']['backup'] ?? []), ['kopie' => 1]);   /* eingerichtete Kopie auf eine Freigabe behalten */ plan_log($p, 'Sicherung eingestellt: ' . ($neu['ziel'] ?: 'kein Ziel') . ($neu['taeglich'] ? ', täglich ' . $neu['stunde'] . ' Uhr' : ''), $wer); });
         if ($aktion === 'bk_test') {
             @file_put_contents(__DIR__ . '/backup-anfrage.json', json_encode(['art' => 'test', 'zeit' => time()]));
             $_SESSION['np_bk_test'] = time();
