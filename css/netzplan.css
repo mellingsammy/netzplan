@@ -711,3 +711,8 @@ h3.setabschnitt{font-size:15.5px;margin:0 0 2px;font-weight:650}
 .settabs .snum{font-size:11.5px;color:var(--muted);font-weight:400}
 .setteil>.setintro:first-child{margin-top:0}
 @media (max-width:760px){.settabs{margin-left:-4px;margin-right:-4px}.settabs button{padding:10px 11px}}
+
+/* Online-Verlauf im Gerätefenster */
+.vlbox{margin:10px 0 4px}.vlkopf{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px;font-size:13px}
+.vlkopf .sub{font-size:12px}.vlraster{width:100%;max-width:330px;display:block}.vlraster .vlt{font-size:8px;fill:var(--muted)}
+.vlmeld{margin:6px 0 2px;font-size:13px}

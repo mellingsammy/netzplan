@@ -270,6 +270,8 @@ function mailHTML(teil='mail'){
       <div class="row"><span>Mailversand</span><span>${ja(c.aktiv)}</span></div>
       <div class="row"><span>Anmeldung von neuem Gerät</span><span>${ja(c.bei_neues_geraet)}</span></div>
       <div class="row"><span>Sperre nach Fehlversuchen</span><span>${ja(c.bei_sperre)}</span></div>
+      <div class="row"><span>Neues unbekanntes Gerät im Netz</span><span>${ja(c.bei_netz_neu)}</span></div>
+      <div class="row"><span>Gerät offline <span class="sub">(nur Geräte mit „Mail, wenn offline“)</span></span><span>${ja(c.bei_offline)}${c.bei_offline?` <span class="sub">ab ${esc(c.offline_minuten||10)} Min.</span>`:''}</span></div>
       <div class="row"><span>Admin-Adresse</span><span>${c.admin_email?esc(c.admin_email):'<span class="sub">keine</span>'}</span></div></div></div>
     ${mailVersandOk(c)?(c.aktiv?'':'<p class="sub" style="font-size:12.5px">Die Hinweise selbst sind noch aus – unter „Hinweise“ → Ändern einschalten.</p>'):''}`;
 }
@@ -278,10 +280,12 @@ const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-mx]'); if(!b||!mailCfg) return; const c=mailCfg, x=b.dataset.mx;
   if(x==='test'){ b.disabled=true; try{ const j=await kontoApi('mail_test'); toast('Test-Mail an '+j.an.join(', ')+' verschickt'); }catch(err){ uiDialog({title:'Test-Mail fehlgeschlagen',text:err.message,ok:'OK',cancel:false}); } b.disabled=false; return; }
   if(x==='m-oauth2'||x==='m-passwort'){ if((x==='m-oauth2')!==(c.methode==='oauth2')) mailSpeichern({methode:x.slice(2)},false); return; }
-  if(x==='hinweise'){ const v=await uiDialog({title:'Hinweise per Mail',fields:[{k:'admin_email',l:'Admin-Adresse (bekommt alle Hinweise)',value:c.admin_email,ph:'name@beispiel.de'}],
-      checks:[{k:'aktiv',l:'Mailversand einschalten',checked:!!c.aktiv},{k:'bei_neues_geraet',l:'Hinweis bei Anmeldung von einem neuen Gerät',checked:!!c.bei_neues_geraet},{k:'bei_sperre',l:'Hinweis bei Sperre nach Fehlversuchen',checked:!!c.bei_sperre}],
-      ok:'Speichern',check:y=>y.admin_email&&!MAILRE.test(y.admin_email)?{admin_email:'Keine gültige Adresse.'}:null});
-    if(v) mailSpeichern({admin_email:v.admin_email,aktiv:v.aktiv,bei_neues_geraet:v.bei_neues_geraet,bei_sperre:v.bei_sperre}); return; }
+  if(x==='hinweise'){ const v=await uiDialog({title:'Hinweise per Mail',fields:[{k:'admin_email',l:'Admin-Adresse (bekommt alle Hinweise)',value:c.admin_email,ph:'name@beispiel.de'},
+        {k:'offline_minuten',l:'Gerät gilt als ausgefallen nach (Minuten)',value:String(c.offline_minuten||10),mono:true,hint:'„Mail, wenn offline“ schaltest du im Gerätefenster im Bearbeiten-Modus ein.'}],
+      checks:[{k:'aktiv',l:'Mailversand einschalten',checked:!!c.aktiv},{k:'bei_neues_geraet',l:'Hinweis bei Anmeldung von einem neuen Gerät',checked:!!c.bei_neues_geraet},{k:'bei_sperre',l:'Hinweis bei Sperre nach Fehlversuchen',checked:!!c.bei_sperre},
+        {k:'bei_netz_neu',l:'Hinweis, wenn ein neues unbekanntes Gerät im Netz auftaucht',checked:!!c.bei_netz_neu},{k:'bei_offline',l:'Hinweis, wenn ein Gerät mit „Mail, wenn offline“ ausfällt und wieder da ist',checked:c.bei_offline!==false}],
+      ok:'Speichern',check:y=>y.admin_email&&!MAILRE.test(y.admin_email)?{admin_email:'Keine gültige Adresse.'}:!/^\d{1,4}$/.test(y.offline_minuten)||+y.offline_minuten<1?{offline_minuten:'Bitte eine Zahl ab 1.'}:null});
+    if(v) mailSpeichern({admin_email:v.admin_email,aktiv:v.aktiv,bei_neues_geraet:v.bei_neues_geraet,bei_sperre:v.bei_sperre,bei_netz_neu:v.bei_netz_neu,bei_offline:v.bei_offline,offline_minuten:+v.offline_minuten}); return; }
   if(x==='absender'){ const v=await uiDialog({title:'Absender',fields:[{k:'absender_name',l:'Name (freiwillig)',value:c.absender_name,ph:'Titel des Netzplans'},{k:'absender',l:'Adresse (freiwillig)',value:c.absender,ph:c.methode==='oauth2'?'Adresse des Google-Kontos':'wie Benutzer',hint:'Gmail verschickt nur von der eigenen Adresse oder von dort eingerichteten Aliasen.'}],
       ok:'Speichern',check:y=>y.absender&&!MAILRE.test(y.absender)?{absender:'Keine gültige Adresse.'}:null});
     if(v) mailSpeichern({absender_name:v.absender_name,absender:v.absender}); return; }

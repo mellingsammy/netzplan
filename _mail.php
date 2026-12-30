@@ -19,7 +19,8 @@ const NP_GERAET_COOKIE = 'netzplan_geraet';
 function np_mail_standard(): array {
     return ['aktiv' => false, 'methode' => 'passwort', 'host' => 'smtp.gmail.com', 'port' => 587, 'sicherheit' => 'starttls', 'benutzer' => '', 'passwort' => '',
         'oauth_client_id' => '', 'oauth_client_secret' => '', 'oauth_refresh_token' => '', 'oauth_email' => '',
-        'absender_name' => '', 'absender' => '', 'admin_email' => '', 'bei_neues_geraet' => true, 'bei_sperre' => true];
+        'absender_name' => '', 'absender' => '', 'admin_email' => '', 'bei_neues_geraet' => true, 'bei_sperre' => true,
+        'bei_netz_neu' => false, 'bei_offline' => true, 'offline_minuten' => 10];
 }
 function np_mail_config(): array { $c = np_lesen('mail', []); return array_merge(np_mail_standard(), is_array($c) ? $c : []); }
 /** für den Browser: alles außer dem Passwort */
@@ -112,6 +113,16 @@ function np_mail_vorlagen_standard(): array {
         'sperre_ip' => ['name' => 'IP-Adresse gesperrt', 'werte' => ['ip', 'versuche', 'geraet', 'zeitpunkt'],
             'betreff' => '⚠️ Anmeldung gesperrt – {{netzplan}}', 'titel' => 'IP-Adresse nach Fehlversuchen gesperrt',
             'intro' => 'Von einer IP-Adresse gab es zu viele falsche Anmeldeversuche. Sie ist für {{minuten}} Minuten gesperrt.', 'outro' => ''],
+        'netz_neu' => ['name' => 'Neues Gerät im Netz', 'werte' => ['anzahl', 'geraete', 'zeitpunkt'],
+            'betreff' => '🆕 Neues Gerät im Netz – {{netzplan}}', 'titel' => 'Neues Gerät im Netz',
+            'intro' => 'Der Netzwerk-Scan hat ein Gerät gefunden, das bisher noch nie im Netz war und nicht im Plan eingetragen ist.',
+            'outro' => 'Kennst du es nicht? Dann schau in der IP-Liste nach, woher es kommt – im Zweifel das WLAN-Passwort ändern.'],
+        'geraet_offline' => ['name' => 'Gerät offline', 'werte' => ['geraet', 'ip', 'seit'],
+            'betreff' => '🔴 {{geraet}} ist offline – {{netzplan}}', 'titel' => '{{geraet}} ist offline',
+            'intro' => 'Das Gerät antwortet seit {{seit}} nicht mehr.', 'outro' => ''],
+        'geraet_online' => ['name' => 'Gerät wieder online', 'werte' => ['geraet', 'ip', 'dauer', 'zeitpunkt'],
+            'betreff' => '🟢 {{geraet}} ist wieder da – {{netzplan}}', 'titel' => '{{geraet}} ist wieder online',
+            'intro' => 'Das Gerät war {{dauer}} nicht erreichbar und antwortet jetzt wieder.', 'outro' => ''],
         'test' => ['name' => 'Test-Mail', 'werte' => ['konto', 'geraet', 'ip', 'zeitpunkt'],
             'betreff' => '✅ Test – {{netzplan}}', 'titel' => 'Test-Mail', 'intro' => 'Der Mailversand des Netzplans funktioniert.', 'outro' => ''],
     ];
@@ -119,7 +130,8 @@ function np_mail_vorlagen_standard(): array {
 /** Bezeichnungen der Platzhalter (für Tabelle und Hilfe) */
 function np_mail_platzhalter(): array {
     return ['netzplan' => 'Name des Netzplans', 'konto' => 'Konto', 'methode' => 'Anmeldung mit', 'geraet' => 'Gerät', 'ip' => 'IP-Adresse',
-        'zeitpunkt' => 'Zeitpunkt', 'versuche' => 'Fehlversuche', 'minuten' => 'Minuten gesperrt'];
+        'zeitpunkt' => 'Zeitpunkt', 'versuche' => 'Fehlversuche', 'minuten' => 'Minuten gesperrt',
+        'anzahl' => 'Anzahl', 'geraete' => 'Geräte', 'seit' => 'Offline seit', 'dauer' => 'Nicht erreichbar'];
 }
 function np_mail_vorlagen(): array {
     $eig = np_lesen('mailvorlagen', []); $v = np_mail_vorlagen_standard();
@@ -141,6 +153,8 @@ function np_mail_bauen(string $art, array $w, ?array $vorlage = null): array {
     return [np_mail_ersetzen($v['betreff'], $w), np_mail_html(np_mail_ersetzen($v['titel'], $w), np_mail_ersetzen($v['intro'], $w), $tab, np_mail_ersetzen($v['outro'], $w))];
 }
 function np_mail_beispiel(string $art): array {
+    if (in_array($art, ['geraet_offline', 'geraet_online'], true)) return ['geraet' => 'NAS', 'ip' => '192.168.1.10', 'seit' => np_mail_zeit(), 'dauer' => '25 Minuten', 'zeitpunkt' => np_mail_zeit()];
+    if ($art === 'netz_neu') return ['anzahl' => '1', 'geraete' => "Galaxy-S25 – 192.168.1.57 (a4:c3:f0:12:34:56)", 'zeitpunkt' => np_mail_zeit()];
     return ['konto' => 'max', 'methode' => 'Passkey', 'geraet' => 'Edge auf Windows', 'ip' => '192.168.1.23', 'zeitpunkt' => np_mail_zeit(), 'versuche' => $art === 'sperre_ip' ? (string)NP_SPERRE_IP : (string)NP_SPERRE_KONTO];
 }
 
@@ -151,7 +165,7 @@ function np_mail_html(string $titel, string $einleitung, array $werte, string $h
     $plan = json_decode((string)@file_get_contents(__DIR__ . '/netzplan.json'), true);
     $farbe = preg_match('/^#[0-9a-f]{6}$/i', (string)($plan['meta']['accent'] ?? '')) ? $plan['meta']['accent'] : '#2563eb';
     $zeilen = '';
-    foreach ($werte as $k => $v) $zeilen .= '<tr><td style="padding:6px 14px 6px 0;color:#6b7280;white-space:nowrap;vertical-align:top">' . $e($k) . '</td><td style="padding:6px 0;font-weight:600">' . $e($v) . '</td></tr>';
+    foreach ($werte as $k => $v) $zeilen .= '<tr><td style="padding:6px 14px 6px 0;color:#6b7280;white-space:nowrap;vertical-align:top">' . $e($k) . '</td><td style="padding:6px 0;font-weight:600">' . nl2br($e($v)) . '</td></tr>';
     $link = np_mail_link();
     return '<!DOCTYPE html><html lang="de"><body style="margin:0;background:#f3f4f6;font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#111827">'
         . '<div style="max-width:560px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border-radius:14px;padding:24px 26px;border:1px solid #e5e7eb">'
@@ -167,7 +181,16 @@ function np_mail_zeit(): string {
     $tz = ini_get('date.timezone') ?: 'Europe/Berlin';
     try { return (new DateTime('now', new DateTimeZone($tz)))->format('d.m.Y H:i:s'); } catch (\Throwable $e) { return date('d.m.Y H:i:s'); }
 }
+/** Adresse des Netzplans merken (für Mails aus dem Netzwerk-Scan, die ohne Browser-Anfrage verschickt werden) */
+function np_adresse_merken(): void {
+    $l = np_mail_link_aus_anfrage();
+    if ($l !== '' && (np_lesen('adresse', [])['url'] ?? '') !== $l) np_schreiben('adresse', ['url' => $l]);
+}
 function np_mail_link(): string {
+    $l = np_mail_link_aus_anfrage();
+    return $l !== '' ? $l : (string)(np_lesen('adresse', [])['url'] ?? '');
+}
+function np_mail_link_aus_anfrage(): string {
     $h = (string)($_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? '');
     $h = trim(explode(',', $h)[0]);
     if (!preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $h)) return '';

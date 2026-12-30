@@ -150,7 +150,7 @@ async function fetchBackupStatus(){ try{const r=await fetch('daten.php?was=backu
 const PAGE_LOADED=Date.now(); let restoreShown=false;
 async function refreshScan(first){
   const vorher=JSON.stringify([scanGeladen&&scan?scan.zeit:0,bkGeladen,bkStatus]);
-  await fetchScan(); await fetchBackupStatus();
+  await fetchScan(); await fetchBackupStatus(); if(typeof fetchVerlauf==='function') await fetchVerlauf();
   /* Einstellungen zeigen Scan- und Sicherungsstand: neu zeichnen, wenn sich daran etwas geändert hat (sonst bleiben z. B. aufgeklappte Abschnitte offen) */
   if(view==='settings'&&JSON.stringify([scan?scan.zeit:0,bkGeladen,bkStatus])!==vorher&&!document.querySelector('.setmain input:focus,.setmain textarea:focus')) renderPage();
   /* IP/MAC/Modell nachziehen: macht inzwischen das Scan-Skript auf der NAS (scan.pflege) – nur bei älteren Skripten noch hier */

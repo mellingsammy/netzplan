@@ -17,6 +17,7 @@ if (!empty($einrichtung['aktiv']) && !empty($k['admin'])) { header('Location: ei
 // Am Handy einen QR-Code gescannt und dafür erst angemeldet → zurück zur Bestätigung
 if (is_string($_SESSION['qr_nach_login'] ?? null)) { $c = $_SESSION['qr_nach_login']; unset($_SESSION['qr_nach_login']); if (np_qr_code_ok($c)) { header('Location: qr.php?c=' . $c); exit; } }
 
+if (function_exists('np_adresse_merken')) np_adresse_merken();   // für Mails aus dem Netzwerk-Scan
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');

@@ -1,9 +1,9 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Netzwerk-Scan neu in Python (tools/scan.py): robuster, sauberes JSON, gleiche Ergebnisse – die alte Bash-Fassung bleibt nur als Notlösung ohne Python",
-    "Bessere Erkennung: fping (schneller) und arp-scan (findet auch Geräte, die keinen Ping beantworten) – im eigenen Container werden sie automatisch nachinstalliert; unter ⚙ Scan & Geräte steht, womit gescannt wird",
-    "FAHRPLAN.md: was erledigt ist und was als Nächstes kommt"
+    "Online-Verlauf: Im Gerätefenster die letzten 7 Tage als Raster (je Tag eine Zeile, je Stunde ein Kästchen), Anteil online und Zahl der Ausfälle",
+    "Meldungen per Mail: neues unbekanntes Gerät im Netz (einschaltbar) und – für Geräte mit „Mail, wenn offline“ – ausgefallen bzw. wieder da; Minuten bis „ausgefallen“ einstellbar (⚙ Benachrichtigungen → Hinweise)",
+    "Ein verschluckter Ping zählt nicht als Ausfall – offline erst nach zwei verpassten Läufen"
   ]
 }

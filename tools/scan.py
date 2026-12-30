@@ -367,6 +367,126 @@ def verlauf(aktuell, cfg, jetzt):
     return s
 
 
+# ---------------------------------------------------------------- 5b. Online-Verlauf und Meldungen
+VERLAUF_TAGE = 14
+
+
+def lies_daten(name, std):
+    """daten/<name>.php: erste Zeile PHP-Schutz, danach JSON"""
+    try:
+        return json.loads(open(os.path.join(ZIEL, 'daten', name + '.php'), encoding='utf-8').read().split('\n', 1)[1])
+    except Exception:
+        return std
+
+
+def schreibe_daten(name, d):
+    pfad = os.path.join(ZIEL, 'daten', name + '.php')
+    schreibe_atomar(pfad, '<?php http_response_code(404); exit; ?>\n' + json.dumps(d, ensure_ascii=False, separators=(',', ':')), 0o640)
+    besitzer_wie_plan(pfad)
+
+
+def plan_geraete():
+    """eingetragene Geräte: [(name, [schlüssel …], offlineMelden, ip)]"""
+    try:
+        plan = json.load(open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8'))
+    except Exception:
+        return []
+    out = []
+    for d in plan.get('devices') or []:
+        keys = []
+        for i in [d] + list(d.get('extra') or []):
+            m = norm_mac(i.get('mac'))
+            if m:
+                keys.append(m)
+            elif i.get('ip'):
+                keys.append('ip:' + str(i['ip']).strip())
+        if keys:
+            out.append((str(d.get('name') or d.get('ip') or ''), keys, bool(d.get('offlineMelden')), str(d.get('ip') or '')))
+    return out
+
+
+def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz):
+    """daten/verlauf.php: je Gerät die Wechsel online/offline der letzten 14 Tage.
+    Offline erst nach zwei verpassten Läufen (ein verschluckter Ping soll keinen Ausfall erzeugen).
+    Meldungen: neues unbekanntes Gerät im Netz, beobachtetes Gerät länger offline bzw. wieder da."""
+    v = lies_daten('verlauf', None)
+    erster = v is None
+    if not isinstance(v, dict):
+        v = {}
+    g = v.setdefault('geraete', {})
+    v.setdefault('start', jetzt)
+    v['v'], v['letzter'] = 1, jetzt
+    da = {}
+    for ip, mac, name, _ in aktuell:
+        da[mac or 'ip:' + ip] = (ip, name)
+    geraete = plan_geraete()
+    beobachtet = {k for _, ks, _, _ in geraete for k in ks}
+    for k in set(g) | set(da) | beobachtet:
+        e = g.setdefault(k, {'w': []})
+        w = e['w']
+        stand = w[-1][1] if w else None
+        if k in da:
+            e['z'], e['f'] = jetzt, 0
+            e['ip'], e['n'] = da[k][0], da[k][1] or e.get('n', '')
+            if stand != 1:
+                w.append([jetzt, 1])
+        else:
+            e['f'] = e.get('f', 0) + 1
+            if stand == 1 and e['f'] >= 2:
+                w.append([jetzt, 0])
+            elif stand is None:
+                w.append([jetzt, 0])
+        grenze = jetzt - VERLAUF_TAGE * 86400   # Alte Wechsel kürzen, den Stand am Fensteranfang behalten
+        alt = [x for x in w if x[0] < grenze]
+        e['w'] = ([[grenze, alt[-1][1]]] if alt else []) + [x for x in w if x[0] >= grenze]
+    # Unbekannte, die seit 14 Tagen weder da noch eingetragen sind, fallen raus
+    for k in [k for k, e in g.items() if k not in da and k not in beobachtet and e.get('z', 0) < jetzt - VERLAUF_TAGE * 86400]:
+        del g[k]
+
+    mail = lies_daten('mail', {})
+    try:
+        minuten = max(1, int(mail.get('offline_minuten') or 10))
+    except (TypeError, ValueError):
+        minuten = 10
+    ereignisse = []
+    if neu_im_netz and not erster and mail.get('aktiv') and mail.get('bei_netz_neu'):
+        ereignisse.append({'art': 'netz_neu', 'geraete': [{'ip': ip, 'mac': mac, 'name': name} for ip, mac, name in neu_im_netz[:20]], 'anzahl': len(neu_im_netz)})
+    for name, keys, beobachten, ip in geraete:
+        if not beobachten:
+            continue
+        zust = [g.get(k, {}) for k in keys]
+        online = any(z.get('w') and z['w'][-1][1] == 1 for z in zust)
+        seit = max((z['w'][-1][0] for z in zust if z.get('w')), default=jetzt)
+        haupt = g.get(keys[0], {})
+        if not online and not haupt.get('gm') and jetzt - seit >= minuten * 60 and not erster:
+            haupt['gm'], haupt['gs'] = jetzt, seit
+            ereignisse.append({'art': 'offline', 'geraet': name, 'ip': ip, 'seit': seit})
+        elif online and haupt.get('gm'):
+            ereignisse.append({'art': 'online', 'geraet': name, 'ip': ip, 'weg': haupt.get('gs', haupt['gm']), 'zurueck': jetzt})
+            haupt.pop('gm', None); haupt.pop('gs', None)
+    schreibe_daten('verlauf', v)
+    if ereignisse and mail.get('aktiv'):
+        mails_verschicken(ereignisse)
+
+
+def mails_verschicken(ereignisse):
+    """Mails verschickt der PHP-Teil (dort liegen Mailserver, Google-Anmeldung und Vorlagen): tools/meldung.php,
+    ausgeführt als Besitzer des Netzplans, damit dabei geschriebene Dateien dem Webserver gehören"""
+    php = werkzeug('php')
+    if not php:
+        return
+    try:
+        st = os.stat(os.path.join(ZIEL, 'netzplan.json'))
+        kw = {'user': st.st_uid, 'group': st.st_gid} if os.geteuid() == 0 and st.st_uid != 0 else {}
+    except OSError:
+        kw = {}
+    try:
+        subprocess.run([php, os.path.join(TOOLS, 'meldung.php'), json.dumps(ereignisse, ensure_ascii=False)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, **kw)
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------- Scan-Abstand (Cron) auf einem eigenen Server
 def abstand_anwenden(abst):
     cron = '/etc/cron.d/netzplan'
@@ -441,7 +561,17 @@ def scan():
     aktuell = [(ip, arp.get(ip, ''), qname.get(ip) or nm.get(ip, ''), 1 if ip in ping else 0) for ip in online]
 
     liste = herstellerliste()
+    try:
+        vorher = {z.split('\t', 1)[0] for z in open(SEEN, encoding='utf-8')}
+    except OSError:
+        vorher = None
     seen = verlauf(aktuell, cfg, jetzt)
+    neu_im_netz = [] if vorher is None else [(ip, mac, name) for ip, mac, name, _ in aktuell
+                                             if (mac or 'ip:' + ip) not in vorher and (mac or 'ip:' + ip) not in cfg['bekannte'] and 'ip:' + ip not in cfg['bekannte']]
+    try:
+        verlauf_und_meldungen(aktuell, jetzt, neu_im_netz)
+    except Exception:
+        pass
     abst, einstellbar = abstand_anwenden(cfg['abstand'])
 
     erst = str(netze[0]) if netze else ''

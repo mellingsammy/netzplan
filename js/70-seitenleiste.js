@@ -125,6 +125,7 @@ function devViewHTML(d){
   const hv=vendorOf(d);
   if(hv&&!/zufällig/.test(hv)&&hv!==d.model) h+=`<div class="sub" style="margin-top:10px">Hersteller laut MAC: ${esc(hv)}</div>`;
   if(st) h+=`<div class="status ${st.on?'on':'off'}"><span class="dotc"></span>${st.on?`online${st.ping?'':' <span class="sub">(antwortet nicht auf Ping)</span>'}`:`offline · zuletzt gesehen ${agoTxt(st.last)}`}</div>`;
+  h+=verlaufHTML(d,false);
   /* Daten */
   const rows=DEV_FIELDS.filter(([f])=>f!=='url'&&d[f]!==undefined&&d[f]!==''&&d[f]!==null&&!(f==='ports'&&!PORT_TYPES.includes(d.type))&&!(f==='firmware'&&srcFirmware(d)));
   if(rows.length) h+=`<div class="rows">`+rows.map(([f,label,kind])=>{
@@ -206,6 +207,7 @@ function devEditHTML(d){
   const st=statusOf(d), hv=vendorOf(d);
   if(hv&&!/zufällig/.test(hv)&&hv!==d.model) h+=`<div class="sub" style="margin-top:10px">Hersteller laut MAC: ${esc(hv)}</div>`;
   if(st) h+=`<div class="status ${st.on?'on':'off'}"><span class="dotc"></span>${st.on?`online${st.ping?'':' <span class="sub">(antwortet nicht auf Ping)</span>'}`:`offline · zuletzt gesehen ${agoTxt(st.last)}`}</div>`;
+  h+=verlaufHTML(d,true);
   /* Angaben – Reihenfolge wie in der Ansicht, leere grau */
   let rows='';
   for(const [f,label,kind] of DEV_FIELDS){

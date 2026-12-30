@@ -113,6 +113,12 @@ verschwinden aus der IP-Liste und aus `tools/seen.tsv`. Die Zahl der Tage stells
 ein (0 = nie); „Jetzt aufräumen“ entfernt sofort alle, die gerade offline sind. Eingetragene Geräte werden nie automatisch entfernt.
 
 
+Online-Verlauf: Der Scan merkt sich für jedes Gerät die Wechsel online/offline der letzten 14 Tage
+(`daten/verlauf.php`). Das Gerätefenster zeigt die letzten 7 Tage als Raster (eine Zeile je Tag, ein Kästchen je
+Stunde). Offline zählt erst nach zwei verpassten Läufen. Meldungen per Mail (⚙ Benachrichtigungen → Hinweise):
+neues unbekanntes Gerät im Netz (standardmäßig aus) und – für Geräte mit „Mail, wenn offline“ (Gerätefenster,
+Bearbeiten-Modus) – ausgefallen bzw. wieder da. Verschickt werden sie über `tools/meldung.php` (Kommandozeile).
+
 ## In einem anderen Netz einsetzen
 Der Ordner lässt sich 1:1 auf einen anderen Webserver mit PHP kopieren (ohne `netzplan.json`,
 `quellen-geheim.php`, `scan.json`, `backups/` und `tools/seen.tsv` – die sind nur für dieses Netz).
