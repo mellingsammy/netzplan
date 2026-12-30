@@ -193,6 +193,35 @@ def anzeige_einrichten():
                     lauf('systemctl', 'restart', z.split()[0])
 
 
+AUFTRAG_PATH = '/etc/systemd/system/netzplan-auftrag.path'
+AUFTRAG_SERVICE = '/etc/systemd/system/netzplan-auftrag.service'
+
+
+def auftraege_einrichten():
+    """Aufträge aus dem Browser sofort erledigen (nicht erst beim nächsten Scan): systemd beobachtet die Auftragsdateien"""
+    if os.geteuid() != 0 or not os.path.isfile('/etc/netzplan/eigener-server') or not os.path.isdir('/run/systemd/system'):
+        return
+    pfad = (f'[Unit]\nDescription=Netzplan: Auftraege aus dem Browser sofort erledigen\n[Path]\n'
+            f'PathExists={ORDNER}/backup-anfrage.json\nPathExists={ORDNER}/daten/scan-jetzt\n[Install]\nWantedBy=multi-user.target\n')
+    dienst = (f'[Unit]\nDescription=Netzplan: Auftrag aus dem Browser (Sicherung, Scan)\nStartLimitIntervalSec=0\n[Service]\n'
+              f'Type=oneshot\nExecStart=/bin/bash {ORDNER}/tools/netzplan_scan.sh --auftrag\n')
+    neu = False
+    for ziel, inhalt in ((AUFTRAG_PATH, pfad), (AUFTRAG_SERVICE, dienst)):
+        try:
+            if open(ziel, encoding='utf-8').read() == inhalt:
+                continue
+        except OSError:
+            pass
+        with open(ziel, 'w', encoding='utf-8') as f:
+            f.write(inhalt)
+        neu = True
+    if neu:
+        lauf('systemctl', 'daemon-reload')
+        lauf('systemctl', 'enable', '--now', 'netzplan-auftrag.path')
+    elif lauf('systemctl', 'is-active', 'netzplan-auftrag.path').strip() != 'active':
+        lauf('systemctl', 'restart', 'netzplan-auftrag.path')
+
+
 def anzeige_entfernen():
     for unit in GETTYS:
         try:
@@ -203,6 +232,12 @@ def anzeige_entfernen():
         os.remove(ANZEIGE_PFAD)
     except OSError:
         pass
+    lauf('systemctl', 'disable', '--now', 'netzplan-auftrag.path')
+    for d in (AUFTRAG_PATH, AUFTRAG_SERVICE):
+        try:
+            os.remove(d)
+        except OSError:
+            pass
     lauf('systemctl', 'daemon-reload')
 
 
@@ -253,10 +288,11 @@ def main():
                 pass
         with open('/etc/motd', 'w', encoding='utf-8') as f:
             f.write(kurz(adr))
-        try:
-            anzeige_einrichten()
-        except Exception:
-            pass
+        for schritt in (anzeige_einrichten, auftraege_einrichten):
+            try:
+                schritt()
+            except Exception:
+                pass
         return 0
     print('\n'.join(zeilen(adr, sys.stdout.isatty())))
     return 0

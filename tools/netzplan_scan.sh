@@ -25,8 +25,22 @@ export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 ZIEL="$(dirname "$TOOLS")"            # Netzplan-Ordner
 SEEN="$TOOLS/seen.tsv"
-# Nur ein Scan zur selben Zeit (wichtig bei „jede Minute“ und bei „Jetzt scannen“): läuft schon einer, hier aufhören
-if command -v flock >/dev/null 2>&1; then exec 8>"$TOOLS/.scan.lock"; flock -n 8 || exit 0; fi
+# Sicherung nie doppelt: alle Aufrufe von backup.py teilen sich diese Sperre
+sicherung() { if command -v flock >/dev/null 2>&1; then ( flock -w "${1:-0}" 7 || exit 0; timeout 600 "$(command -v python3)" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1 ) 7>"$TOOLS/.backup.lock"
+              else timeout 600 "$(command -v python3)" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1; fi; }
+
+# ---------- Aufträge aus dem Browser (eigener Server: systemd startet das sofort, siehe tools/konsole_info.py) ----------
+# „Jetzt sichern“, „Ziel testen“, Wiederherstellen → backup-anfrage.json · „Jetzt scannen“, neue Datenquelle → daten/scan-jetzt
+if [ "$1" = "--auftrag" ]; then
+    [ -f "$ZIEL/backup-anfrage.json" ] && { sicherung 900; rm -f "$ZIEL/backup-anfrage.json"; }   # rm: nie im Kreis auslösen
+    if [ -f "$ZIEL/daten/scan-jetzt" ]; then rm -f "$ZIEL/daten/scan-jetzt"; NP_SPERRE_WARTEN=1 exec bash "$0" --einmal; fi
+    exit 0
+fi
+
+# Nur ein Scan zur selben Zeit (wichtig bei „jede Minute“ und bei „Jetzt scannen“): läuft schon einer, hier aufhören –
+# ein angeforderter Scan wartet stattdessen, bis der laufende fertig ist
+if command -v flock >/dev/null 2>&1; then exec 8>"$TOOLS/.scan.lock"
+    if [ "${NP_SPERRE_WARTEN:-}" = 1 ]; then flock -w 300 8 || exit 0; else flock -n 8 || exit 0; fi; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 JETZT="$(date +%s)"
@@ -286,7 +300,7 @@ chmod 644 "$ZIEL/scan.json"
 [ -n "$PY" ] && [ -f "$TOOLS/plan_pflege.py" ] && timeout 60 "$PY" "$TOOLS/plan_pflege.py" "$ZIEL" >/dev/null 2>&1
 
 # ---------- 6. Backup (⚙ Einstellungen → Daten): täglich automatisch oder auf Anforderung aus dem Browser ----------
-[ -n "$PY" ] && [ -f "$TOOLS/backup.py" ] && timeout 600 "$PY" "$TOOLS/backup.py" "$ZIEL" 2>/dev/null
+[ -n "$PY" ] && [ -f "$TOOLS/backup.py" ] && sicherung 0
 
 # ---------- 7. Automatische Updates (⚙ Einstellungen → Version & Update), nur wenn eingeschaltet, einmal am Tag ----------
 [ -n "$PY" ] && [ -f "$TOOLS/auto_update.py" ] && timeout 300 "$PY" "$TOOLS/auto_update.py" "$ZIEL" >/dev/null 2>&1
@@ -314,7 +328,7 @@ elif [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && command -v flock >/dev/
         rm -f "$ZIEL/daten/scan-jetzt"
         bash "$0" --einmal >/dev/null 2>&1
       else
-        [ -n "$PY" ] && [ -f "$ZIEL/backup-anfrage.json" ] && timeout 600 "$PY" "$TOOLS/backup.py" "$ZIEL" >/dev/null 2>&1
+        [ -n "$PY" ] && [ -f "$ZIEL/backup-anfrage.json" ] && sicherung 0
         [ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$ZIEL/daten/server-befehl.php" ] && "$PY" "$TOOLS/server_befehl.py" >/dev/null 2>&1
       fi
     done

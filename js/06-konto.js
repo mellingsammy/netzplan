@@ -95,7 +95,7 @@ document.addEventListener('click',e=>{
 
 /* ---------- Einstellungen: Mein Konto ---------- */
 let meinKonto=null, kontenListe=null, protokoll=null;
-async function ladeMeinKonto(){ try{ meinKonto=await kontoApi('ich'); if(KONTO.passkey&&location.protocol==='https:'){ try{ meinKonto.passkeys=(await pkApi('liste')).passkeys; }catch{ meinKonto.passkeys=[]; } } }catch(e){ meinKonto={fehler:e.message}; } if(view==='settings'&&(setZeigt('konto')||setZeigt('anmeldung'))) renderPage(); }
+async function ladeMeinKonto(){ try{ meinKonto=await kontoApi('ich'); if(KONTO.passkey&&location.protocol==='https:'){ try{ meinKonto.passkeys=(await pkApi('liste')).passkeys; }catch{ meinKonto.passkeys=[]; } } }catch(e){ meinKonto={fehler:e.message}; } if(view==='settings'&&(setZeigt('konto')||setZeigt('anmeldung')||setZeigt('geraete'))) renderPage(); }
 /* ---------- Passkeys ---------- */
 async function pkApi(aktion,body={}){
   const r=await fetch('passkey.php?aktion='+aktion,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -116,7 +116,7 @@ async function passkeyNeu(){
   }catch(e){ toast(e.message,true); } }
 function pkGeraet(){ const u=navigator.userAgent; return /Android/.test(u)?'Android-Handy':/iPhone|iPad/.test(u)?'iPhone/iPad':/Windows/.test(u)?'Windows-PC':/Mac/.test(u)?'Mac':'Passkey'; }
 page.addEventListener('click',e=>{ const b=e.target.closest('[data-pk="neu"]'); if(b) passkeyNeu(); });
-function meinKontoHTML(teil='konto'){ const T=teil==='anmeldung'?'Anmeldung':'Mein Konto';
+function meinKontoHTML(teil='konto'){ const T=teil==='anmeldung'?'Anmeldung':teil==='geraete'?'Geräte':'Mein Konto';
   if(!meinKonto){ ladeMeinKonto(); return sKopf(T)+'<p class="sub">Wird geladen …</p>'; }
   if(meinKonto.fehler) return sKopf(T)+`<div class="errbox">${esc(meinKonto.fehler)}</div>`;
   const k=meinKonto.konto, G=meinKonto.geraete||[];
@@ -128,7 +128,7 @@ function meinKontoHTML(teil='konto'){ const T=teil==='anmeldung'?'Anmeldung':'Me
   if(KONTO.qr) return `${sKopf('Mein Konto')}
     <div class="warnbox">Du bist hier nur kurz per QR-Code angemeldet (längstens bis ${esc(new Date(KONTO.qr*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))} Uhr). Passwort, Passkeys, Code-Apps und Konten lassen sich so nicht ändern – dafür bitte richtig anmelden.</div>
     <div class="btns" style="margin:12px 0 0"><button data-ka="ab">Abmelden</button></div>${qrHTML}`;
-  if(teil==='anmeldung') return anmeldungHTML(G,Q);
+  if(teil==='anmeldung'||teil==='geraete') return anmeldungHTML(G,Q,teil);
   return `${sKopf('Mein Konto','')}
     ${sKarte([sZeile('Name','',`<b>${esc(k.name)}</b>`,''),
       sZeile('Rechte','',k.admin?'Admin – alles':esc(['Ansehen',...(k.rechte||[]).map(r=>RECHTE_NAMEN[r]||r)].join(', ')),''),
@@ -146,7 +146,7 @@ const ICO_PW='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 const ICO_GER='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
 const ICO_QR='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-6M17 17h.01"/></svg>';
 let anmAlle=false;
-function anmeldungHTML(G,Q){
+function anmeldungHTML(G,Q,teil){
   const P=meinKonto.passkeys, T=meinKonto.totps||[], pkGeht=KONTO.passkey&&location.protocol==='https:';
   const zul=t=>t?'zuletzt '+esc(agoTxt(t)):'noch nie benutzt';
   const wege=[
@@ -158,11 +158,12 @@ function anmeldungHTML(G,Q){
     ...Q.map(q=>sEintrag(`${esc(q.geraet)} <span class="tag">per QR-Code</span>${q.dieses?' <span class="tag okt">dieses Gerät</span>':''}`,`${KONTO.admin&&q.konto?esc(q.konto)+' · ':''}<span class="mono">${esc(q.ip)}</span> · bis ${esc(new Date(q.ende*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))} Uhr`,`<button class="link" data-qrab="${esc(q.id)}">Abmelden</button>`,ICO_QR))];
   const A=protZusammen((meinKonto.anmeldungen||[]).filter(x=>istAnmeldung(x.text))), AZ=anmAlle?A:A.slice(0,5);
   const anm=AZ.map(x=>sEintrag(protTitel(x),`${esc(x.geraet)} · <span class="mono">${esc(x.ip)}</span>${x.ueber?' · über die Firewall':''}`,`<span class="sub zzeit">${dZeit(x.zeit)}</span>`));
+  if(teil==='geraete') return `${sKopf('Geräte','')}
+    ${sListe('Angemeldete Geräte',G.length>1?'<button class="link" data-kgab="*">Alle abmelden</button>':'',ger,'Kein Gerät gemerkt – du meldest dich jedes Mal neu an.')}
+    ${sListe('Letzte Anmeldungen',A.length>5?`<button class="link" data-anmalle>${anmAlle?'Weniger':'Alle '+A.length+' zeigen'}</button>`:'',anm,'Noch keine.')}`;
   return `${sKopf('Anmeldung','')}
     ${!pkGeht?'<div class="infobox">Passkeys (Anmelden per Fingerabdruck, Gesicht oder PIN) gehen nur über die HTTPS-Adresse, z. B. https://netzplan.beispiel.de.</div>':''}
     ${sListe('Anmeldewege',plus,wege)}
-    ${sListe('Angemeldete Geräte',G.length>1?'<button class="link" data-kgab="*">Alle abmelden</button>':'',ger,'Kein Gerät gemerkt – du meldest dich jedes Mal neu an.')}
-    ${sListe('Letzte Anmeldungen',A.length>5?`<button class="link" data-anmalle>${anmAlle?'Weniger':'Alle '+A.length+' zeigen'}</button>`:'',anm,'Noch keine.')}
     ${sHilfe(`<ul class="steps"><li><b>Passkey</b> – der bequemste und sicherste Weg: Handy, Windows Hello oder Passwort-Manager bestätigen per Fingerabdruck, Gesicht oder PIN. Kein Passwort, kein Code.</li>
       <li><b>Code-App</b> – der Ersatzweg: Passwort plus 6-stelliger Code. Mehrere Code-Apps sind möglich (z. B. Handy und Passwort-Manager), mindestens eine muss bleiben.</li>
       <li><b>Angemeldete Geräte</b> – dort hast du „angemeldet bleiben“ gewählt (${NP_MERKEN_TAGE_TXT}). Ein fremdes oder verlorenes Gerät hier abmelden.</li>
@@ -228,25 +229,20 @@ page.addEventListener('click',async e=>{
 
 /* ---------- Einstellungen: Benachrichtigungen per Mail (nur Admin) ---------- */
 let mailCfg=null, mailVorl=null;
-async function ladeMail(){ try{ mailCfg=(await kontoApi('mail_laden')).mail; mailVorl=await kontoApi('mail_vorlagen'); }catch(e){ mailCfg={fehler:e.message}; } if(setZeigt('mail')) renderPage(); }
+async function ladeMail(){ try{ mailCfg=(await kontoApi('mail_laden')).mail; mailVorl=await kontoApi('mail_vorlagen'); }catch(e){ mailCfg={fehler:e.message}; } if((setZeigt('mail')||setZeigt('versand')||setZeigt('mailtexte'))) renderPage(); }
 /* Versand eingerichtet? (für die Test-Mail egal, ob die Hinweise schon eingeschaltet sind) */
 const mailVersandOk=c=>!!(c.methode==='oauth2'?(c.google_verbunden&&c.oauth_client_id&&c.secret_gesetzt):(c.host&&c.benutzer&&c.passwort_gesetzt));
 const mailBereit=c=>c.aktiv&&mailVersandOk(c);
 const mailWarum=c=>c.methode==='oauth2'?(!c.oauth_client_id||!c.secret_gesetzt?'Erst Client-ID und Secret eintragen':'Erst „Mit Google verbinden“'):'Erst SMTP-Server, Benutzer und Passwort eintragen';
-function mailHTML(){
-  const H=sKopf('Benachrichtigungen','Mails bei Anmeldung von einem neuen Gerät oder bei Sperren.');
+function mailHTML(teil='mail'){
+  const H=sKopf(teil==='versand'?'Versand':teil==='mailtexte'?'Texte der Mails':'Hinweise',teil==='mail'?'Mails bei Anmeldung von einem neuen Gerät oder bei Sperren.':'');
   if(!mailCfg){ ladeMail(); return H+'<p class="sub">Wird geladen …</p>'; }
   if(mailCfg.fehler) return H+`<div class="errbox">${esc(mailCfg.fehler)}</div>`;
   const c=mailCfg, ja=b=>b?'<span class="tag okt">an</span>':'<span class="tag">aus</span>', g=c.methode==='oauth2';
   const V=mailVorl?mailVorl.vorlagen:{}, S=mailVorl?mailVorl.standard:{};
   const geaendert=k=>V[k]&&S[k]&&['betreff','titel','intro','outro'].some(f=>V[k][f]!==S[k][f]);
-  return H+`
-    ${c.aktiv&&!mailBereit(c)?`<div class="warnbox">Eingeschaltet, aber ${g?'das Google-Konto ist noch nicht verbunden':'SMTP-Server, Benutzer oder Passwort fehlt'} – so geht keine Mail raus.</div>`:''}
-    <div class="setcard zk"><div class="zkopf"><b>Hinweise</b><button class="link" data-mx="hinweise">Ändern</button></div><div class="rows" style="margin:0">
-      <div class="row"><span>Mailversand</span><span>${ja(c.aktiv)}</span></div>
-      <div class="row"><span>Anmeldung von neuem Gerät</span><span>${ja(c.bei_neues_geraet)}</span></div>
-      <div class="row"><span>Sperre nach Fehlversuchen</span><span>${ja(c.bei_sperre)}</span></div>
-      <div class="row"><span>Admin-Adresse</span><span>${c.admin_email?esc(c.admin_email):'<span class="sub">keine</span>'}</span></div></div></div>
+  const warnung=`    ${c.aktiv&&!mailBereit(c)?`<div class="warnbox">Eingeschaltet, aber ${g?'das Google-Konto ist noch nicht verbunden':'SMTP-Server, Benutzer oder Passwort fehlt'} – so geht keine Mail raus.</div>`:''}`;
+  if(teil==='versand') return H+warnung+`
     ${sKarte([
       `<div class="seg" style="margin:10px 0 4px"><button data-mx="m-oauth2" class="${g?'on':''}">Google-Konto</button><button data-mx="m-passwort" class="${g?'':'on'}">Mailserver mit Passwort</button></div>`,
       ...(g?[sZeile('Google-Konto',c.redirect?'':'Verbinden geht nur über die HTTPS-Adresse mit Namen',c.google_verbunden?`${sTag(true,'verbunden')} ${esc(c.oauth_email)}`:'<span class="warnt">nicht verbunden</span>',
@@ -265,7 +261,16 @@ function mailHTML(){
           <li>Client-ID und Client-Secret hier unter Client-ID → „Ändern“ eintragen.</li>
           <li>„Verbinden“ klicken, das Google-Konto wählen und das Häkchen bei „E-Mails … senden“ setzen.</li>
           <li>Wichtig: Steht der Zustimmungsbildschirm bei Google auf „Testen“, verfällt die Verbindung nach 7 Tagen – auf „In Produktion“ stellen.</li></ol>`):''}
+`;
+  if(teil==='mailtexte') return H+`
     ${sListe('Texte der Mails','',mailVorl?Object.entries(V).map(([k,v])=>sEintrag(`${esc(v.name)}${geaendert(k)?' <span class="tag">angepasst</span>':''}`,`Betreff: ${esc(v.betreff)}`,`<button class="link" data-mv="${esc(k)}">Bearbeiten</button>`)):[],'Wird geladen …')}
+`;
+  return H+warnung+`
+    <div class="setcard zk"><div class="zkopf"><b>Hinweise</b><button class="link" data-mx="hinweise">Ändern</button></div><div class="rows" style="margin:0">
+      <div class="row"><span>Mailversand</span><span>${ja(c.aktiv)}</span></div>
+      <div class="row"><span>Anmeldung von neuem Gerät</span><span>${ja(c.bei_neues_geraet)}</span></div>
+      <div class="row"><span>Sperre nach Fehlversuchen</span><span>${ja(c.bei_sperre)}</span></div>
+      <div class="row"><span>Admin-Adresse</span><span>${c.admin_email?esc(c.admin_email):'<span class="sub">keine</span>'}</span></div></div></div>
     ${mailVersandOk(c)?(c.aktiv?'':'<p class="sub" style="font-size:12.5px">Die Hinweise selbst sind noch aus – unter „Hinweise“ → Ändern einschalten.</p>'):''}`;
 }
 async function mailSpeichern(d,msg){ try{ mailCfg=(await kontoApi('mail_speichern',d)).mail; if(msg!==false) toast(msg||'Gespeichert'); renderPage(); return true; }catch(err){ toast(err.message,true); return false; } }

@@ -721,7 +721,7 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
       if(!d.fertig) return; clearInterval(iv);
       if(d.ok){ st.className='status ok'; st.textContent='✓ Der Ordner ist beschreibbar – die Sicherung klappt.'; }
       else { st.className='status nein'; st.textContent='✗ '+(d.fehler||'Ordner nicht beschreibbar')+(d.hinweis?' – '+d.hinweis:''); }
-    }).catch(function(){}); },5000); })();
+    }).catch(function(){}); },2000); })();
   </script>
   <?php endif; ?>
 

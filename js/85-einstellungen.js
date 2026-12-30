@@ -173,12 +173,13 @@ function backupWarnung(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte; if(bkPend
   if(l&&l.ok===false) return `Die letzte Sicherung ist fehlgeschlagen – ${l.fehler||'unbekannter Fehler'}`;
   if(c.taeglich&&c.ziel){ const ok=s.letzte_ok||0; if(!ok) return 'Die tägliche Sicherung ist eingeschaltet, hat aber noch nie geklappt.'; if(Date.now()/1000-ok>36*3600) return `Die letzte erfolgreiche Sicherung ist ${agoTxt(ok)} – die tägliche Sicherung läuft offenbar nicht.`; }
   return ''; }
+const bkMB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
 function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf=bkPfadFehler(c.ziel), w=backupWarnung();
-  const mb=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+  const mb=bkMB;
   const status=!c.ziel?sTag(null,'nicht eingerichtet'):l&&l.ok===false?sTag(false,'✗ fehlgeschlagen'):w?sTag(false,'Achtung'):l?sTag(true,'✓ in Ordnung'):sTag(null,'noch keine Sicherung');
   const letzte=l?(l.ok?`${esc(agoTxt(l.zeit))} · ${mb(l.groesse||0)} · ${l.anzahl||1} ${l.anzahl===1?'Version':'Versionen'} im Ziel`:`${esc(agoTxt(l.zeit))} – ${esc(l.fehler||'unbekannter Fehler')}`):'noch keine';
   const tst=t&&(!l||t.zeit>=l.zeit)&&(t.ziel===undefined||t.ziel===c.ziel)?(t.ok?`<div class="okbox">✓ Ziel getestet ${esc(agoTxt(t.zeit))}: erreichbar und beschreibbar.${t.hinweis?`<br><span class="warnt">${esc(t.hinweis)}</span>`:''}</div>`:`<div class="errbox">✗ Ziel-Test ${esc(agoTxt(t.zeit))}: ${esc(t.fehler)}</div>`):'';
-  const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft in wenigen Sekunden (spätestens nach 10 Minuten). Die Seite aktualisiert sich von selbst.</div>`:'';
+  const pend=bkPending&&bkPending.art!=='wiederherstellen'?`<div class="infobox">⏳ ${bkPending.art==='test'?'Test':'Sicherung'} angefordert ${esc(agoTxt(bkPending.zeit/1000))} – läuft gerade, das Ergebnis erscheint hier gleich.</div>`:'';
   return sKopf('Sicherung','')+
     (w&&!(l&&l.ok===false)?`<div class="warnbox">${esc(w)}</div>`:'')+(l&&l.ok===false?`<div class="errbox">Die letzte Sicherung ist fehlgeschlagen: ${esc(l.fehler||'unbekannter Fehler')}</div>`:'')+
     sKarte([sZeile('Status',l&&l.ok&&l.datei?`<span class="mono">${esc(l.datei)}</span>`:'',status,''),
@@ -190,7 +191,7 @@ function backupHTML(){ const c=bkCfg(), s=bkStatus||{}, l=s.letzte, t=s.test, pf
       sZeile('Automatisch','',c.taeglich?`täglich ${String(c.stunde).padStart(2,'0')}:00 Uhr · ${c.behalten} behalten`:'aus',sKnopf('data-bkx="auto"')),
       sZeile('Passwörter mitsichern','die der Datenquellen – nötig für eine vollständige Wiederherstellung',c.geheim?'ja':'nein',sKnopf('data-bkx="geheim"'))])+
     `<div class="btns"><button class="primary" data-bk="jetzt"${!c.ziel||pf?' disabled':''}>Jetzt sichern</button><button data-bk="test"${!c.ziel||pf?' disabled':''}>Ziel testen</button>${KONTO.admin&&!KONTO.qr?'<button data-act3="dlsicherung">Herunterladen …</button>':''}</div>
-    ${pend}${tst}${restoreHTML(mb)}`; }
+    ${pend}${tst}`; }
 page.addEventListener('click',async e=>{ if(!e.target.closest('[data-bkvor]')) return; const c=bkCfg(), u=bkUmgebung();
   data.meta.backup={...c,ziel:u.vorschlag,...(c.ziel?{}:{taeglich:true})}; logEntry('Backup: Zielordner '+u.vorschlag+' (Vorschlag übernommen)');
   await commitSettings('Sicherung eingerichtet'); toast(`Gesichert wird ab jetzt täglich nach ${u.vorschlag} – die erste Sicherung läuft gleich`); renderPage();
@@ -211,7 +212,7 @@ const BK_TEILE={plan:'Plan-Daten',bilder:'Bilder',geheim:'Konten und Passwörter
 function restoreHTML(mb){ const s=bkStatus||{}, L=Array.isArray(s.liste)?s.liste:[], w0=s.wiederherstellung, w=w0&&Date.now()/1000-w0.zeit<3*86400?w0:null;   // Meldung nach 3 Tagen nicht mehr zeigen
   const res=w?(w.ok?`<div class="okbox">✓ ${esc(agoTxt(w.zeit))} wiederhergestellt aus <span class="mono">${esc(w.datei)}</span>: ${w.teile.map(t=>esc(BK_TEILE[t]||t)).join(', ')}. Der Stand davor liegt als <span class="mono">${esc(w.sicherung_vorher||'')}</span> im Zielordner.</div>`
     :`<div class="errbox">✗ Wiederherstellen ${esc(agoTxt(w.zeit))} fehlgeschlagen: ${esc(w.fehler||'unbekannter Fehler')}</div>`):'';
-  const pend=bkPending&&bkPending.art==='wiederherstellen'?`<div class="infobox">⏳ Wiederherstellen von <span class="mono">${esc(bkPending.datei)}</span> angefordert – läuft in wenigen Sekunden (spätestens nach 10 Minuten).</div>`:'';
+  const pend=bkPending&&bkPending.art==='wiederherstellen'?`<div class="infobox">⏳ Wiederherstellen von <span class="mono">${esc(bkPending.datei)}</span> angefordert – läuft gerade, das Ergebnis erscheint hier gleich.</div>`:'';
   return pend+res+sListe('Wiederherstellen',L.length?`<span class="sub" style="font-size:12.5px">${L.length} im Zielordner</span>`:'',
     L.map(x=>sEintrag(esc(new Date(x.zeit*1000).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})),`${agoKurz(x.zeit)?esc(agoKurz(x.zeit))+' · ':''}${mb(x.groesse)} · ${(x.inhalt||[]).map(t=>esc(BK_TEILE[t]||t)).join(', ')}`,`<button class="link" data-bkrest="${esc(x.datei)}">Wiederherstellen …</button>`)),
     (s.ziel||bkCfg().ziel)?'Noch keine Sicherungen im Zielordner.':'Erst einen Zielordner eintragen und sichern.'); }
@@ -223,16 +224,25 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkrest]
       {k:'bilder',l:'Bilder',hint:'Fotos, Grundrisse, Logo – gehören zu den Plan-Daten',checked:has('bilder'),disabled:!has('bilder')},
       {k:'geheim',l:'Konten und Passwörter',hint:!KONTO.admin?'nur für Admins':has('geheim')?'Konten, Mail-Einstellungen und Passwörter der Datenquellen – ersetzt die jetzigen':'nicht in dieser Sicherung',disabled:!has('geheim')||!KONTO.admin},
       {k:'programm',l:'Programmdateien',hint:!KONTO.admin?'nur für Admins':'Seite, Skripte – nur nötig, wenn das Programm selbst kaputt ist',disabled:!has('programm')||!KONTO.admin}],
-    html:'<p class="sub" style="margin:4px 0 0">Läuft in wenigen Sekunden auf dem Server (spätestens nach 10 Minuten). Ungespeicherte Änderungen hier im Browser gehen dabei verloren.</p>',
+    html:'<p class="sub" style="margin:4px 0 0">Läuft sofort auf dem Server. Ungespeicherte Änderungen hier im Browser gehen dabei verloren.</p>',
     check:v=>Object.keys(BK_TEILE).some(k=>v[k])?null:{_checks:'Bitte mindestens einen Teil auswählen.'}});
   if(!v) return; const teile=Object.keys(BK_TEILE).filter(k=>v[k]);
   try{ const r=await fetch('save.php?action=backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({art:'wiederherstellen',datei,teile})}); const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) throw new Error(j.error||'HTTP '+r.status);
-    bkPending={art:'wiederherstellen',datei,zeit:Date.now()}; logEntry(`Wiederherstellen angefordert: ${datei} (${teile.map(t=>BK_TEILE[t]).join(', ')})`); toast('Wiederherstellen angefordert'); renderPage(); }
+    bkPending={art:'wiederherstellen',datei,zeit:Date.now()}; logEntry(`Wiederherstellen angefordert: ${datei} (${teile.map(t=>BK_TEILE[t]).join(', ')})`); toast('Wiederherstellen läuft …'); renderPage(); bkVerfolgen(); }
   catch(err){ toast('Anfordern ging nicht: '+err.message,true); } });
+/* Nach dem Anfordern alle 2 Sekunden nachsehen, bis das Ergebnis da ist – der Server erledigt es meist binnen Sekunden */
+let bkVerfolgt=false;
+async function bkVerfolgen(){ if(bkVerfolgt) return; bkVerfolgt=true; const start=Date.now(), art=bkPending&&bkPending.art;
+  while(bkPending&&Date.now()-start<(scanAbstand()*60+120)*1000){ await new Promise(r=>setTimeout(r,2000)); await fetchBackupStatus(); }
+  bkVerfolgt=false;
+  if(!bkPending){ const s=bkStatus||{}, x=art==='test'?s.test:art==='wiederherstellen'?s.wiederherstellung:s.letzte;
+    if(x) toast(x.ok===false?`${art==='test'?'Test':art==='wiederherstellen'?'Wiederherstellen':'Sicherung'} fehlgeschlagen: ${x.fehler||'siehe Sicherung'}`:art==='test'?'✓ Ziel funktioniert':art==='wiederherstellen'?'✓ Wiederhergestellt':'✓ Sicherung erstellt',x.ok===false); }
+  else toast('Der Server hat den Auftrag noch nicht erledigt – läuft das Skript? (⚙ Scan & Geräte)',true);
+  if(setZeigt('backup')||setZeigt('wiederherstellen')) renderPage(); }
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bk]'); if(!b) return; const art=b.dataset.bk;
   if(dirty&&!await uiConfirm('Es gibt ungespeicherte Änderungen. Die Sicherung nimmt den zuletzt gespeicherten Stand. Trotzdem fortfahren?',{title:'Ungespeicherte Änderungen',ok:'Fortfahren'})) return;
   try{ const r=await fetch('save.php?action=backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({art})}); const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) throw new Error(j.error||'HTTP '+r.status);
-    bkPending={art,zeit:Date.now()}; toast(art==='test'?'Test angefordert':'Sicherung angefordert'); renderPage(); }
+    bkPending={art,zeit:Date.now()}; toast(art==='test'?'Ziel wird getestet …':'Sicherung läuft …'); renderPage(); bkVerfolgen(); }
   catch(err){ toast('Anfordern ging nicht: '+err.message,true); } });
 /* ---------- Einstellungen: Aufbau (Gruppen im Menü, jede Seite gleich: Überschrift, eine Zeile Erklärung, Karten mit Zeilen „Was | Wert | Ändern“) ---------- */
 const SICO={inst:'<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/>',lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
@@ -247,23 +257,24 @@ const sIco=k=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" strok
    Konto ihn sehen darf, eine Seite nur, wenn mindestens ein Teil übrig bleibt. */
 function setTeile(){
   const qr=!!KONTO.qr;
-  return {konto:true, anmeldung:!qr, general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
+  if(KONTO.admin&&!qr&&!srvBefehl) ladeSrvBefehl();
+  return {konto:true, anmeldung:!qr, geraete:!qr, versand:can('admin')&&!qr, mailtexte:can('admin')&&!qr, wiederherstellen:can('backup'), neustart:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
     konten:can('admin')&&!qr, zugriff:can('einstellungen'), mail:can('admin')&&!qr, backup:can('backup'), export:true,
     version:(KONTO.admin||can('update'))&&!qr, install:true, log:true, login:can('admin')&&!qr};
 }
-const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung'],'Dein Konto, Passwort, Passkeys, Code-App und angemeldete Geräte.'],
+const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung','geraete'],'Dein Konto, Passwort, Passkeys, Code-App und angemeldete Geräte.'],
   ['netzplan','Netzplan','pal',['general','look'],'Name, Standort, Farbe und Logo.'],
   ['scan','Scan & Geräte','radar',['scan','unbekannt','sources','updates'],'Netzwerk-Scan, Datenquellen, unbekannte Geräte und Geräte-Updates.'],
   ['zugang','Konten & Zugriff','users',['konten','zugriff'],'Wer den Netzplan benutzen darf und von wo aus er erreichbar ist.'],
-  ['mail','Benachrichtigungen','bell',['mail'],''],
-  ['daten','Sicherung & Export','db',['backup','export'],'Sicherungen, Wiederherstellen, Export und Drucken.'],
-  ['system','System','pkg',['version','install'],'Version, Updates, Neustart und Anleitungen.'],
+  ['mail','Benachrichtigungen','bell',['mail','versand','mailtexte'],''],
+  ['daten','Sicherung & Export','db',['backup','wiederherstellen','export'],'Sicherungen, Wiederherstellen, Export und Drucken.'],
+  ['system','System','pkg',['version','neustart','install'],'Version, Updates, Neustart und Anleitungen.'],
   ['protokolle','Protokolle','hist',['log','login'],'']];
 /* frühere Seitennamen (Links, ?einst=…) → neue Seite; der Teil wird nach dem Öffnen angesprungen */
 const SET_ALT={daten:'daten',skript:'scan',verlauf:'protokolle',backup:'daten',export:'daten',anmeldung:'konto',general:'netzplan',look:'netzplan',
-  sources:'scan',updates:'scan',unbekannt:'scan',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle'};
+  sources:'scan',updates:'scan',unbekannt:'scan',geraete:'konto',versand:'mail',mailtexte:'mail',wiederherstellen:'daten',neustart:'system',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle'};
 let setTeilZiel=null; const setTeilWahl={};   // je Seite: welcher Reiter offen ist
-const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
+const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',geraete:'Geräte',mail:'Hinweise',versand:'Versand',mailtexte:'Texte',wiederherstellen:'Wiederherstellen',neustart:'Neustart',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
   updates:'Updates',konten:'Konten',zugriff:'Erreichbarkeit',backup:'Sicherung',export:'Export & Drucken',version:'Version & Update',install:'Anleitungen',log:'Änderungen',login:'Anmeldungen'};
 const teilVon=k=>{ const S=setGruppen()[0][1].find(x=>x[0]===k); if(!S) return null; const w=setTeilWahl[k]; return S[3].includes(w)?w:S[3][0]; };
 function setGruppen(){ const T=setTeile();
@@ -345,6 +356,10 @@ page.addEventListener('click',e=>{ const b=e.target.closest('[data-setteil]'); i
 function teilHTML(k){
   if(k==='konto') return meinKontoHTML('konto');
   if(k==='anmeldung') return meinKontoHTML('anmeldung');
+  if(k==='geraete') return meinKontoHTML('geraete');
+  if(k==='versand'||k==='mailtexte') return mailHTML(k);
+  if(k==='wiederherstellen') return sKopf('Wiederherstellen','')+restoreHTML(bkMB);
+  if(k==='neustart') return sKopf('Neustart','Nur auf einem Server, der allein für den Netzplan da ist.')+serverKarteHTML();
   if(k==='konten') return kontenHTML();
   if(k==='login') return loginHTML();
   if(k==='mail') return mailHTML();
@@ -384,7 +399,7 @@ function teilHTML(k){
         autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
       KONTO.admin?sZeile('Update aus Datei','ohne Internet: die Installationshilfe oder eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
-      KONTO.admin?sZeile('Installationshilfe herunterladen','die laufende Version als eine Datei zum Doppelklicken – für eine neue Installation oder ein Update aus Datei, ohne deine Daten','',`<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`):''])+serverKarteHTML()+`<p class="sub" style="margin-top:12px">Neu installieren oder umziehen: Anleitungen unter <a href="#" data-setsec="install">Installation</a>.</p>`;
+      ''])+'';
   return sKopf('Änderungen','')+logHTML();
 }
 function updatesHTML(){
@@ -579,7 +594,7 @@ async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
 const NP_REPO='https://github.com/mellingsammy/netzplan', NP_PROXMOX=`bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"`;
 /* Server neu starten / herunterfahren – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh), nur Admins */
 let srvBefehl=null;
-async function ladeSrvBefehl(){ srvBefehl={laedt:true}; try{ const r=await fetch('aktion.php?server'); srvBefehl=await r.json(); }catch{ srvBefehl={ok:false}; } if(setZeigt('version')) renderPage(); }
+async function ladeSrvBefehl(){ srvBefehl={laedt:true}; try{ const r=await fetch('aktion.php?server'); srvBefehl=await r.json(); }catch{ srvBefehl={ok:false}; } if(view==='settings'&&setSec==='system') renderPage(); }
 function serverKarteHTML(){
   if(!KONTO.admin||KONTO.qr) return '';
   if(!srvBefehl){ ladeSrvBefehl(); return ''; }

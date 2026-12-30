@@ -1,9 +1,10 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Einstellungen: jede Seite mit Reitern oben – es ist immer nur ein Abschnitt zu sehen (z. B. Scan & Geräte: Scan · Unbekannte Geräte · Datenquellen · Updates), Zahlen und Warnpunkte direkt am Reiter",
-    "Deutlich weniger Text: doppelte Einleitungen, Verweise und lange Erklärungen gestrichen, Anleitungen eingeklappt",
-    "Suche und alte Links öffnen direkt den richtigen Reiter"
+    "Mehr Reiter statt gemischter Seiten: Mein Konto (Konto · Anmeldung · Geräte), Benachrichtigungen (Hinweise · Versand · Texte), Sicherung & Export (Sicherung · Wiederherstellen · Export & Drucken), System (Version & Update · Neustart · Anleitungen)",
+    "Aufträge sofort: Jetzt sichern, Ziel testen, Wiederherstellen, Jetzt scannen und neue Datenquellen werden im eigenen Container sofort erledigt (systemd), nicht erst beim nächsten Scan",
+    "Die Seite zeigt das Ergebnis nach wenigen Sekunden von selbst an (vorher bis zu einer Minute Verzögerung) und meldet Erfolg oder Fehler",
+    "Nie zwei Sicherungen gleichzeitig"
   ]
 }
