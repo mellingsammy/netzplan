@@ -582,7 +582,10 @@ def scan():
     macs = set(arp.values())
     ping_q = set()
     for ip, mac, _, aktiv, _ in qh:
-        if not aktiv:
+        if not aktiv:   # Quelle kennt das Gerät, weiß aber nicht, ob es gerade da ist: nur die MAC übernehmen, wenn es auf Ping antwortet
+            if mac and ip in ping and ip not in arp and mac not in macs:
+                arp[ip] = mac
+                macs.add(mac)
             continue
         if mac and ip not in arp and mac not in macs:
             arp[ip] = mac

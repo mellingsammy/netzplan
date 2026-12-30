@@ -1,7 +1,7 @@
 {
- "version": "1.23.2",
+ "version": "1.23.3",
  "datum": "2026-12-30",
  "aenderungen": [
-  "Korrektur: Ausgeschaltete Geräte blieben als online stehen, weil der Server sie noch in seiner Nachbartabelle (ARP) hatte – jetzt zählt nur, was beim Scan wirklich antwortet"
+  "Korrektur: Datenquellen über SNMP (z. B. die Firewall) hielten ausgeschaltete Geräte online, weil ihre ARP-Tabelle alte Einträge behält – jetzt zählt dort nur „gerade erreichbar“, sonst liefert die Quelle nur noch die MAC-Adresse"
  ]
 }

@@ -261,6 +261,7 @@ def unifi(q, geheim):
 # (net-snmp) benutzt, falls auf der NAS vorhanden.
 OID_ARP = '1.3.6.1.2.1.4.22.1.2'      # ipNetToMediaPhysAddress   – Index: ifIndex.a.b.c.d
 OID_ARP_NEU = '1.3.6.1.2.1.4.35.1.4'  # ipNetToPhysicalPhysAddress – Index: ifIndex.1.4.a.b.c.d (IPv4)
+OID_ARP_ZUSTAND = '1.3.6.1.2.1.4.35.1.7'  # ipNetToPhysicalState: 1 reachable, 2 stale, 3 delay, 4 probe, 5 invalid, 6 unknown, 7 incomplete
 
 
 def _ber_len(n):
@@ -397,6 +398,11 @@ def _snmp_v3_walk(host, port, q, geheim, base):
         raise RuntimeError((r.stderr or 'snmpwalk-Fehler').strip().splitlines()[-1][:160])
     out = []
     for line in r.stdout.splitlines():
+        z = re.match(r'^\.?([\d.]+)\s*=\s*INTEGER:\s*(?:\w+\()?(-?\d+)\)?\s*$', line.strip())
+        if z:   # Zahlen (z. B. Zustand eines ARP-Eintrags) wie bei v2c als Bytes
+            n = int(z.group(2))
+            out.append((z.group(1), n.to_bytes(max(1, (n.bit_length() + 8) // 8), 'big', signed=True)))
+            continue
         m = re.match(r'^\.?([\d.]+)\s*=\s*(?:Hex-STRING|STRING):\s*(.*)$', line.strip())
         if m:
             hx = re.sub(r'[^0-9A-Fa-f]', '', m.group(2))
@@ -450,7 +456,18 @@ def snmp(q, geheim):
     sy = roh('system', _system) or {}
     if sy:
         info(name=sy.get('name') or host, modell=sy.get('beschreibung'), laufzeit=sy.get('laufzeit'), ip=host)
-    return [(ip, mac, '', True) for ip, mac in hosts.items()]
+    # Die ARP-Tabelle eines Routers behält auch ausgeschaltete Geräte noch lange. Als „da“ zählt ein Eintrag deshalb
+    # nur, wenn der Router ihn als gerade erreichbar meldet (ipNetToPhysicalState = reachable). Kann er das nicht,
+    # liefert die Quelle nur MAC-Adressen; ob ein Gerät da ist, entscheidet dann der Ping des Netzplans.
+    zustand = {}
+    try:
+        for o, val in walk(OID_ARP_ZUSTAND):
+            idx = o[len(OID_ARP_ZUSTAND) + 1:].split('.')
+            if len(idx) >= 7 and idx[1] == '1' and idx[2] == '4' and val:
+                zustand['.'.join(idx[3:7])] = int.from_bytes(val, 'big', signed=True)
+    except Exception:
+        pass
+    return [(ip, mac, '', zustand.get(ip) == 1) for ip, mac in hosts.items()]
 
 
 TYPEN = {'fritzbox': fritz, 'unifi': unifi, 'snmp': snmp}
