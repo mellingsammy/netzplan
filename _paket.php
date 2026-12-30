@@ -178,7 +178,7 @@ function np_sicherung_dateien(bool $geheim): array {
         foreach ($it as $f) {
             if (!$f->isFile()) continue;
             $rel = $o . '/' . str_replace('\\', '/', substr($f->getPathname(), strlen("$d/$o/")));
-            if (str_starts_with($rel, 'daten/sitzungen/') || in_array($rel, ['daten/einrichtung.php', 'daten/installiert.php', 'daten/.htaccess', 'bilder/.htaccess'], true) || preg_match('/\.(tmp|lock)$/', $rel)) continue;
+            if (str_starts_with($rel, 'daten/sitzungen/') || in_array($rel, ['daten/einrichtung.php', 'daten/installiert.php', 'daten/.htaccess', 'bilder/.htaccess', 'daten/update-wartet.dat'], true) || str_ends_with($rel, '.part') || preg_match('/\.(tmp|lock)$/', $rel)) continue;
             $l[$rel] = (string)file_get_contents($f->getPathname());
         }
     }

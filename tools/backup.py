@@ -151,7 +151,7 @@ def sichern(cfg, art):
     if cfg.get('geheim', True):
         teile += ['quellen-geheim.php', 'daten']   # Passwörter der Datenquellen, Konten (Passwörter verschlüsselt, Code-App-Schlüssel)
     # Sitzungen und Sperrdateien gehören nicht in die Sicherung
-    ohne = lambda ti: None if ('/daten/sitzungen' in ti.name or ti.name.endswith('.lock') or '.tmp' in os.path.basename(ti.name)) else ti
+    ohne = lambda ti: None if ('/daten/sitzungen' in ti.name or ti.name.endswith(('.lock', '.part', '/daten/update-wartet.dat')) or '.tmp' in os.path.basename(ti.name)) else ti
     with tarfile.open(tmp, 'w:gz') as tar:
         for t in teile:
             p = os.path.join(ORDNER, t)

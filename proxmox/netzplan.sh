@@ -135,7 +135,7 @@ apt-get install -y -qq unattended-upgrades >/dev/null   # Sicherheitsupdates fü
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
 a2enmod -q headers rewrite >/dev/null
 sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
-PHPINI=\$(ls /etc/php/*/apache2/php.ini | head -1); sed -i 's/^upload_max_filesize.*/upload_max_filesize = 32M/; s/^post_max_size.*/post_max_size = 40M/' "\$PHPINI"
+PHPINI=\$(ls /etc/php/*/apache2/php.ini | head -1); sed -i 's/^upload_max_filesize.*/upload_max_filesize = 256M/; s/^post_max_size.*/post_max_size = 260M/' "\$PHPINI"
 wget -q -O /tmp/netzplan-installer.php "$INSTALLER_URL"
 php /tmp/netzplan-installer.php --ziel /var/www/html
 rm -f /tmp/netzplan-installer.php

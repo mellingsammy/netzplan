@@ -154,26 +154,56 @@ if ($ich && $aktion === 'bestaetigen') {
 if ($schritt === 'pruefen' && $aktion === 'weiter') gehe('start');
 
 if ($schritt === 'start' && $aktion === 'neu') gehe('konto');
+/** Sicherung (Inhalt der .tar.gz) einspielen – aus dem normalen Hochladen oder aus den Stücken (große Dateien) */
+function sicherung_einspielen(string $roh): void {
+    @ini_set('memory_limit', '1024M'); @set_time_limit(300);
+    if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → zlib anhaken.');
+    $alle = np_tar_lesen($roh); unset($roh);
+    if (!isset($alle['netzplan.json']) || !is_array(json_decode($alle['netzplan.json'], true))) throw new Exception('In der Sicherung fehlt der Plan (netzplan.json).');
+    $n = 0;
+    foreach ($alle as $rel => $inhalt) {
+        $teil = np_sicherung_teil($rel);
+        if ($teil === 'programm' || str_starts_with($rel, 'daten/sitzungen') || $rel === 'daten/einrichtung.php' || $rel === 'daten/installiert.php' || preg_match('#(^|/)\.htaccess$#', $rel)) continue;   // Programm kommt vom Installer
+        if (!np_datei_schreiben(__DIR__ . '/' . $rel, $inhalt)) throw new Exception("„$rel“ ließ sich nicht schreiben – Schreibrechte prüfen.");
+        $n++;
+    }
+    np_ordner_schuetzen();
+    np_aendern('einrichtung', function (&$d) { $d['aktiv'] = true; $d['umzug'] = true; $d['schritt'] = 'netz'; $d['weit'] = 4; return true; }, []);
+    $_SESSION['np_hinweis'] = "Sicherung eingespielt ($n Dateien). Melde dich jetzt mit deinem bisherigen Konto an.";
+}
 if ($schritt === 'start' && $aktion === 'sicherung') {
     try {
         $f = $_FILES['datei'] ?? null;
-        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new Exception(($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? 'Die Datei ist größer, als der Webserver annimmt (' . ini_get('upload_max_filesize') . ').' : 'Bitte zuerst eine Sicherung auswählen.');
-        $roh = (string)file_get_contents($f['tmp_name']);
-        if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken, dann hier erneut versuchen.');
-        $alle = np_tar_lesen($roh);
-        if (!isset($alle['netzplan.json']) || !is_array(json_decode($alle['netzplan.json'], true))) throw new Exception('In der Sicherung fehlt der Plan (netzplan.json).');
-        $n = 0;
-        foreach ($alle as $rel => $inhalt) {
-            $teil = np_sicherung_teil($rel);
-            if ($teil === 'programm' || str_starts_with($rel, 'daten/sitzungen') || $rel === 'daten/einrichtung.php' || $rel === 'daten/installiert.php' || preg_match('#(^|/)\.htaccess$#', $rel)) continue;   // Programm kommt vom Installer
-            if (!np_datei_schreiben(__DIR__ . '/' . $rel, $inhalt)) throw new Exception("„$rel“ ließ sich nicht schreiben – Schreibrechte prüfen.");
-            $n++;
-        }
-        np_ordner_schuetzen();
-        np_aendern('einrichtung', function (&$d) { $d['aktiv'] = true; $d['umzug'] = true; $d['schritt'] = 'netz'; $d['weit'] = 4; return true; }, []);
-        $_SESSION['np_hinweis'] = "Sicherung eingespielt ($n Dateien). Melde dich jetzt mit deinem bisherigen Konto an.";
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new Exception(in_array($f['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Die Datei ist größer, als der Webserver auf einmal annimmt (' . ini_get('upload_max_filesize') . ').' : 'Bitte eine Sicherung auswählen.');
+        sicherung_einspielen((string)file_get_contents($f['tmp_name']));
         header('Location: anmelden.php'); exit;
     } catch (Throwable $ex) { $fehler = $ex->getMessage(); }
+}
+/* Große Sicherung in Stücken (je 1 MB): jede Größe, egal was der Webserver auf einmal annimmt.
+   Nur im Schritt „Neu oder Umzug“ (noch kein Konto), mit dem Sicherheits-Token der Seite. */
+if (isset($_GET['stueck']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    $antwort = function (int $c, array $d) { http_response_code($c); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; };
+    if ($schritt !== 'start' || $hatKonten) $antwort(403, ['ok' => false, 'fehler' => 'Eine Sicherung lässt sich nur am Anfang der Einrichtung einspielen.']);
+    if (!np_csrf_ok($_GET['t'] ?? null)) $antwort(403, ['ok' => false, 'fehler' => 'Die Seite war zu lange offen. Bitte neu laden und noch einmal versuchen.']);
+    $nr = (int)($_GET['nr'] ?? -1); $anzahl = (int)($_GET['anzahl'] ?? 0); $groesse = (int)($_GET['groesse'] ?? 0);
+    if ($nr < 0 || $anzahl < 1 || $nr >= $anzahl || $groesse < 1 || $groesse > 1024 * 1024 * 1024) $antwort(400, ['ok' => false, 'fehler' => 'Ungültige Angaben.']);
+    $teil = np_daten_dir() . '/umzug-' . hash('sha256', session_id()) . '.part';
+    $stueck = (string)file_get_contents('php://input', false, null, 0, 2 * 1024 * 1024 + 1);
+    if ($stueck === '' || strlen($stueck) > 2 * 1024 * 1024) $antwort(400, ['ok' => false, 'fehler' => 'Ungültiges Stück.']);
+    if ($nr === 0) @unlink($teil);
+    $bisher = is_file($teil) ? (int)filesize($teil) : 0;
+    if (($nr === 0) !== ($bisher === 0) || $bisher + strlen($stueck) > $groesse) $antwort(409, ['ok' => false, 'fehler' => 'Die Stücke kamen durcheinander – bitte noch einmal einspielen.']);
+    if (file_put_contents($teil, $stueck, FILE_APPEND | LOCK_EX) === false) $antwort(500, ['ok' => false, 'fehler' => 'Konnte nicht zwischenspeichern – Schreibrechte im Ordner „daten“ prüfen.']);
+    @chmod($teil, 0600);
+    if ($nr < $anzahl - 1) $antwort(200, ['ok' => true]);
+    try {
+        clearstatcache(true, $teil);   // Größe nach dem Anhängen frisch lesen, nicht aus dem Zwischenspeicher von PHP
+        if ((int)filesize($teil) !== $groesse) throw new Exception('Die Datei kam nicht vollständig an – bitte noch einmal einspielen.');
+        $roh = (string)file_get_contents($teil); @unlink($teil);
+        sicherung_einspielen($roh);
+        $antwort(200, ['ok' => true, 'weiter' => 'anmelden.php']);
+    } catch (Throwable $ex) { @unlink($teil); $antwort(400, ['ok' => false, 'fehler' => $ex->getMessage()]); }
 }
 
 /* Farbe sofort merken (wird beim Anklicken gespeichert, nicht erst bei „Weiter“) */
@@ -479,7 +509,7 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
       <label class="ablage" id="ablage">
         <input type="file" name="datei" id="datei" accept=".gz,.tgz,.tar,application/gzip,application/x-tar">
         <span class="ab1" id="ablageText">Sicherung hierher ziehen<br><u>oder auswählen</u></span>
-        <span class="ab2">netzplan-backup-….tar.gz · höchstens <?= $e(ini_get('upload_max_filesize')) ?></span>
+        <span class="ab2">netzplan-backup-….tar.gz</span>
       </label>
       <button class="primary" id="umzugKnopf" disabled>Einspielen</button>
     </form>
@@ -492,7 +522,17 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
     ['dragenter','dragover'].forEach(function(n){ a.addEventListener(n,function(ev){ev.preventDefault(); a.classList.add('ueber');}); });
     ['dragleave','drop'].forEach(function(n){ a.addEventListener(n,function(ev){ev.preventDefault(); a.classList.remove('ueber');}); });
     a.addEventListener('drop',function(ev){ if(ev.dataTransfer.files.length){ d.files=ev.dataTransfer.files; zeig(); } });
-    document.getElementById('umzugForm').addEventListener('submit',function(){ k.disabled=true; k.textContent='Wird eingespielt …'; });
+    var fo=document.getElementById('umzugForm');
+    // in Stücken zu 1 MB hochladen – so spielt keine Größengrenze des Webservers eine Rolle
+    fo.addEventListener('submit',function(ev){ var f=d.files&&d.files[0]; if(!f||!window.fetch||!f.slice) { k.disabled=true; k.textContent='Wird eingespielt …'; return; }
+      ev.preventDefault(); k.disabled=true; var T=fo.elements.t.value, G=1024*1024, n=Math.max(1,Math.ceil(f.size/G)), i=0;
+      function fehler(t){ k.disabled=false; k.textContent='Einspielen'; var b=document.querySelector('.fehler')||document.createElement('div'); b.className='fehler'; b.textContent=t; var h=document.querySelector('h1'); if(!b.parentNode) h.parentNode.insertBefore(b,h); window.scrollTo(0,0); }
+      function naechstes(){ k.textContent=n>1?'Wird hochgeladen … '+Math.round(i/n*100)+' %':'Wird eingespielt …'; if(i===n-1&&n>1) k.textContent='Wird eingespielt …';
+        fetch('einrichten.php?stueck=1&t='+encodeURIComponent(T)+'&nr='+i+'&anzahl='+n+'&groesse='+f.size,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/octet-stream'},body:f.slice(i*G,Math.min(f.size,(i+1)*G))})
+          .then(function(r){ return r.json().catch(function(){ return {ok:false,fehler:'Der Server hat nicht wie erwartet geantwortet ('+r.status+').'}; }); })
+          .then(function(j){ if(!j.ok) return fehler(j.fehler||'Einspielen fehlgeschlagen.'); i++; if(i<n) naechstes(); else location.href=j.weiter||'anmelden.php'; })
+          .catch(function(){ fehler('Keine Verbindung zum Server – bitte noch einmal versuchen.'); }); }
+      naechstes(); });
   })();
   </script>
 
