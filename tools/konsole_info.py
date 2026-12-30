@@ -162,8 +162,9 @@ def anzeige_einrichten():
     os.chmod(ANZEIGE_PFAD, 0o755)
     geaendert = False
     for unit in GETTYS:
-        pfad = lauf('systemctl', 'show', '-p', 'FragmentPath', '--value', unit).strip()
-        if not pfad or not os.path.isfile(pfad):
+        # Original-Unit direkt suchen (systemctl show liefert bei Vorlagen wie getty@.service nicht überall den Pfad)
+        pfad = next((f'{d}/{unit}' for d in ('/usr/lib/systemd/system', '/lib/systemd/system') if os.path.isfile(f'{d}/{unit}')), '')
+        if not pfad:
             continue
         zeilen_ = [l for l in open(pfad, encoding='utf-8').read().splitlines() if l.startswith('ExecStart=') and 'agetty' in l]
         if not zeilen_:
@@ -216,6 +217,19 @@ def main():
     adr = f'http://{ip}/' if ip else '(keine Adresse gefunden)'
     if len(sys.argv) > 1 and sys.argv[1] == '--bildschirm':
         print('\n'.join(l + '\033[K' for l in zeilen(adr)))
+        return 0
+    if len(sys.argv) > 1 and sys.argv[1] == '--pruefen':
+        try:
+            anzeige_einrichten()
+        except Exception as e:
+            print('Fehler beim Einrichten:', e)
+        print('Anzeige-Programm:', 'da' if os.path.isfile(ANZEIGE_PFAD) else 'FEHLT')
+        for unit in GETTYS:
+            z = f'/etc/systemd/system/{unit}.d/netzplan.conf'
+            print(f'{unit}:', 'umgestellt' if os.path.isfile(z) else 'nicht umgestellt')
+        print('Laufende Anmeldungen:', ' '.join(l.split()[0] for l in lauf('systemctl', 'list-units', '--type=service', '--state=active',
+              '--plain', '--no-legend', 'container-getty@*', 'getty@*', 'console-getty.service').splitlines() if l.split()) or 'keine')
+        print('Angemeldet:', lauf('who').strip().replace('\n', ' | ') or 'niemand')
         return 0
     if len(sys.argv) > 1 and sys.argv[1] == '--entfernen':
         anzeige_entfernen()
