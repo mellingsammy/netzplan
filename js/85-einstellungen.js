@@ -517,11 +517,23 @@ page.addEventListener('click',e=>{
   if(e.target.closest('[data-srcon],label.switch')) return;
   const ed=e.target.closest('[data-srcedit]'); if(ed){const q=(data.meta.sources||[]).find(x=>x.id===ed.dataset.srcedit); if(q) openSrcDialog(q.type,q); return;}
 });
+/* Änderungen am Plan: das ganze Protokoll (ein Jahr) kommt aus der Datenbank, je 500; dazu, was hier noch nicht gespeichert ist */
+let planLog=null, planLogLaedt=false;
+async function ladePlanLog(mehr){ if(planLogLaedt) return; planLogLaedt=true;
+  try{ const vor=mehr&&planLog&&planLog.log.length?planLog.log[0].t:''; const r=await fetch('daten.php?was=log'+(vor?'&vor='+encodeURIComponent(vor):''),BG); const j=await r.json();
+    if(j.ok) planLog=mehr&&planLog?{...j,log:[...j.log,...planLog.log]}:j; }catch{}
+  planLogLaedt=false; if(setZeigt('log')) renderPage(); }
 function logHTML(){
-  if(!data.log.length) return '<p class="sub">Noch keine Änderungen protokolliert. Jede Änderung im Bearbeiten-Modus landet hier.</p>';
+  if(!planLog){ ladePlanLog(false); return '<p class="sub">Wird geladen …</p>'; }
+  const seen=new Set(), L=[];
+  for(const l of [...planLog.log,...data.log]){ const k=l.t+'|'+l.msg; if(!seen.has(k)){ seen.add(k); L.push(l); } }
+  L.sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+  if(!L.length) return '<p class="sub">Noch keine Änderungen protokolliert. Jede Änderung im Bearbeiten-Modus landet hier.</p>';
   return `<div class="setcard zk logkarte">`+
-    data.log.slice().reverse().map(l=>`<div class="logitem"><time>${fmtTime(l.t)}</time>${esc(l.msg)}</div>`).join('')+`</div>`;
+    L.reverse().map(l=>`<div class="logitem"><time>${fmtTime(l.t)}</time>${esc(l.msg)}${l.user?` <span class="sub">· ${esc(l.user)}</span>`:''}</div>`).join('')+`</div>`+
+    (planLog.mehr?`<div class="btns"><button data-logmehr>Ältere anzeigen</button></div>`:'');
 }
+page.addEventListener('click',e=>{ if(e.target.closest('[data-logmehr]')) ladePlanLog(true); });
 page.addEventListener('click',async e=>{
   const cpy=e.target.closest('[data-copy]'); if(cpy){copyText(cpy.dataset.copy,cpy.dataset.copywhat||'Text'); return;}
   if(textSelected()) return; /* gerade Text markiert (z. B. zum Kopieren) → nicht auswählen */
@@ -643,7 +655,7 @@ function installHTML(){
   const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
   if(srvOrdner===null) loadOrdner();
   const ord=(scan&&scan.ordner)||srvOrdner||'/var/www/html';
-  const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping fping arp-scan wget cron'],
+  const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring php-sqlite3 python3 iputils-ping fping arp-scan wget cron'],
     ['.htaccess erlauben',"sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf"],
     ['Installer laden',`wget -O /tmp/netzplan-installer.php ${inst}`],
     ['Netzplan installieren','sudo rm -f /var/www/html/index.html && sudo php /tmp/netzplan-installer.php --ziel /var/www/html'],

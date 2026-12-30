@@ -56,6 +56,7 @@ function np_pruefungen(): array {
     foreach (['json' => 'JSON', 'session' => 'Sitzungen', 'mbstring' => 'mbstring (Umlaute)', 'openssl' => 'OpenSSL (Passkeys)'] as $x => $n)
         $l[] = [extension_loaded($x) ? 'ok' : 'nein', "PHP-Erweiterung $n", extension_loaded($x) ? '' : "Die Erweiterung „$x“ im PHP-Profil einschalten."];
     $l[] = [extension_loaded('zlib') ? 'ok' : 'warn', 'PHP-Erweiterung zlib', extension_loaded('zlib') ? '' : 'Nur nötig, um im nächsten Schritt eine Sicherung (.tar.gz) einzuspielen. Bei Debian/Ubuntu ist sie fest in PHP enthalten.'];
+    $l[] = [extension_loaded('pdo_sqlite') ? 'ok' : 'warn', 'PHP-Erweiterung SQLite', extension_loaded('pdo_sqlite') ? '' : 'Für Protokolle und Online-Verlauf. Auf Debian/Ubuntu: sudo apt install php-sqlite3 und Apache neu starten (auf einem eigenen Server erledigt das der Scan von selbst).'];
     $l[] = [extension_loaded('curl') ? 'ok' : 'warn', 'PHP-Erweiterung cURL', extension_loaded('curl') ? '' : 'Für Updates von GitHub und das Neustarten von Geräten nötig. Auf Debian/Ubuntu: sudo apt install php-curl und Apache neu starten.'];
     $schreib = is_writable(__DIR__) && is_writable(__DIR__ . '/daten');
     $l[] = [$schreib ? 'ok' : 'nein', 'Schreibrechte im Netzplan-Ordner', $schreib ? '' : 'Der Webserver muss im Ordner ' . __DIR__ . ' schreiben dürfen (z. B. sudo chown -R www-data:www-data ' . __DIR__ . ').'];

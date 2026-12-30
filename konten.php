@@ -163,7 +163,7 @@ case 'ich':
     $t = array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'] ?? 'Code-App', 'erstellt' => $x['erstellt'] ?? 0, 'zuletzt' => $x['zuletzt'] ?? 0], np_totps($ich));
     // Eigene Einträge aus dem Anmeldeprotokoll (auch fehlgeschlagene Versuche mit diesem Namen) – die letzten 30
     $nm = mb_strtolower($ich['name']); $a = [];
-    foreach (array_reverse(np_lesen('anmeldungen', [])) as $x) {
+    foreach (np_anmeldungen(3000) ?? array_reverse(np_lesen('anmeldungen', [])) as $x) {
         if (($x['kid'] ?? '') !== '' ? $x['kid'] !== $ich['id'] : mb_strtolower((string)($x['name'] ?? '')) !== $nm) continue;
         $a[] = ['zeit' => $x['zeit'] ?? 0, 'ok' => !empty($x['ok']), 'text' => $x['text'] ?? '', 'geraet' => $x['geraet'] ?? '', 'ip' => $x['ip'] ?? '', 'ueber' => np_ip_geteilt((string)($x['ip'] ?? '-'))];
         if (count($a) >= 30) break;
@@ -309,7 +309,7 @@ case 'protokoll':
     admin();
     $s = np_lesen('sperren', []); $jetzt = time(); $gesperrt = [];
     foreach ($s as $key => $v) if (($v['bis'] ?? 0) > $jetzt) $gesperrt[] = ['was' => $key, 'bis' => $v['bis']];
-    $e = array_map(function ($x) { $x['ueber'] = np_ip_geteilt((string)($x['ip'] ?? '-')); return $x; }, array_reverse(np_lesen('anmeldungen', [])));
+    $e = array_map(function ($x) { $x['ueber'] = np_ip_geteilt((string)($x['ip'] ?? '-')); return $x; }, np_anmeldungen(2000) ?? array_reverse(np_lesen('anmeldungen', [])));
     aus(['eintraege' => $e, 'gesperrt' => $gesperrt]);
 
 case 'sperren_aufheben':

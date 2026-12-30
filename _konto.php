@@ -5,7 +5,7 @@
  * Daten liegen in daten/ als .php-Dateien, die mit einem PHP-Abbruch beginnen – ruft man sie im Browser auf,
  * kommt nichts heraus (zusätzlich zur Sperre per .htaccess).
  *   daten/konten.php       Konten: Name, Passwort (bcrypt), Code-App-Schlüssel, Rechte, gemerkte Geräte
- *   daten/anmeldungen.php  Protokoll der letzten Anmeldeversuche
+ *   daten/netzplan.db      Anmeldeprotokoll, Änderungen am Plan, Online-Verlauf (SQLite, siehe _db.php; ohne SQLite: daten/anmeldungen.php)
  *   daten/sperren.php      Fehlversuche pro IP/Konto (Sperre nach zu vielen Versuchen)
  *   daten/notfall.php      einmaliger Notfall-Code (angelegt von tools/notfall_zugang.py per SSH)
  */
@@ -226,9 +226,11 @@ function np_geraet_name(): string {
 
 /* ---------- Protokoll und Sperre ---------- */
 function np_protokoll(string $name, string $ergebnis, bool $ok): void {
-    np_aendern('anmeldungen', function (&$d) use ($name, $ergebnis, $ok) {
-        $kid = np_konto_name($name)['id'] ?? '';   // Konto-Kennung, damit „Meine Anmeldungen“ auch nach Umbenennen stimmt
-        $d[] = ['zeit' => time(), 'name' => mb_substr($name, 0, 40), 'kid' => $kid, 'ip' => np_ip(), 'geraet' => np_geraet_name(), 'ok' => $ok, 'text' => $ergebnis];
+    $kid = np_konto_name($name)['id'] ?? '';   // Konto-Kennung, damit „Meine Anmeldungen“ auch nach Umbenennen stimmt
+    $x = ['zeit' => time(), 'name' => mb_substr($name, 0, 40), 'kid' => $kid, 'ip' => np_ip(), 'geraet' => np_geraet_name(), 'ok' => $ok, 'text' => mb_substr($ergebnis, 0, 500)];
+    if (np_anmeldung_eintragen($x)) return;
+    np_aendern('anmeldungen', function (&$d) use ($x) {   // ohne Datenbank: wie früher als Datei, die letzten 300
+        $d[] = $x;
         if (count($d) > 300) $d = array_slice($d, -300);
         return true;
     }, []);
@@ -501,6 +503,7 @@ function np_favicon(): string {
 }
 
 require_once __DIR__ . '/_mail.php';
+require_once __DIR__ . '/_db.php';
 
 /* ---------- „Erreichbar aus“ auch hinter einem Reverse-Proxy durchsetzen ----------
  * Die .htaccess lässt 127.0.0.1/::1 immer durch – sonst gingen Skripte auf dem Server nicht. Läuft davor ein

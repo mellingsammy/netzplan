@@ -30,6 +30,9 @@ import tempfile
 import time
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import datenbank   # noqa: E402  daten/netzplan.db
+
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ZIEL = os.path.dirname(TOOLS)
 SEEN = os.path.join(TOOLS, 'seen.tsv')
@@ -333,8 +336,8 @@ def hersteller(mac, liste):
 
 
 # ---------------------------------------------------------------- 5. Verlauf (seen.tsv)
-def verlauf(aktuell, cfg, jetzt):
-    """seen.tsv: schlüssel, ip, mac, name, zuerst, zuletzt – aktualisieren, Dubletten und Vergessene entfernen"""
+def seen_datei_laden():
+    """Rückfall ohne Datenbank: tools/seen.tsv"""
     s = {}
     try:
         for z in open(SEEN, encoding='utf-8'):
@@ -342,7 +345,13 @@ def verlauf(aktuell, cfg, jetzt):
             if len(t) >= 6:
                 s[t[0]] = [t[1], t[2], t[3], int(t[4] or 0), int(t[5] or 0)]
     except (OSError, ValueError):
-        pass
+        return None
+    return s
+
+
+def verlauf(aktuell, cfg, jetzt, s, db):
+    """Gesehene Geräte (schlüssel → ip, mac, name, zuerst, zuletzt) aktualisieren, Dubletten und Vergessene entfernen"""
+    s = dict(s or {})
     for ip, mac, name, _ in aktuell:
         k = mac or 'ip:' + ip
         e = s.get(k)
@@ -363,12 +372,15 @@ def verlauf(aktuell, cfg, jetzt):
     if grenze > 0 and cfg['gelesen']:
         bek = cfg['bekannte']
         s = {k: e for k, e in s.items() if e[4] >= grenze or k in bek or 'ip:' + e[0] in bek}
-    schreibe_atomar(SEEN, ''.join(f'{k}\t{e[0]}\t{e[1]}\t{e[2]}\t{e[3]}\t{e[4]}\n' for k, e in s.items()), 0o600)
+    if db is not None:
+        datenbank.gesehen_speichern(db, s)
+    else:
+        schreibe_atomar(SEEN, ''.join(f'{k}\t{e[0]}\t{e[1]}\t{e[2]}\t{e[3]}\t{e[4]}\n' for k, e in s.items()), 0o600)
     return s
 
 
 # ---------------------------------------------------------------- 5b. Online-Verlauf und Meldungen
-VERLAUF_TAGE = 14
+VERLAUF_TAGE = 90
 
 
 def lies_daten(name, std):
@@ -405,11 +417,12 @@ def plan_geraete():
     return out
 
 
-def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz):
-    """daten/verlauf.php: je Gerät die Wechsel online/offline der letzten 14 Tage.
+def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db):
+    """Online-Verlauf (Datenbank, sonst daten/verlauf.php): je Gerät die Wechsel online/offline der letzten 90 Tage.
     Offline erst nach zwei verpassten Läufen (ein verschluckter Ping soll keinen Ausfall erzeugen).
     Meldungen: neues unbekanntes Gerät im Netz, beobachtetes Gerät länger offline bzw. wieder da."""
-    v = lies_daten('verlauf', None)
+    v = datenbank.verlauf_laden(db, ZIEL) if db is not None else lies_daten('verlauf', None)
+    vorher = json.loads(json.dumps(v)) if isinstance(v, dict) else {}
     erster = v is None
     if not isinstance(v, dict):
         v = {}
@@ -439,7 +452,7 @@ def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz):
         grenze = jetzt - VERLAUF_TAGE * 86400   # Alte Wechsel kürzen, den Stand am Fensteranfang behalten
         alt = [x for x in w if x[0] < grenze]
         e['w'] = ([[grenze, alt[-1][1]]] if alt else []) + [x for x in w if x[0] >= grenze]
-    # Unbekannte, die seit 14 Tagen weder da noch eingetragen sind, fallen raus
+    # Unbekannte, die seit 90 Tagen weder da noch eingetragen sind, fallen raus
     for k in [k for k, e in g.items() if k not in da and k not in beobachtet and e.get('z', 0) < jetzt - VERLAUF_TAGE * 86400]:
         del g[k]
 
@@ -464,7 +477,10 @@ def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz):
         elif online and haupt.get('gm'):
             ereignisse.append({'art': 'online', 'geraet': name, 'ip': ip, 'weg': haupt.get('gs', haupt['gm']), 'zurueck': jetzt})
             haupt.pop('gm', None); haupt.pop('gs', None)
-    schreibe_daten('verlauf', v)
+    if db is not None:
+        datenbank.verlauf_speichern(db, v, vorher)
+    else:
+        schreibe_daten('verlauf', v)
     if ereignisse and mail.get('aktiv'):
         mails_verschicken(ereignisse)
 
@@ -507,6 +523,8 @@ def werkzeuge_nachinstallieren():
     if not EIGEN or os.geteuid() != 0 or not werkzeug('apt-get'):
         return
     fehlt = [p for p in ('fping', 'arp-scan') if not werkzeug(p)]
+    if werkzeug('php') and 'pdo_sqlite' not in lauf(['php', '-m'], 20):   # Datenbank für die Oberfläche (seit 1.23)
+        fehlt.append('php-sqlite3')
     marke = os.path.join(TOOLS, '.pakete-versucht')
     if not fehlt or (os.path.exists(marke) and time.time() - os.path.getmtime(marke) < 86400):
         return
@@ -515,6 +533,8 @@ def werkzeuge_nachinstallieren():
     try:
         subprocess.run(['apt-get', 'install', '-y', '-qq'] + fehlt, env=env, timeout=240,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if 'php-sqlite3' in fehlt and werkzeug('systemctl'):
+            subprocess.run(['systemctl', 'reload', 'apache2'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
     except Exception:
         pass
 
@@ -562,16 +582,25 @@ def scan():
 
     liste = herstellerliste()
     try:
-        vorher = {z.split('\t', 1)[0] for z in open(SEEN, encoding='utf-8')}
-    except OSError:
-        vorher = None
-    seen = verlauf(aktuell, cfg, jetzt)
+        db = datenbank.oeffnen(ZIEL)
+        alt = datenbank.gesehen_laden(db, ZIEL)
+        neu_db = db.execute("SELECT v FROM info WHERE k='gesehen_seit'").fetchone() is None
+        vorher = None if neu_db and not alt else set(alt)
+        if neu_db:
+            db.execute("INSERT OR REPLACE INTO info VALUES ('gesehen_seit', ?)", (str(jetzt),))
+    except Exception as e:   # ohne Datenbank (kaputt, kein Platz …) weiter wie früher mit Dateien
+        print(f'Datenbank nicht nutzbar, weiter mit Dateien: {e}', file=sys.stderr)
+        db, alt = None, seen_datei_laden()
+        vorher = None if alt is None else set(alt)
+    seen = verlauf(aktuell, cfg, jetzt, alt, db)
     neu_im_netz = [] if vorher is None else [(ip, mac, name) for ip, mac, name, _ in aktuell
                                              if (mac or 'ip:' + ip) not in vorher and (mac or 'ip:' + ip) not in cfg['bekannte'] and 'ip:' + ip not in cfg['bekannte']]
     try:
-        verlauf_und_meldungen(aktuell, jetzt, neu_im_netz)
-    except Exception:
-        pass
+        verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db)
+    except Exception as e:
+        print(f'Online-Verlauf: {e}', file=sys.stderr)
+    if db is not None:
+        db.close()
     abst, einstellbar = abstand_anwenden(cfg['abstand'])
 
     erst = str(netze[0]) if netze else ''

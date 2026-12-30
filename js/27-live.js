@@ -11,6 +11,7 @@ function liveStarten(){
   let zeitScan=null;
   q.addEventListener('aenderung',e=>{
     const was=e.data;
+    if(was==='plan'&&typeof planLog!=='undefined'&&planLog){ planLog=null; if(setZeigt('log')) renderPage(); }   // Protokoll neu laden
     if(was==='plan'||was==='anwesend') anwesenheit();
     else if(was==='scan'||was==='verlauf'||was==='backup'){ clearTimeout(zeitScan); zeitScan=setTimeout(()=>{ if(!drag) refreshScan(false); },400); }   // mehrere Dateien kurz nacheinander: einmal nachladen
   });

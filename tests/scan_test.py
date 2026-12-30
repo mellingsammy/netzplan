@@ -25,6 +25,10 @@ with tempfile.TemporaryDirectory() as t:
         p = os.path.join(ziel, 'tools', f)
         if os.path.exists(p) and f == 'seen.tsv':
             os.remove(p)
+    # alte Dateien (bis 1.22): müssen in die Datenbank übernommen werden
+    open(os.path.join(ziel, 'tools', 'seen.tsv'), 'w').write('aa:bb:cc:dd:ee:01\t127.0.0.5\taa:bb:cc:dd:ee:01\tAltgerät\t100\t%d\n' % int(time.time()))
+    open(os.path.join(ziel, 'daten', 'verlauf.php'), 'w').write('<?php http_response_code(404); exit; ?>\n' + json.dumps(
+        {'v': 1, 'start': 100, 'letzter': 100, 'geraete': {'aa:bb:cc:dd:ee:01': {'w': [[int(time.time()) - 3600, 1]], 'z': int(time.time()) - 600, 'f': 0, 'ip': '127.0.0.5', 'n': 'Altgerät'}}}))
     open(os.path.join(ziel, 'tools', 'oui.idx'), 'w').write('3C22FB\tApple, Inc.\n')   # nicht aus dem Internet laden
     json.dump({'meta': {'forgetDays': 30}, 'nets': [{'id': 'n', 'subnet': '127.0.0.0/29', 'scan': True}],
                'devices': [{'id': 'd', 'name': 'NAS', 'ip': '127.0.0.2'}]}, open(os.path.join(ziel, 'netzplan.json'), 'w'))
@@ -42,11 +46,20 @@ with tempfile.TemporaryDirectory() as t:
         ok(r.returncode == 0, f'Lauf mit {online} ohne Fehler {r.stderr[-300:] if r.returncode else ""}')
         return json.load(open(os.path.join(ziel, 'scan.json')))
 
+    sys.path.insert(0, os.path.join(ziel, 'tools'))
+    import datenbank
+
     def verlauf():
-        return json.loads(open(os.path.join(ziel, 'daten', 'verlauf.php')).read().split('\n', 1)[1])['geraete']
+        db = datenbank.oeffnen(ziel)
+        try:
+            return datenbank.verlauf_laden(db, ziel)['geraete']
+        finally:
+            db.close()
 
     s = lauf(['127.0.0.1', '127.0.0.2'])
     ok(sorted(e['ip'] for e in s['online']) == ['127.0.0.1', '127.0.0.2'], 'zwei Geräte online')
+    ok(os.path.isfile(os.path.join(ziel, 'daten', 'netzplan.db')) and not os.path.exists(os.path.join(ziel, 'tools', 'seen.tsv')), 'Verlauf in der Datenbank, keine seen.tsv')
+    ok(any(b.get('name') == 'Altgerät' for b in s['bekannt']) and 'aa:bb:cc:dd:ee:01' in verlauf(), 'alte seen.tsv und verlauf.php übernommen')
     ok(set(s) >= {'zeit', 'online', 'bekannt', 'netze', 'abstand', 'erkennung'}, 'scan.json hat alle Felder')
     time.sleep(1)
     lauf(['127.0.0.1'])

@@ -7,6 +7,7 @@ Jeder Test schreibt „✓ …“ oder „✗ …“; bei einem Fehler endet das
 """
 import asyncio
 import json
+import os
 import sys
 from playwright.async_api import async_playwright
 
@@ -82,7 +83,7 @@ async def main():
         # Online-Verlauf im Gerätefenster
         await pg.evaluate("(()=>{view='topo'; sel={t:'dev',id:'nas'}; renderAll();})()")
         await pg.wait_for_timeout(500)
-        txt = await pg.evaluate("document.querySelector('.vlkopf')?.innerText||''")
+        txt = await pg.evaluate("document.querySelector('.vlbox')?.innerText||''")
         ok('Letzte 7 Tage' in txt and 'Ausfall' in txt, f'Online-Verlauf im Gerätefenster ({txt.replace(chr(10), " ")})')
         # Zusätzliche Kopie der Sicherung auf eine Freigabe einrichten
         await pg.evaluate("(()=>{view='settings'; setSec='daten'; setTeilWahl.daten='backup'; renderAll();})()")
@@ -99,12 +100,28 @@ async def main():
         await pg.wait_for_timeout(1000)
         k = await pg.evaluate("data.meta.backup&&data.meta.backup.kopie")
         ok(k == {'an': True, 'art': 'smb', 'ziel': '//nas/Backup/Netzplan', 'benutzer': ''}, f'Kopie auf Freigabe gespeichert ({k})')
+        # 30 Tage: ein Kästchen je Tag
+        await pg.evaluate("(()=>{view='topo'; sel={t:'dev',id:'nas'}; renderAll();})()")
+        await pg.click('[data-vltage="30"]')
+        await pg.wait_for_timeout(300)
+        n = await pg.evaluate("document.querySelectorAll('.vlbox rect').length")
+        ok(28 <= n <= 31, f'Online-Verlauf über 30 Tage ({n} Tage)')
         # Speichern und neu laden
-        await pg.evaluate("(async()=>{data.meta.title='Testnetz gespeichert'; setDirty(true); await save();})()")
+        await pg.evaluate("(async()=>{data.meta.title='Testnetz gespeichert'; logEntry('Titel geändert (Test)'); setDirty(true); await save();})()")
         await pg.wait_for_timeout(800)
         await pg.reload()
         await pg.wait_for_function("typeof data!=='undefined' && !!data", timeout=20000)
         ok(await pg.evaluate("data.meta.title") == 'Testnetz gespeichert', 'Speichern bleibt nach dem Neuladen erhalten')
+        # Änderungsprotokoll: steht in der Datenbank, nicht mehr in netzplan.json
+        r = await pg.evaluate("(async()=>{const j=await (await fetch('daten.php?was=log')).json(); return [j.db, j.log.map(x=>x.msg+'|'+(x.user||''))];})()")
+        ok(r[0] is False or 'Titel geändert (Test)|test' in r[1], f'Protokoll mit Kontoname in der Datenbank ({r[0]}, {r[1][-2:]})')
+        if r[0]:
+            import json as _j
+            plan = _j.load(open(os.environ.get('NP_TESTORDNER', '/tmp/np') + '/netzplan.json'))
+            ok(plan.get('log') == [], f'netzplan.json ohne Protokoll ({len(plan.get("log") or [])} Einträge)')
+            await pg.evaluate("(()=>{view='settings'; setSec='protokolle'; setTeilWahl.protokolle='log'; renderAll();})()")
+            await pg.wait_for_timeout(600)
+            ok('Titel geändert (Test)' in await pg.evaluate("document.querySelector('.logkarte')?.innerText||''"), 'Protokoll-Seite zeigt die Änderung')
         ok(not pg.fehler, f'keine Fehler im Browser {pg.fehler[:3] if pg.fehler else ""}')
         await c.close()
 

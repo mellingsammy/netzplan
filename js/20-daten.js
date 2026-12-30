@@ -216,7 +216,7 @@ function setDirty(v,noHist){dirty=v; REV++;document.body.classList.toggle('dirty
   if(!v) clearTimeout(draftTimer); /* gespeichert: einen noch ausstehenden Zwischenstand nicht mehr schreiben */
   if(v){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(draftKey,JSON.stringify({t:Date.now(),data}))}catch{}},600);}}
 function clearDraft(){try{localStorage.removeItem(draftKey)}catch{}}
-function logEntry(msg){data.log.push({t:new Date().toISOString(),msg}); if(data.log.length>500) data.log.splice(0,data.log.length-500);}
+function logEntry(msg){data.log.push({t:new Date().toISOString(),msg}); if(data.log.length>200) data.log.splice(0,data.log.length-200);}   // das ganze Protokoll liegt auf dem Server
 async function save(){
   const r=await serverSpeichern(false);
   if(r.ok){ setDirty(false); clearDraft(); lastSnap=JSON.stringify(data); toast(r.zusammen?'Gespeichert – zusammengeführt mit den Änderungen, die inzwischen gespeichert wurden':'Gespeichert'); return; }

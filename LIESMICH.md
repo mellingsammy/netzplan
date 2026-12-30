@@ -9,7 +9,7 @@
 | `daten.php`, `bild.php` | Liefern Plan, Scan-Ergebnis, Backup-Status und Bilder – nur nach Anmeldung |
 | `konten.php`, `_konto.php` | Konten, Rechte, Sitzungen |
 | `passkey.php`, `_passkey.php` | Anmelden mit Passkey (nur HTTPS) |
-| `daten/` | Konten, Anmelde-Protokoll, Sperren, Sitzungen – gesperrt für den Browser |
+| `daten/` | Konten, Sperren, Sitzungen und `netzplan.db` (SQLite: Änderungen am Plan und Anmeldungen für ein Jahr, Online-Verlauf für 90 Tage, gesehene Geräte) – gesperrt für den Browser |
 | `css/netzplan.css` | Gestaltung |
 | `js/*.js` | Das Programm, aufgeteilt nach Themen (00 Grundlagen … 90 Start) |
 | `tools/` | Scan (`netzplan_scan.sh`), Datenquellen (`quellen_abfrage.py`), Backup (`backup.py`) |

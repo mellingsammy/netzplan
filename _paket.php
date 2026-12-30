@@ -142,7 +142,7 @@ function np_tar_lesen(string $gz): array {
 }
 /** Zu welchem Teil gehört eine Datei der Sicherung (wie teil_von in backup.py) */
 function np_sicherung_teil(string $rel): string {
-    if ($rel === 'netzplan.json') return 'plan';
+    if ($rel === 'netzplan.json' || $rel === 'daten/netzplan.db') return 'plan';   // Protokolle und Verlauf gehören zum Plan
     if ($rel === 'bilder' || str_starts_with($rel, 'bilder/')) return 'bilder';
     if ($rel === 'quellen-geheim.php' || str_starts_with($rel, 'daten/')) return 'geheim';
     return 'programm';
@@ -178,10 +178,14 @@ function np_sicherung_dateien(bool $geheim): array {
         foreach ($it as $f) {
             if (!$f->isFile()) continue;
             $rel = $o . '/' . str_replace('\\', '/', substr($f->getPathname(), strlen("$d/$o/")));
+            if (preg_match('#^daten/(netzplan\.db.*|\.kopie-.*)$#', $rel)) continue;   // Datenbank: unten als einheitlicher Stand
             if (str_starts_with($rel, 'daten/sitzungen/') || in_array($rel, ['daten/einrichtung.php', 'daten/installiert.php', 'daten/.htaccess', 'bilder/.htaccess', 'daten/update-wartet.dat'], true) || str_ends_with($rel, '.part') || preg_match('/\.(tmp|lock)$/', $rel)) continue;
             $l[$rel] = (string)file_get_contents($f->getPathname());
         }
     }
+    $db = np_db_kopie();
+    if ($db === null && is_file("$d/daten/netzplan.db")) $db = (string)file_get_contents("$d/daten/netzplan.db");
+    if ($db !== null) $l['daten/netzplan.db'] = $db;
     if ($geheim && is_file("$d/quellen-geheim.php")) $l['quellen-geheim.php'] = (string)file_get_contents("$d/quellen-geheim.php");
     return $l;
 }

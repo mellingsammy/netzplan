@@ -21,7 +21,7 @@
    ---------------------------------------------------------------------------------------
    B) LINUX-SERVER (Debian, Ubuntu, Raspberry Pi OS)
    ---------------------------------------------------------------------------------------
-        sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping fping arp-scan
+        sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring php-sqlite3 python3 iputils-ping fping arp-scan
         sudo a2enmod headers rewrite && sudo sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
         sudo php netzplan-installer-{{VERSION}}.php --ziel /var/www/html
         sudo chown -R www-data:www-data /var/www/html && sudo systemctl restart apache2

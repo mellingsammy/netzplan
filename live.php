@@ -5,7 +5,7 @@
  *   plan      jemand hat gespeichert (netzplan.json)
  *   scan      neues Scan-Ergebnis (scan.json)
  *   backup    Sicherung, Test oder Wiederherstellen fertig (backup-status.json)
- *   verlauf   Online-Verlauf aktualisiert (daten/verlauf.php)
+ *   verlauf   Online-Verlauf aktualisiert (nur noch ohne Datenbank: daten/verlauf.php; sonst kommt er mit „scan“)
  *   anwesend  jemand hat das Bearbeiten begonnen oder beendet (daten/anwesend.php)
  * Eine Verbindung läuft knapp eine Minute, dann verbindet sich der Browser von selbst neu (EventSource).
  */

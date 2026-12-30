@@ -21,6 +21,9 @@ Vor dem Wiederherstellen wird der aktuelle Stand automatisch gesichert.
 """
 import json, os, re, sys, tarfile, time, datetime, glob, shutil, subprocess, tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import datenbank   # noqa: E402
+
 ORDNER = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
 STATUS = os.path.join(ORDNER, 'backup-status.json')
 ANFRAGE = os.path.join(ORDNER, 'backup-anfrage.json')
@@ -155,12 +158,20 @@ def sichern(cfg, art):
     if cfg.get('geheim', True):
         teile += ['quellen-geheim.php', 'daten']   # Passwörter der Datenquellen, Konten (Passwörter verschlüsselt, Code-App-Schlüssel)
     # Sitzungen und Sperrdateien gehören nicht in die Sicherung
-    ohne = lambda ti: None if ('/daten/sitzungen' in ti.name or ti.name.endswith(('.lock', '.part', '/daten/update-wartet.dat')) or '.tmp' in os.path.basename(ti.name)) else ti
+    ohne = lambda ti: None if ('/daten/sitzungen' in ti.name or re.search(r'/daten/(netzplan\.db|\.kopie-)', ti.name) or ti.name.endswith(('.lock', '.part', '/daten/update-wartet.dat')) or '.tmp' in os.path.basename(ti.name)) else ti
     with tarfile.open(tmp, 'w:gz') as tar:
         for t in teile:
             p = os.path.join(ORDNER, t)
             if os.path.exists(p):
                 tar.add(p, arcname='netzplan/' + t, filter=ohne)
+        # Datenbank (Protokolle, Online-Verlauf) immer – als einheitlicher Stand, auch während der Scan schreibt
+        kopie = os.path.join(ziel, '.' + name + '.db.tmp')
+        try:
+            if datenbank.sicherungskopie(ORDNER, kopie):
+                tar.add(kopie, arcname='netzplan/daten/netzplan.db')
+        finally:
+            if os.path.exists(kopie):
+                os.remove(kopie)
     os.replace(tmp, os.path.join(ziel, name))
     os.chmod(os.path.join(ziel, name), 0o600)
     # alte Sicherungen löschen
@@ -335,7 +346,7 @@ TEILE = {'plan': 'Plan-Daten', 'bilder': 'Bilder', 'geheim': 'Konten und Passwö
 
 
 def teil_von(rel):
-    if rel == 'netzplan.json':
+    if rel in ('netzplan.json', 'daten/netzplan.db'):   # Protokolle und Verlauf gehören zum Plan
         return 'plan'
     if rel == 'bilder' or rel.startswith('bilder/'):
         return 'bilder'

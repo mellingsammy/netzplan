@@ -161,6 +161,11 @@ if ($action === 'save') {
     // Atomar schreiben: erst Temp-Datei, dann umbenennen
     if (!is_array($data['meta'] ?? null)) $data['meta'] = [];
     $data['meta']['rev'] = bin2hex(random_bytes(8));     // Kennung dieses Stands
+    // Änderungsprotokoll in die Datenbank (neue Einträge mit dem Namen des Kontos); netzplan.json bleibt klein
+    if (np_db()) {
+        try { np_plan_log_eintragen(is_array($data['log'] ?? null) ? $data['log'] : [], (string)($konto['name'] ?? '')); $data['log'] = []; }
+        catch (Throwable $e) { error_log('Netzplan: Protokoll nicht in der Datenbank: ' . $e->getMessage()); }
+    }
     $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $tmp = "$file.tmp";
     if (file_put_contents($tmp, $json, LOCK_EX) === false || !rename($tmp, $file)) {

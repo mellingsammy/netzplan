@@ -36,7 +36,7 @@ Dort führt der Einrichtungsassistent weiter.
 ### Linux-Server (Debian, Ubuntu, Raspberry Pi OS)
 
 ```bash
-sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping fping arp-scan wget
+sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring php-sqlite3 python3 iputils-ping fping arp-scan wget
 sudo a2enmod headers rewrite
 sudo sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 wget -O /tmp/netzplan-installer.php https://raw.githubusercontent.com/mellingsammy/netzplan/main/dist/netzplan-installer.php

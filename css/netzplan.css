@@ -715,5 +715,5 @@ h3.setabschnitt{font-size:15.5px;margin:0 0 2px;font-weight:650}
 
 /* Online-Verlauf im Gerätefenster */
 .vlbox{margin:10px 0 4px}.vlkopf{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px;font-size:13px}
-.vlkopf .sub{font-size:12px}.vlraster{width:100%;max-width:330px;display:block}.vlraster .vlt{font-size:8px;fill:var(--muted)}
+.vlkopf .sub{font-size:12px}.vlzahl{font-size:12px;margin:-2px 0 6px}.vlwahl{display:inline-flex;gap:8px}.vlwahl button{font-size:12px;padding:0;color:var(--muted)}.vlwahl button.on{color:var(--text);font-weight:600}.vlraster{width:100%;max-width:330px;display:block}.vlraster .vlt{font-size:8px;fill:var(--muted)}
 .vlmeld{margin:6px 0 2px;font-size:13px}
