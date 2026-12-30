@@ -1,6 +1,7 @@
 #!/bin/bash
 # Netzplan – diesen Server als „nur für den Netzplan“ markieren (z. B. ein eigener Proxmox-Container oder eine VM).
-# Danach kann man ihn im Netzplan unter ⚙ Version & Update neu starten und herunterfahren (nur Admins).
+# Danach kann man ihn im Netzplan unter ⚙ Version & Update neu starten und herunterfahren (nur Admins), und die
+# Konsole zeigt beim Öffnen eine Begrüßung mit Adresse, Version und Zustand (wie bei Home Assistant).
 #
 #   sudo bash tools/eigener_server.sh          einschalten
 #   sudo bash tools/eigener_server.sh --aus    wieder ausschalten
@@ -11,7 +12,10 @@ set -e
 ORDNER="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$1" = "--aus" ]; then
   systemctl disable --now netzplan-befehl.path >/dev/null 2>&1 || true
-  rm -f /etc/systemd/system/netzplan-befehl.path /etc/systemd/system/netzplan-befehl.service /etc/netzplan/eigener-server
+  systemctl disable netzplan-konsole.service >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/netzplan-befehl.path /etc/systemd/system/netzplan-befehl.service /etc/netzplan/eigener-server \
+        /etc/systemd/system/netzplan-konsole.service /usr/local/bin/netzplan-info
+  printf 'Debian GNU/Linux \\n \\l\n\n' > /etc/issue; : > /etc/motd   # Begrüßung zurück auf Standard
   systemctl daemon-reload 2>/dev/null || true
   echo "Ausgeschaltet – der Netzplan kann diesen Server nicht mehr neu starten oder herunterfahren."; exit 0
 fi
@@ -34,5 +38,20 @@ Description=Netzplan: Server-Befehl ausführen
 Type=oneshot
 ExecStart=/usr/bin/python3 $ORDNER/tools/server_befehl.py
 UNIT
-systemctl daemon-reload && systemctl enable -q --now netzplan-befehl.path
-echo "Eingeschaltet – im Netzplan unter ⚙ Version & Update gibt es jetzt „Server neu starten“ und „Herunterfahren“."
+# Begrüßung in der Konsole (wie bei Home Assistant): Adresse, Version, Scan, Einrichtung, Updates, Sicherung
+cat > /etc/systemd/system/netzplan-konsole.service <<UNIT
+[Unit]
+Description=Netzplan: Begrüßung in der Konsole aktualisieren
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 $ORDNER/tools/konsole_info.py --schreiben
+[Install]
+WantedBy=multi-user.target
+UNIT
+printf '#!/bin/sh\nexec /usr/bin/python3 %s/tools/konsole_info.py "$@"\n' "$ORDNER" > /usr/local/bin/netzplan-info && chmod 755 /usr/local/bin/netzplan-info
+chmod -x /etc/update-motd.d/10-uname 2>/dev/null || true   # Debians Standardtext nach der Anmeldung weglassen
+systemctl daemon-reload && systemctl enable -q --now netzplan-befehl.path && systemctl enable -q netzplan-konsole.service
+python3 "$ORDNER/tools/konsole_info.py" --schreiben || true
+echo "Eingeschaltet – im Netzplan unter ⚙ Version & Update gibt es jetzt „Server neu starten“ und „Herunterfahren“; die Konsole zeigt eine Begrüßung mit der Adresse (netzplan-info)."

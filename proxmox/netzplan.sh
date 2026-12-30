@@ -36,8 +36,8 @@ wt --title "Netzplan" --yesno "Dieses Skript erstellt einen neuen Container oder
 
 # ---------- Art ----------
 ART=$(wt --title "Art" --radiolist "Container oder VM?\n\nFür den Netzplan macht es keinen Unterschied – ein Container ist kleiner und schneller.\n(Leertaste wählt, Enter bestätigt)" 16 72 2 \
-  "lxc" "Container (LXC) – 512 MB RAM, 4 GB, empfohlen" ON \
-  "vm"  "Virtuelle Maschine – 1 GB RAM, 8 GB, komplett getrennt" OFF) || abbruch
+  "lxc" "Container (LXC) – 512 MB Arbeitsspeicher, 4 GB Speicherplatz – empfohlen" ON \
+  "vm"  "Virtuelle Maschine – 1 GB Arbeitsspeicher, 8 GB Speicherplatz" OFF) || abbruch
 
 # ---------- ID und Name ----------
 NEXTID=$(pvesh get /cluster/nextid 2>/dev/null || echo 100)
@@ -104,10 +104,10 @@ fi
 
 # ---------- Größe ----------
 if [ "$ART" = lxc ]; then CORES=1; RAM=512; DISK=4; else CORES=1; RAM=1024; DISK=8; fi
-if wt --title "Größe" --yesno "Standard: ${CORES} Kern, ${RAM} MB RAM, ${DISK} GB Platte.\n\nPasst das? („Nein“ = selbst festlegen)" 11 60; then :; else
-  CORES=$(wt --inputbox "CPU-Kerne:" 8 40 "$CORES") || abbruch
-  RAM=$(wt --inputbox "RAM in MB:" 8 40 "$RAM") || abbruch
-  DISK=$(wt --inputbox "Platte in GB:" 8 40 "$DISK") || abbruch
+if wt --title "Größe" --yesno "Vorschlag:\n\n  Prozessor:        ${CORES} Kern\n  Arbeitsspeicher:  ${RAM} MB (RAM)\n  Speicherplatz:    ${DISK} GB (virtuelle Festplatte)\n\nDas reicht für den Netzplan gut. Passt das?\n(„Nein“ = selbst festlegen)" 15 64; then :; else
+  CORES=$(wt --inputbox "Prozessor-Kerne:" 8 40 "$CORES") || abbruch
+  RAM=$(wt --inputbox "Arbeitsspeicher (RAM) in MB:" 8 50 "$RAM") || abbruch
+  DISK=$(wt --inputbox "Speicherplatz (virtuelle Festplatte) in GB:" 8 56 "$DISK") || abbruch
   [[ "$CORES$RAM$DISK" =~ ^[0-9]+$ ]] || fehler "Bitte nur Zahlen."
 fi
 
@@ -117,7 +117,7 @@ wt --title "Zusammenfassung" --yesno "So wird es angelegt:\n
   ID / Name: $ID / $NAME
   Netz:      $BR$([ -n "$VLAN" ] && echo ", VLAN $VLAN"), $([ "$NETZART" = fest ] && echo "$IPADR, Gateway $GW" || echo "DHCP")
   Speicher:  $STORAGE
-  Größe:     $CORES Kern, $RAM MB RAM, $DISK GB
+  Größe:     $CORES Kern, $RAM MB Arbeitsspeicher, $DISK GB Speicherplatz
   Start:     automatisch beim Hochfahren von Proxmox\n\nJetzt anlegen?" 18 72 || abbruch
 clear
 echo -e "\n ${FT}Netzplan wird eingerichtet …${NO}\n"

@@ -1,11 +1,9 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Synology-Anleitung komplett nach echten DSM-Fenstern überarbeitet: Web Station prüfen (Apache und PHP), Ordner und Schreibrechte, curl als eigener Schritt, PHP-Profil, Apache statt Nginx, Webdienstportal mit Haken bei HTTP",
-    "Netzwerk-Scan: genauer Zeitplan im Aufgabenplaner mit deutlichem Hinweis auf „Letzte Ausführungszeit 23:50“, Pfad und Befehl als nummerierte Schritte",
-    "HTTPS: Name im Heimnetz, Zertifikat von Let’s Encrypt, Reverse Proxy mit Zugangskontrollprofil, Zertifikat zuweisen – Schritt für Schritt",
-    "Mehr Beispielbilder (27), auch im Einrichtungsassistenten und auf der Seite Netzwerk-Scan bessere Anleitung",
-    "Einrichtungsassistent: Hinweis zu curl aktualisiert (nötig für Updates und Geräte-Neustarts)"
+    "Proxmox-Container und -VM zeigen in der Konsole eine Begrüßung wie Home Assistant: Adresse zum Öffnen im Browser, Version, Netzwerk-Scan, Einrichtung, Updates, Sicherung (Befehl „netzplan-info“)",
+    "Proxmox-Skript: „Arbeitsspeicher“ und „Speicherplatz“ statt „RAM“ und „GB“ ohne Erklärung, Größen-Abfrage übersichtlicher",
+    "Anleitung: Beispielbild der Konsole, Größen erklärt"
   ]
 }

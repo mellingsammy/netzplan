@@ -269,5 +269,8 @@ chmod 644 "$ZIEL/scan.json"
 # ---------- 8. Neustart/Herunterfahren aus dem Browser – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh) ----------
 [ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$ZIEL/daten/server-befehl.php" ] && "$PY" "$TOOLS/server_befehl.py" >/dev/null 2>&1
 
+# ---------- 9. Begrüßung in der Konsole aktualisieren (nur auf einem Server „nur für den Netzplan“) ----------
+[ -n "$PY" ] && [ -f /etc/netzplan/eigener-server ] && [ -f "$TOOLS/konsole_info.py" ] && "$PY" "$TOOLS/konsole_info.py" --schreiben >/dev/null 2>&1
+
 [ "$1" = "--zeigen" ] && { echo "Online: $(wc -l < "$TMP/aktuell") Geräte  (IP | MAC | Name | Hersteller | Ping)"; while IFS='|' read -r ip mac name ping; do echo "$ip | $mac | ${name:--} | ${mac:+${VENDOR[$mac]}} | Ping $ping"; done < <(tr '\t' '|' < "$TMP/aktuell"); }
 exit 0

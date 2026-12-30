@@ -115,11 +115,11 @@ const WEGE={
  proxmox:{titel:'Proxmox',kurz:'eigener Container oder VM per Einzeiler · etwa 5 Minuten',empf:true,schritte:()=>[
   {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'+bspBild('px_shell')},
   {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'+bspBild('px_befehl')},
-  {t:'Die Fragen beantworten',h:`<ul><li><b>Container oder VM</b> – Container reicht, ist kleiner und schneller</li><li><b>ID</b> und <b>Name</b> – die Vorschläge passen meist</li>
+  {t:'Die Fragen beantworten',h:`<ul><li><b>Container oder VM</b> – Container reicht, ist kleiner und schneller (512 MB Arbeitsspeicher und 4 GB Speicherplatz genügen)</li><li><b>ID</b> und <b>Name</b> – die Vorschläge passen meist</li>
      <li><b>Root-Passwort</b> (zweimal) – für die Anmeldung an der Konsole</li><li><b>Bridge</b> – das Netz, dessen Geräte der Netzplan sehen soll</li>
      <li><b>Feste IP</b> mit Netzmaske und Gateway (empfohlen) oder DHCP · optional <b>VLAN</b></li><li><b>Speicher</b> und <b>Größe</b></li></ul>
      <p>Nach der Zusammenfassung „Ja“: Container bzw. VM wird angelegt, startet künftig automatisch mit, der Netzplan wird installiert und der Netzwerk-Scan eingerichtet.</p>`+bspBild('px_frage')},
-  {t:'Netzplan im Browser öffnen',h:'<p>Das Skript zeigt am Ende die Adresse, z. B. <code>http://192.168.1.50/</code> – öffnen, der Einrichtungsassistent führt durch den Rest.</p>'+bspBild('px_fertig')},
+  {t:'Netzplan im Browser öffnen',h:'<p>Das Skript zeigt am Ende die Adresse, z. B. <code>http://192.168.1.50/</code> – öffnen, der Einrichtungsassistent führt durch den Rest.</p><p>Vergessen? In Proxmox den neuen Container bzw. die VM anklicken → <b>Konsole</b>: Dort steht – wie bei Home Assistant – die Adresse, dazu Version, Netzwerk-Scan, Updates und Sicherung.</p>'+bspBild('px_fertig')+bspBild('px_konsole')},
   {t:'Sicherung über Proxmox',opt:true,h:'<p>Sicherst du schon „alle“ Gäste (Rechenzentrum → Backup), ist der Netzplan automatisch dabei. Sonst dort eine Backup-Aufgabe anlegen. Zusätzlich im Netzplan unter ⚙ Sicherung den Vorschlag übernehmen.</p>'+bspBild('px_backup')}]},
  linux:{titel:'Linux-Server oder Raspberry Pi',kurz:'Debian, Ubuntu oder Raspberry Pi OS',schritte:()=>[
   {t:'Per SSH am Server anmelden',h:'<p>z. B. <code>ssh benutzer@192.168.1.20</code> – die folgenden Befehle nacheinander ausführen.</p>'},
