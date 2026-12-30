@@ -1,9 +1,9 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Einstellungen neu geordnet: 8 Seiten statt 16 – Mein Konto, Netzplan, Scan & Geräte, Konten & Zugriff, Benachrichtigungen, Sicherung & Export, System, Protokolle",
-    "Alles zum Scan auf einer Seite: Status, Jetzt scannen, Wie oft, unbekannte Geräte mit Aufräumen, Datenquellen, Geräte-Updates",
-    "Anleitungen unter System eingeklappt; Protokolle mit Umschalter Änderungen/Anmeldungen; alte Links führen auf die neue Seite und springen zum Abschnitt"
+    "Synology ist kein Installationsweg mehr: Anleitungen, Installationshilfe, Installer, Assistent und README zeigen nur noch Proxmox (am einfachsten) und Linux-Server – alles kürzer und übersichtlicher",
+    "Bestehende Synology-Installationen laufen weiter, bekommen aber keine eigenen Anleitungen mehr",
+    "Netzwerk-Scan-Anleitung: nur noch Cron, beim Proxmox-Skript schon erledigt"
   ]
 }

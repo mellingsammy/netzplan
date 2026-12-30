@@ -55,10 +55,10 @@ function np_pruefungen(): array {
     $l[] = [version_compare(PHP_VERSION, '8.1', '>=') ? 'ok' : 'nein', 'PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.1', '>=') ? '' : 'Mindestens PHP 8.1 nötig – in der Web Station bzw. beim Webserver ein neueres PHP-Profil wählen.'];
     foreach (['json' => 'JSON', 'session' => 'Sitzungen', 'mbstring' => 'mbstring (Umlaute)', 'openssl' => 'OpenSSL (Passkeys)'] as $x => $n)
         $l[] = [extension_loaded($x) ? 'ok' : 'nein', "PHP-Erweiterung $n", extension_loaded($x) ? '' : "Die Erweiterung „$x“ im PHP-Profil einschalten."];
-    $l[] = [extension_loaded('zlib') ? 'ok' : 'warn', 'PHP-Erweiterung zlib', extension_loaded('zlib') ? '' : 'Nur nötig, um im nächsten Schritt eine Sicherung (.tar.gz) einzuspielen. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → „zlib“ anhaken.'];
-    $l[] = [extension_loaded('curl') ? 'ok' : 'warn', 'PHP-Erweiterung cURL', extension_loaded('curl') ? '' : 'Für Updates von GitHub und das Neustarten von Geräten nötig. Synology: Web Station → Skript-Spracheinstellungen → PHP → Profil bearbeiten → Erweiterungen → „curl“ anhaken.'];
+    $l[] = [extension_loaded('zlib') ? 'ok' : 'warn', 'PHP-Erweiterung zlib', extension_loaded('zlib') ? '' : 'Nur nötig, um im nächsten Schritt eine Sicherung (.tar.gz) einzuspielen. Bei Debian/Ubuntu ist sie fest in PHP enthalten.'];
+    $l[] = [extension_loaded('curl') ? 'ok' : 'warn', 'PHP-Erweiterung cURL', extension_loaded('curl') ? '' : 'Für Updates von GitHub und das Neustarten von Geräten nötig. Auf Debian/Ubuntu: sudo apt install php-curl und Apache neu starten.'];
     $schreib = is_writable(__DIR__) && is_writable(__DIR__ . '/daten');
-    $l[] = [$schreib ? 'ok' : 'nein', 'Schreibrechte im Netzplan-Ordner', $schreib ? '' : 'Der Webserver muss im Ordner ' . __DIR__ . ' schreiben dürfen (z. B. Synology: Ordner-Rechte für „http“).'];
+    $l[] = [$schreib ? 'ok' : 'nein', 'Schreibrechte im Netzplan-Ordner', $schreib ? '' : 'Der Webserver muss im Ordner ' . __DIR__ . ' schreiben dürfen (z. B. sudo chown -R www-data:www-data ' . __DIR__ . ').'];
     [$s, $t] = np_schutz_pruefen();
     $l[] = [$s, 'Zugriffsschutz (.htaccess)', $t];
     return $l;
@@ -157,7 +157,7 @@ if ($schritt === 'start' && $aktion === 'neu') gehe('konto');
 /** Sicherung (Inhalt der .tar.gz) einspielen – aus dem normalen Hochladen oder aus den Stücken (große Dateien) */
 function sicherung_einspielen(string $roh): void {
     @ini_set('memory_limit', '1024M'); @set_time_limit(300);
-    if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Synology: Web Station → Skript-Spracheinstellungen → PHP-Profil bearbeiten → Erweiterungen → zlib anhaken.');
+    if (str_starts_with($roh, "\x1f\x8b") && !function_exists('gzdecode')) throw new Exception('Zum Einspielen einer .tar.gz-Sicherung fehlt auf diesem Server die PHP-Erweiterung „zlib“. Auf Debian/Ubuntu ist sie Teil von PHP – sonst das Paket für zlib nachinstallieren.');
     $alle = np_tar_lesen($roh); unset($roh);
     if (!isset($alle['netzplan.json']) || !is_array(json_decode($alle['netzplan.json'], true))) throw new Exception('In der Sicherung fehlt der Plan (netzplan.json).');
     $n = 0;
@@ -613,16 +613,7 @@ location ~ ^<?= $e(np_pfad()) ?>(.*\.(json|tsv|md|py|sh|idx|lock|gz|tmp)|oberfla
   <p class="sub">Ein kleines Skript schaut alle 10 Minuten, welche Geräte online sind, und zieht IPs nach. Es läuft auf dem Server, nicht im Browser – deshalb trägst du es einmal selbst ein.</p>
   <?php endif; ?>
   <div class="status<?= $laeuft ? ' ok' : ' warte' ?>" id="scanStatus"><?= $laeuft ? $e('✓ Der Scan läuft – zuletzt ' . $vorTxt(time() - (int)$ss['zeit']) . ', ' . count($ss['online'] ?? []) . ' Geräte online.') : ($eingetragen ? 'Warte auf den ersten Lauf …' : 'Warte auf den ersten Scan …') ?></div>
-  <?php $synoHtml = function () use ($e, $skript) { ?>
-    <ol class="anleitung">
-      <li>DSM → <b>Systemsteuerung</b> → <b>Aufgabenplaner</b> → <b>Erstellen</b> → <b>Geplante Aufgabe</b> → <b>Benutzerdefiniertes Skript</b></li>
-      <li><b>Allgemein:</b> Vorgang „Netzplan-Scan“, Benutzer <b>root</b></li>
-      <li><b>Zeitplan:</b> Täglich · Start 00:00 · <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken · <b>Alle 10 Minuten</b> · <b>Letzte Ausführungszeit 23:50</b>
-        <div class="hinweisbox">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen</b> – bleibt sie auf 00:00, läuft der Scan nur einmal am Tag.</div></li>
-      <li><b>Aufgabeneinstellungen</b> → Feld „Benutzerdefiniertes Skript“: <b>diesen Befehl kopieren und einfügen</b> (der Ordner stimmt schon):<div class="befehlzeile"><code><?= $e('bash ' . $skript) ?></code><button type="button" class="kopieren">Kopieren</button></div></li>
-      <li><b>OK</b>, die Warnung zur Root-Berechtigung mit <b>OK</b> bestätigen, dann die Aufgabe markieren und einmal <b>Ausführen</b> – hier oben erscheint dann ein grüner Haken.</li>
-    </ol>
-  <?php };
+  <?php
   $linuxHtml = function () use ($e, $skript) { ?>
     <p class="sub klein">In einer Konsole (Debian, Ubuntu, Raspberry Pi OS, Proxmox-Container):</p>
     <div class="befehlzeile mehrzeilig"><code>sudo apt install -y python3 iputils-ping curl samba-common-bin
@@ -632,10 +623,9 @@ sudo bash <?= $e($skript) ?></code><button type="button" class="kopieren">Kopier
   <?php }; ?>
   <?php if ($laeuft || $eingetragen): ?><details class="tipp" id="scanAnleitung"><summary>Anleitung trotzdem anzeigen (z. B. für einen anderen Server)</summary><div style="margin-top:8px"><?php endif; ?>
   <div class="karte" id="scanKarte">
-    <div class="kartekopf"><b><?= $synology ? 'Synology' : 'Linux-Server' ?></b></div>
-    <?php $synology ? $synoHtml() : $linuxHtml(); ?>
+    <div class="kartekopf"><b>Linux-Server</b></div>
+    <?php $linuxHtml(); ?>
   </div>
-  <details class="tipp"><summary><?= $synology ? 'Anderer Linux-Server statt Synology' : 'Synology statt Linux-Server' ?></summary><div class="karte" style="margin-top:8px"><?php $synology ? $linuxHtml() : $synoHtml(); ?></div></details>
   <?php if ($laeuft || $eingetragen): ?></div></details><?php endif; ?>
   <form method="post"><input type="hidden" name="t" value="<?= $e($t) ?>">
     <div class="knoepfe"><button name="aktion" value="zurueck">Zurück</button><button class="primary" name="aktion" value="weiter" id="scanWeiter"><?= ($laeuft || $eingetragen) ? 'Weiter' : 'Später erledigen' ?></button></div>

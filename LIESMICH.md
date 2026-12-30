@@ -1,4 +1,4 @@
-# Netzplan – Einrichtung (Beispiel: Synology NAS)
+# Netzplan – Einrichtung (Proxmox-Container oder Linux-Server)
 
 ## Inhalt
 | Datei | Zweck |
@@ -22,22 +22,22 @@
 ## Einrichten (Installer-Datei)
 Der Netzplan kommt als **eine Datei**: `netzplan-installer-<Version>.php` (im Netzplan unter ⚙ Einstellungen → Daten →
 „Netzplan mitnehmen“ herunterladen – sie enthält das Programm, aber keine Daten).
-1. Auf dem Server einen leeren Ordner im Web-Ordner anlegen (Synology: z. B. `web/netzplan`) und die Datei hineinlegen.
-2. **Schreibrechte:** Der Webserver muss dort schreiben dürfen (Synology: File Station → Rechtsklick → Eigenschaften →
-   Berechtigung → Benutzer **http** Lesen + Schreiben, für Unterordner übernehmen).
-3. Die Datei im Browser öffnen, z. B. `http://<Server>/netzplan/netzplan-installer-1.0.0.php` → **Installieren**.
+Am einfachsten richtet das Proxmox-Skript alles ein (siehe README). Von Hand auf einem Linux-Server mit Apache und PHP:
+1. `sudo php netzplan-installer-<Version>.php --ziel /var/www/html` – oder die Datei in den Web-Ordner legen.
+2. **Schreibrechte:** `sudo chown -R www-data:www-data /var/www/html`.
+3. Die Seite im Browser öffnen (bzw. `http://<Server>/netzplan-installer-<Version>.php` → **Installieren**).
    Der Installer entpackt alles, legt den Zugriffsschutz an (zunächst nur private Netze) und löscht sich danach selbst.
 4. Der **Einrichtungsassistent** führt weiter: Server prüfen → neu anfangen oder **Sicherung einspielen** (Umzug mit
    Plan, Bildern, Konten) → erstes Konto mit zweitem Faktor → Name und Farbe → eigenes Netz und aus welchen Netzen der
-   Netzplan erreichbar ist → Netzwerk-Scan einrichten (Synology-Aufgabenplaner oder cron) → freiwillig: Datenquellen,
+   Netzplan erreichbar ist → Netzwerk-Scan einrichten (cron; beim Proxmox-Skript schon erledigt) → freiwillig: Datenquellen,
    Sicherung, Benachrichtigungen → Übersicht „Fertig“.
 
 **Umziehen:** Im alten Netzplan unter ⚙ Einstellungen → Daten → „Sicherung herunterladen“ (Plan, Bilder, Konten,
 Einstellungen, auf Wunsch die Passwörter der Datenquellen). Auf dem neuen Server im Assistenten „Sicherung einspielen“.
 
 Voraussetzungen: PHP ab 8.1 mit json, session, mbstring, openssl; Apache mit `.htaccess` (bei nginx zeigt der
-Assistent die nötigen Sperr-Regeln). `zlib` nur zum Einspielen einer `.tar.gz`-Sicherung (Synology: Web Station →
-Skript-Spracheinstellungen → PHP-Profil → Erweiterungen). Windows-Server werden nicht unterstützt.
+Assistent die nötigen Sperr-Regeln). `zlib` zum Einspielen einer `.tar.gz`-Sicherung (bei Debian/Ubuntu in PHP enthalten).
+Windows-Server und Synology-NAS werden nicht mehr als Installationsweg unterstützt (bestehende Installationen laufen weiter).
 
 **Automatisch:** unter ⚙ Einstellungen → Version & Update „Automatisch aktualisieren“ einschalten – das Server-Skript
 (Netzwerk-Scan) prüft dann einmal am Tag zur gewählten Stunde GitHub und spielt neue Versionen ein (`tools/auto_update.py`).
@@ -50,8 +50,8 @@ gesichert, nicht mehr benötigte Programmdateien werden entfernt.
 ## Sicherheit – wichtig
 Der Plan verrät den kompletten Aufbau deines Netzes. Deshalb:
 - **Lesen:** Der Ordner sollte nur aus dem LAN/VPN erreichbar sein. Die mitgelieferte `.htaccess` macht das,
-  **wenn** die Web Station mit **Apache 2.4** läuft. Bei nginx gilt sie nicht – dann den Pfad im DSM-Reverse-Proxy
-  bzw. in der Firewall für den Zugriff von außen sperren (oder nur über VPN aufrufen).
+  **wenn** Apache 2.4 läuft. Bei nginx gilt sie nicht – dann den Zugriff von außen in der Firewall sperren (oder nur
+  über VPN aufrufen).
 - **Schreiben:** `save.php` akzeptiert nur Anfragen aus den Netzen, die unter ⚙ Einstellungen → Erreichbarkeit →
   „Bearbeiten erlaubt aus“ angehakt sind (Standard: das oberste Netz unter „Netze“). Ein VPN-Netz, aus dem du
   unterwegs bearbeiten willst, als Netz anlegen und dort anhaken – oder fest in `save.php` (`$ALLOWED_NETS`)
@@ -82,17 +82,15 @@ fehlende MAC per IP, leeres Modell aus einer Datenquelle – auch wenn niemand d
 derselben Sperre wie `save.php`, legt vorher eine Sicherung in `backups/` ab und trägt jede Änderung im Verlauf ein.
 Offene Fenster übernehmen den neuen Stand automatisch bzw. führen ihn beim Speichern zusammen.
 
-Einrichten (einmalig): Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe →
-Benutzerdefiniertes Skript
-- Allgemein: Name `Netzplan-Scan`, Benutzer **root**
-- Zeitplan: Täglich, erste Ausführung 00:00, **Wiederholung alle 10 Minuten**, letzte 23:50
-- Aufgabeneinstellungen → Benutzerdefiniertes Skript:
-  `bash /volume1/web/Netzplan/tools/netzplan_scan.sh`
+Einrichten (einmalig, beim Proxmox-Skript schon erledigt):
+`echo '*/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan`
 
-Test per SSH: `sudo bash /volume1/web/Netzplan/tools/netzplan_scan.sh --zeigen`
+Test: `sudo bash /var/www/html/tools/netzplan_scan.sh --zeigen`
 
-Nach jedem Lauf bleibt das Skript bis kurz vor dem nächsten wach (braucht `flock`, auf Synology, Debian und Ubuntu
-vorhanden) und erledigt Anforderungen aus dem Browser binnen Sekunden: „Ziel testen“, „Jetzt sichern“,
+„↻ Jetzt scannen“ (Seitenleiste, IP-Liste, ⚙ Scan & Geräte) startet sofort einen Lauf. Auf einem Server nur für den
+Netzplan lässt sich unter ⚙ Scan & Geräte → „Wie oft“ jede Minute, alle 2, 5 oder 10 Minuten einstellen.
+
+Nach jedem Lauf bleibt das Skript bis kurz vor dem nächsten wach (braucht `flock`, auf Debian und Ubuntu vorhanden) und erledigt Anforderungen aus dem Browser binnen Sekunden: „Ziel testen“, „Jetzt sichern“,
 Wiederherstellen, Neustart des Servers und das erste Abfragen einer neuen Datenquelle. Von Hand in der Konsole
 gestartet, wartet es nicht.
 
@@ -107,12 +105,12 @@ Lauf nach ihren Geräten fragt (`tools/quellen_abfrage.py`). So kommen MAC-Adres
 Online-Status auch aus Netzen hinter einem Router oder VPN-Tunnel (z. B. eines zweiten Standorts). Die Passwörter liegen
 in `quellen-geheim.php` (nur für den Webserver-Benutzer lesbar, im Browser nicht abrufbar) – nicht in
 netzplan.json. Bei einer Sicherung/einem Umzug diese Datei mitnehmen.
-SNMP v2c funktioniert ohne Zusatzprogramme. SNMP v3 braucht `snmpwalk` (net-snmp) auf der NAS.
+SNMP v2c funktioniert ohne Zusatzprogramme. SNMP v3 braucht `snmpwalk` (net-snmp) auf dem Server.
 Neuen Quellentyp ergänzen: Feldbeschreibung in `SRC_TYPES` (js/85-einstellungen.js) + Abfragefunktion in `TYPEN` (tools/quellen_abfrage.py).
 
 Aufräumen: Unbekannte Geräte (nicht eingetragen), die länger als 30 Tage nicht mehr gesehen wurden,
-verschwinden aus der IP-Liste und aus `tools/seen.tsv`. Die Zahl der Tage stellst du in der IP-Liste
-im Bearbeiten-Modus ein (0 = nie). Eingetragene Geräte werden nie automatisch entfernt.
+verschwinden aus der IP-Liste und aus `tools/seen.tsv`. Die Zahl der Tage stellst du unter ⚙ Scan & Geräte
+ein (0 = nie); „Jetzt aufräumen“ entfernt sofort alle, die gerade offline sind. Eingetragene Geräte werden nie automatisch entfernt.
 
 
 ## In einem anderen Netz einsetzen
@@ -123,7 +121,7 @@ Anpassen: Netze (Reiter „Netze“), Datenquellen (⚙ Einstellungen), erlaubte
 bei Apache die `.htaccess`, und den Scan als geplante Aufgabe einrichten (siehe oben).
 
 ## Backup
-⚙ Einstellungen → Daten: Zielordner **auf dem Server** (z. B. `/volume1/Backup/Netzplan`, nicht im Web-Ordner),
+⚙ Einstellungen → Daten: Zielordner **auf dem Server** (z. B. `/var/backups/netzplan`, nicht im Web-Ordner),
 „täglich ab … Uhr“, Anzahl der Versionen, „Passwörter der Datenquellen mitsichern“. Die Sicherung macht
 `tools/backup.py`, das der Scan bei jedem Lauf aufruft – also auch, wenn kein PC an ist. „Jetzt sichern“ und
 „Ziel testen“ werden beim nächsten Lauf (spätestens nach 10 Minuten) erledigt; das Ergebnis steht in den
@@ -176,9 +174,9 @@ Einstellungen, Zugangsdaten der Datenquellen, Backup, Admin. Der Server prüft b
   Code unter `anmelden.php?notfall` ein neues Passwort setzen (die Seite gibt es nur, solange ein Code gültig ist; ein
   Link dorthin wird nirgends angezeigt). Andere Admins können ein Konto auch unter Konten zurücksetzen. `--entsperren` hebt Sperren auf.
 - Dateien wie `netzplan.json`, `scan.json` und die Ordner `daten/`, `bilder/`, `backups/`, `tools/` sind per `.htaccess`
-  für den Browser gesperrt (Web Station mit Apache). Die Konten liegen zusätzlich in `.php`-Dateien mit Abbruch am Anfang.
-- **HTTPS:** über den Reverse Proxy der Synology, z. B. `https://netzplan.beispiel.de` → `http://localhost:7777`, mit
-  Zugangskontrollprofil „nur Heimnetz“ und internem DNS-Eintrag auf die NAS. `.htaccess` lässt dafür auch 127.0.0.1 herein.
+  für den Browser gesperrt (Apache). Die Konten liegen zusätzlich in `.php`-Dateien mit Abbruch am Anfang.
+- **HTTPS:** über einen Reverse Proxy (z. B. der NAS, Nginx Proxy Manager, Caddy), z. B. `https://netzplan.beispiel.de` →
+  `http://<IP des Containers>/`, nur aus dem Heimnetz, mit internem DNS-Eintrag. Der Netzplan prüft die echte Absender-IP.
 - **Passkeys** (nur über HTTPS): unter „Mein Konto“ hinzufügen; auf der Anmeldeseite „Mit Passkey anmelden“ ersetzt
   Passwort + Code. Admin-„Code-App zurücksetzen“ und der Notfall-Zugang entfernen auch die Passkeys des Kontos.
 
@@ -197,4 +195,4 @@ dann „✎ … bearbeitet gerade auch“. Ist hier nichts ungespeichert, wird e
 - **Server** (nur Admins): unter ⚙ Version & Update „Neu starten“ und „Herunterfahren“ – nur, wenn der Server allein für
   den Netzplan da ist. Das Proxmox-Skript richtet das ein; auf einem eigenen Linux-Server einmalig
   `sudo bash tools/eigener_server.sh` (rückgängig mit `--aus`). Ein kleiner Systemdienst führt die Anforderung sofort
-  als root aus (`tools/server_befehl.py`, nur „neustart“ oder „aus“). Auf einer Synology bewusst nicht möglich.
+  als root aus (`tools/server_befehl.py`, nur „neustart“ oder „aus“). Auf einer NAS bewusst nicht möglich.

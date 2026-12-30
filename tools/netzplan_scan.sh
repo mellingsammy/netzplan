@@ -2,8 +2,8 @@
 # ====================================================================
 # netzplan_scan.sh – sucht alle Geräte in deinen Netzen (wie ein IP-Scanner)
 # ====================================================================
-# Läuft auf der Synology per Aufgabenplaner (alle 10 Minuten, als root):
-#   bash /volume1/web/Netzplan/tools/netzplan_scan.sh
+# Läuft per Cron (alle 10 Minuten, als root – beim Proxmox-Skript eingerichtet):
+#   bash /var/www/html/tools/netzplan_scan.sh
 #
 # Ablauf: alle Adressen anpingen → MAC-Adressen aus der ARP-Tabelle →
 # Gerätenamen direkt bei den Geräten erfragen (mDNS/Bonjour, NetBIOS) und
@@ -300,7 +300,7 @@ chmod 644 "$ZIEL/scan.json"
 # ---------- 10. Bereitschaft bis zum nächsten Lauf: Anforderungen aus dem Browser sofort erledigen ----------
 # Statt bis zu 10 Minuten zu warten, bleibt das Skript nach dem Scan bis kurz vor dem nächsten Lauf wach und schaut alle
 # 3 Sekunden nach: „Ziel testen“/„Jetzt sichern“/Wiederherstellen (backup-anfrage.json), Neustart des Servers und
-# „Jetzt scannen“ (daten/scan-jetzt, z. B. nach dem Anlegen einer Datenquelle). Gilt überall – Synology, Proxmox, Linux.
+# „Jetzt scannen“ (daten/scan-jetzt, z. B. nach dem Anlegen einer Datenquelle). Gilt überall – Proxmox, Linux (und ältere Synology-Installationen).
 # Nur ein Wartender zur selben Zeit (flock); fehlt flock, wird nicht gewartet und alles läuft wie bisher alle 10 Minuten.
 if [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && [ -t 0 ] && [ "${NP_WARTEN:-}" != 1 ]; then :; # in der Konsole von Hand gestartet: nicht warten
 elif [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && command -v flock >/dev/null 2>&1; then

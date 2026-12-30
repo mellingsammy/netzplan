@@ -19,23 +19,7 @@
       am Ende die Adresse, die du im Browser öffnest. Diese Datei brauchst du dafür nicht.
 
    ---------------------------------------------------------------------------------------
-   B) SYNOLOGY NAS
-   ---------------------------------------------------------------------------------------
-      1. Paket-Zentrum: „Web Station“ installieren. Web Station → Überblick: „Apache HTTP Server 2.4“
-         und „PHP 8.2“ müssen auf „Normal“ stehen.
-      2. File Station: in „web“ → Erstellen → Ordner erstellen (z. B. Netzplan) → Eigenschaften →
-         Berechtigung → Erstellen: Gruppe „http“, Lesen + Schreiben → „Auf diesen Ordner, die Unterordner
-         und Dateien anwenden“ → Speichern.
-      3. Web Station → Skript-Spracheinstellungen → PHP → Profil bearbeiten → Erweiterungen: „curl“.
-      4. Web Station → Webdienst → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + dieses Profil,
-         Dokument-Root web/Netzplan, HTTP-Backend-Server: „Apache HTTP Server 2.4“ (nicht Nginx!).
-      5. Web Station → Webportal → Erstellen → „Webdienstportal“: Portbasiert, Haken „HTTP“ + Port z. B. 7777.
-         Danach diese Datei in den Ordner kopieren.
-      6. Im Browser öffnen:  http://<IP-der-NAS>:<Port>/netzplan-installer-{{VERSION}}.php
-         → „Installieren“ → der Einrichtungsassistent führt durch den Rest.
-
-   ---------------------------------------------------------------------------------------
-   C) ANDERER LINUX-SERVER (Debian, Ubuntu, Raspberry Pi OS)
+   B) LINUX-SERVER (Debian, Ubuntu, Raspberry Pi OS)
    ---------------------------------------------------------------------------------------
         sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping
         sudo a2enmod headers rewrite && sudo sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
@@ -102,7 +86,7 @@ $ok_php = version_compare(PHP_VERSION, '8.1', '>=');
 $ok_zlib = true;   // wird nur gebraucht, wenn das Paket gepackt ist (siehe unten)
 $ok_schreib = is_writable($dir);
 if (!$ok_php) $fehler[] = 'Dieser Server hat PHP ' . PHP_VERSION . ' – der Netzplan braucht mindestens PHP 8.1.';
-if (!$ok_schreib) $fehler[] = "Der Webserver darf im Ordner $dir nicht schreiben (Ordner-Rechte prüfen, bei Synology für „http“).";
+if (!$ok_schreib) $fehler[] = "Der Webserver darf im Ordner $dir nicht schreiben (Ordner-Rechte prüfen, z. B. sudo chown -R www-data:www-data $dir).";
 
 try { $paket = npi_paket(); } catch (Throwable $ex) { $fehler[] = $ex->getMessage(); $paket = ['dateien' => [], 'version' => NPI_VERSION, 'aenderungen' => []]; }
 $gepackt = ($paket['kodierung'] ?? 'deflate') === 'deflate';

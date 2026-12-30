@@ -197,7 +197,7 @@ page.addEventListener('click',async e=>{ if(!e.target.closest('[data-bkvor]')) r
   page.querySelector('[data-bk="jetzt"]')?.click(); });   // gleich einmal sichern – dann ist sofort klar, ob der Ordner passt
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-bkx]'); if(!b) return; const x=b.dataset.bkx, c=bkCfg(); let neu=null, txt='';
   if(x==='ziel'){ const u=bkUmgebung(); const v=await uiDialog({title:'Zielordner',fields:[{k:'ziel',l:'Ordner auf dem Server',value:c.ziel||u.vorschlag,ph:u.vorschlag,mono:true,
-      hint:(u.art==='synology'?'Am besten ein freigegebener Ordner wie „Backup“ auf der NAS.':'Ein Ordner auf dem Server, z. B. der vorgeschlagene; fehlende Ordner werden angelegt.')+' Nicht im Web-Ordner – sonst wären die Sicherungen über den Browser abrufbar.'}],ok:'Speichern',check:y=>bkPfadFehler(y.ziel.trim())?{ziel:bkPfadFehler(y.ziel.trim())}:null});
+      hint:'Ein Ordner auf dem Server, z. B. der vorgeschlagene; fehlende Ordner werden angelegt.'+' Nicht im Web-Ordner – sonst wären die Sicherungen über den Browser abrufbar.'}],ok:'Speichern',check:y=>bkPfadFehler(y.ziel.trim())?{ziel:bkPfadFehler(y.ziel.trim())}:null});
     if(!v) return; neu={ziel:v.ziel.trim().replace(/\/+$/,'')}; txt=`Zielordner ${neu.ziel||'—'}`; }
   if(x==='auto'){ const v=await uiDialog({title:'Automatisch sichern',html:`<label style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">Uhrzeit</label><select name="stunde" style="width:auto">${Array.from({length:24},(_,h)=>`<option value="${h}"${+c.stunde===h?' selected':''}>${String(h).padStart(2,'0')}:00 Uhr</option>`).join('')}</select>`,
       fields:[{k:'behalten',l:'Versionen behalten',value:String(c.behalten),mono:true,hint:'Ältere Sicherungen werden gelöscht.'}],checks:[{k:'taeglich',l:'Täglich automatisch sichern',checked:c.taeglich}],ok:'Speichern',
@@ -415,7 +415,7 @@ function scanSeiteHTML(){
     :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle ${scanAbstand()} Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
   let h=sKopf('Netzwerk-Scan',`Ein Skript auf dem Server prüft alle ${scanAbstand()} Minuten, welche Geräte online sind, fragt die Datenquellen ab und macht die Sicherung. Mit „Jetzt scannen“ läuft es sofort.`)+stat;
   if(scan) h+=sKarte([sZeile('Status','',laeuft?sTag(true,'✓ läuft'):sTag(false,'läuft nicht'),scanKnopf()),
-    sZeile('Wie oft',scan.abstand_einstellbar?'auf diesem Server einstellbar':'auf diesem Server fest (Aufgabenplaner bzw. Cron)',`alle ${scanAbstand()} Minuten`,scan.abstand_einstellbar&&can('einstellungen')?sKnopf('data-scanabst'):''),
+    sZeile('Wie oft',scan.abstand_einstellbar?'auf diesem Server einstellbar':'auf diesem Server fest (Cron)',`alle ${scanAbstand()} Minuten`,scan.abstand_einstellbar&&can('einstellungen')?sKnopf('data-scanabst'):''),
     sZeile('Letzter Lauf','',`${esc(agoTxt(scan.zeit))}${scan.dauer!=null?` <span class="sub">· dauerte ${scan.dauer} s</span>`:''}`,''),
     sZeile('Geräte online','',String(scan.online.length),''),
     sZeile('Gescannte Netze','welche, stellst du unter Netze ein',esc((scan.netze||[scan.subnetz+'.0/24']).join(', ')),`<a href="#" class="link" data-goview="nets">Netze</a>`),
@@ -569,7 +569,7 @@ page.addEventListener('change',e=>{
 side.addEventListener('click',e=>{ const s=e.target.closest('[data-setsec]'); if(!s) return; e.preventDefault(); setSec=s.dataset.setsec; setListe=false; view='settings'; renderAll(); });
 
 /* ---------- Server-Skript: Status und Anleitung zum Einrichten ---------- */
-let srvOrdner=null, skriptOS='synology';
+let srvOrdner=null;
 async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
   try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(setZeigt('scan')) renderPage();}}catch{} }
 /* ---------- Installation: Anleitungen für alle Wege an einer Stelle ---------- */
@@ -596,7 +596,7 @@ function installHTML(){
   const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what||'Befehl')}">Kopieren</button></div>`;
   const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
   if(srvOrdner===null) loadOrdner();
-  const ord=(scan&&scan.ordner)||srvOrdner||'/volume1/web/Netzplan';
+  const ord=(scan&&scan.ordner)||srvOrdner||'/var/www/html';
   const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget cron'],
     ['.htaccess erlauben',"sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf"],
     ['Installer laden',`wget -O /tmp/netzplan-installer.php ${inst}`],
@@ -610,31 +610,13 @@ function installHTML(){
       <li>Nach der Zusammenfassung „Ja“: Das Skript legt alles an, installiert den Netzplan, richtet den Netzwerk-Scan ein (alle 10 Minuten) und erlaubt, den Container bzw. die VM aus dem Netzplan neu zu starten und herunterzufahren.</li>
       <li>Am Ende steht die Adresse da, z. B. <span class="mono">http://192.168.1.50/</span> – im Browser öffnen, der Einrichtungsassistent führt durch den Rest. Später zeigt die <b>Konsole</b> des Containers bzw. der VM in Proxmox die Adresse jederzeit wieder an, dazu Version und Zustand.${bspBild('px_fertig')}${bspBild('px_konsole')}</li></ol>
     <p class="sub">Updates kommen danach wie gewohnt über <a href="#" data-setsec="version">Version &amp; Update</a>.</p>`;
-  const synology=`<ol class="steps">
-      <li><b>Paket-Zentrum</b>: nach „web“ suchen → <b>Web Station</b> installieren. Dann Web Station → <b>Überblick</b>: „Apache HTTP Server 2.4“ und „PHP 8.2“ müssen auf „Normal“ stehen, sonst über das Symbol rechts installieren.${bspBild('syn_paket')}${bspBild('syn_ueberblick')}</li>
-      <li><b>File Station</b> → <span class="mono">web</span> → <b>Erstellen → Ordner erstellen</b> (nicht „Freigegebenen Ordner“) → z. B. <span class="mono">Netzplan</span>.${bspBild('syn_ordner')}</li>
-      <li>Rechtsklick auf den Ordner → <b>Eigenschaften → Berechtigung → Erstellen</b>: Gruppe <b>http</b>, Typ Zulassen, Anwenden auf Alle, <b>Lesen</b> und <b>Schreiben</b> anhaken → Fertig. Dann unten „Auf diesen Ordner, die Unterordner und Dateien anwenden“ anhaken → Speichern. („http“ mit nur „Lesen“ reicht nicht.)${bspBild('syn_rechte')}${bspBild('syn_rechte2')}</li>
-      <li><b>Web Station → Skript-Spracheinstellungen</b> → Reiter PHP → das Profil markieren, das du beim Webdienst wählst (frische NAS: „Default Profile“) → <b>Bearbeiten → Erweiterungen</b> → <b>curl</b> anhaken → Speichern. Nötig für Updates von GitHub, Google-Mail und Geräte-Neustarts.${bspBild('syn_curl')}</li>
-      <li><b>Web Station → Webdienst → Erstellen</b>: „Website für native Skript-Sprachen“, Dienst <b>PHP 8.2</b> + das <b>PHP-Profil</b> von eben → Name „Netzplan“, Dokument-Root <span class="mono">web/Netzplan</span>, <b>HTTP-Backend-Server auf „Apache HTTP Server 2.4“ umstellen</b> (steht anfangs auf Nginx – nur Apache beachtet die Schutzregeln des Netzplans) → Erstellen; die Frage nach der Leseberechtigung der HTTP-Gruppe mit OK bestätigen.${bspBild('syn_dienst1')}${bspBild('syn_dienst2')}${bspBild('syn_dienst3')}</li>
-      <li><b>Webportal anlegen</b> (DSM fragt meist direkt danach, sonst Web Station → Webportal → Erstellen → <b>„Webdienstportal“</b>): Dienst = „Netzplan“, Portaltyp <b>Portbasiert</b> (statt „Namensbasiert“), bei Port den <b>Haken „HTTP“</b> setzen und z. B. <b>7777</b> eintragen, Rest so lassen → Erstellen.${bspBild('syn_portaltyp')}${bspBild('syn_portal')}</li>
-      <li>Die <a href="${esc(inst)}" target="_blank" rel="noopener">Installer-Datei von GitHub</a> herunterladen und mit der File Station in den Ordner legen.</li>
-      <li>Im Browser öffnen: <span class="mono">http://&lt;IP-der-NAS&gt;:&lt;Port&gt;/netzplan-installer.php</span> → „Installieren“ → Einrichtungsassistent.${bspBild('syn_browser')}</li>
-      <li><b>Netzwerk-Scan einrichten</b> – ohne ihn gibt es keine Online-Punkte, Datenquellen, Sicherungen und automatischen Updates: <b>Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b>. Reiter Allgemein: Benutzer <b>root</b>. Reiter Zeitplan: Täglich, Start 00:00, <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken, <b>Alle 10 Minuten</b>, <b>Letzte Ausführungszeit 23:50</b>.
-        <div class="warnbox">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen</b> – bleibt sie auf 00:00, läuft der Scan nur einmal am Tag.</div>
-        Reiter Aufgabeneinstellungen → Feld „Benutzerdefiniertes Skript“: <b>diesen Befehl kopieren und einfügen</b> (er enthält schon den Ordner dieses Netzplans):${box(`bash ${ord}/tools/netzplan_scan.sh`)}
-        Mit OK speichern und die Warnung zur Root-Berechtigung mit <b>OK</b> bestätigen.${bspBild('syn_aufgabe0')}${bspBild('syn_aufgabe1')}${bspBild('syn_aufgabe2')}${bspBild('syn_aufgabe3')}${bspBild('syn_warnung')}</li>
-      <li>Optional <b>HTTPS mit eigenem Namen</b> (eigene Domain nötig):
-        <b>a)</b> Der Name muss im Heimnetz auf die NAS zeigen – DNS-Eintrag beim Domain-Anbieter oder im Router/Pi-hole; bei einer FRITZ!Box den Namen beim <b>DNS-Rebind-Schutz</b> als Ausnahme eintragen.
-        <b>b)</b> <b>Systemsteuerung → Sicherheit → Zertifikat → Hinzufügen → „Zertifikat von Let’s Encrypt abrufen“</b> → Domainname, E-Mail. Let’s Encrypt prüft über Port 80 aus dem Internet (Weiterleitung im Router nötig, auch zum Verlängern); mit einem vorhandenen Zertifikat für <span class="mono">*.beispiel.de</span> entfällt das.
-        <b>c)</b> <b>Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>: Quelle HTTPS, Hostname, Port 443, HSTS an, <b>Zugangskontrollprofil „nur Heimnetz“</b> → Ziel HTTP, <span class="mono">localhost</span>, Port <b>7777</b>.
-        <b>d)</b> <b>Sicherheit → Zertifikat → Einstellungen</b> → in der Zeile des neuen Namens das Zertifikat auswählen → OK.${bspBild('syn_zert1')}${bspBild('syn_zert2')}${bspBild('syn_proxy')}${bspBild('syn_zert3')}</li></ol>`;
   const linux=`<p class="sub" style="margin-top:0">Debian, Ubuntu oder Raspberry Pi OS – per SSH am Server, nacheinander:</p>
       <ol class="steps">${lnx.map(([t,c])=>`<li>${esc(t)}:${box(c)}</li>`).join('')}
       <li>Im Browser <span class="mono">http://&lt;IP-des-Servers&gt;/</span> öffnen → Einrichtungsassistent.</li>
       <li><i>Nur wenn das Gerät allein für den Netzplan da ist</i> (z. B. ein Raspberry Pi nur dafür – nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen): Neustart und Herunterfahren aus dem Netzplan erlauben, danach unter Version &amp; Update. Rückgängig mit <span class="mono">--aus</span>:${box('sudo bash /var/www/html/tools/eigener_server.sh')}</li></ol>`;
   const pxbak=`<p class="sub" style="margin-top:0">Am sichersten: Proxmox sichert den ganzen Container bzw. die ganze VM – samt Netzplan, Einstellungen und Konten. Läuft bei dir schon eine Sicherung „aller“ Gäste, ist der Netzplan automatisch dabei.</p>
     <ol class="steps">
-      <li>Falls noch kein Sicherungsziel da ist: <b>Rechenzentrum → Speicher → Hinzufügen</b> → „SMB/CIFS“ (Synology-Freigabe) oder „NFS“, bei <b>Inhalt</b> „VZDump-Sicherungsdatei“ auswählen.</li>
+      <li>Falls noch kein Sicherungsziel da ist: <b>Rechenzentrum → Speicher → Hinzufügen</b> → „SMB/CIFS“ (Freigabe einer NAS) oder „NFS“, bei <b>Inhalt</b> „VZDump-Sicherungsdatei“ auswählen.</li>
       <li><b>Rechenzentrum → Backup → Hinzufügen</b>: Speicher = dieses Ziel, Zeitplan z. B. täglich 02:00, Auswahl „Alle“ oder nur den Netzplan, Modus <b>Snapshot</b> (läuft ohne Unterbrechung).${bspBild('px_backup')}</li>
       <li>Reiter <b>Aufbewahrung</b>: z. B. 7 tägliche und 4 wöchentliche behalten.</li>
       <li>Zurückholen: den Container bzw. die VM anklicken → <b>Backup</b> → Stand auswählen → <b>Wiederherstellen</b>.</li>
@@ -645,15 +627,14 @@ function installHTML(){
       <li>Im Assistenten <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.${bspBild('np_einspielen')}</li>
       <li>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</li></ol>`;
   const notfall=`<ol class="steps">
-      <li>Per SSH auf den Server (Synology: Systemsteuerung → Terminal &amp; SNMP → SSH aktivieren).</li>
+      <li>Auf den Server: in Proxmox den Container bzw. die VM → <b>Konsole</b>, als root anmelden – oder per SSH.</li>
       <li>Konten anzeigen:${box(`sudo python3 ${ord}/tools/notfall_zugang.py`)}</li>
       <li>Notfall-Code für dein Konto erzeugen (NAME ersetzen, 1 Stunde gültig):${box(`sudo python3 ${ord}/tools/notfall_zugang.py NAME`)}<span class="sub">Nur gesperrt nach Fehlversuchen? Dann reicht <span class="mono">--entsperren</span> statt NAME.</span></li>
       <li>Im Browser <span class="mono">…/anmelden.php?notfall</span> öffnen, den Code eingeben, neues Passwort setzen und die Code-App neu einrichten.</li></ol>`;
   const hilfe=KONTO.admin&&!KONTO.qr?sKarte([sZeile('Installationshilfe','eine Datei zum Doppelklicken: führt Schritt für Schritt durch die Installation und enthält den Installer – auch ohne Internet','',
       `<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`)]):'';
-  return sKopf('Installation','Anleitungen für alle Wege, den Netzplan einzurichten oder umzuziehen. Abschnitt antippen zum Aufklappen.')+hilfe+
+  return sKopf('Installation','Anleitungen zum Einrichten (Proxmox oder Linux) und zum Umziehen. Abschnitt antippen zum Aufklappen.')+hilfe+
     sMehr('Proxmox – Container oder VM (am einfachsten)',proxmox)+
-    sMehr('Synology NAS',synology)+
     sMehr('Linux-Server oder Raspberry Pi',linux)+
     sMehr('Sicherung bei Proxmox',pxbak)+
     sMehr('Auf einen anderen Server umziehen',umzug)+
@@ -662,25 +643,12 @@ function installHTML(){
 }
 function skriptAnleitungHTML(){
   const ord=(scan&&scan.ordner)||srvOrdner||''; if(!ord) loadOrdner();
-  const O=ord||'/volume1/web/Netzplan', cmd=`bash ${O}/tools/netzplan_scan.sh`;
+  const O=ord||'/var/www/html', cmd=`bash ${O}/tools/netzplan_scan.sh`;
   const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what)}">Kopieren</button></div>`;
-  const seg=(v,n)=>`<button data-skos="${v}" class="${skriptOS===v?'on':''}">${n}</button>`;
-  const syn=`<ol class="steps">
-      <li>Im DSM: <b>Systemsteuerung → Aufgabenplaner</b> → <b>Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b>.${bspBild('syn_aufgabe0')}</li>
-      <li>Reiter <b>Allgemein</b>: Vorgang <b>Netzplan-Scan</b>, Benutzer <b>root</b>, „Aktiviert“ angehakt.<br><span class="sub">root ist nötig, damit das Skript pingen und die MAC-Adressen lesen kann.</span>${bspBild('syn_aufgabe1')}</li>
-      <li>Reiter <b>Zeitplan</b>: „An folgenden Tagen ausführen“ → <b>Täglich</b> · Start <b>00:00</b> · <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken · Wiederholen <b>Alle 10 Minuten</b> · <b>Letzte Ausführungszeit 23:50</b>.
-        <div class="warnbox">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen</b> – bleibt sie auf 00:00, läuft der Scan nur einmal am Tag.</div>${bspBild('syn_aufgabe2')}</li>
-      <li>Reiter <b>Aufgabeneinstellungen</b> → Feld „Benutzerdefiniertes Skript“: <b>diesen Befehl kopieren und einfügen</b> – er enthält schon den richtigen Ordner:${box(cmd,'Befehl')}${bspBild('syn_aufgabe3')}</li>
-      <li><b>OK</b> und die Warnung zur Root-Berechtigung mit <b>OK</b> bestätigen. Dann die Aufgabe in der Liste markieren und einmal <b>Ausführen</b> klicken. Nach etwa einer Minute steht oben „✓ Läuft“.${bspBild('syn_warnung')}</li></ol>`;
-  const lin=`<ol class="steps">
-      <li>Auf dem Server als root eine Datei anlegen: <span class="mono">/etc/cron.d/netzplan</span> mit diesem Inhalt:${box(`*/10 * * * * root ${cmd} >/dev/null 2>&1`,'Cron-Zeile')}</li>
-      <li>Oder per <span class="mono">sudo crontab -e</span> diese Zeile ergänzen:${box(`*/10 * * * * ${cmd} >/dev/null 2>&1`,'Crontab-Zeile')}</li>
-      <li>Einmal von Hand starten zum Testen (zeigt, was gefunden wird):${box(`sudo ${cmd} --zeigen`,'Testbefehl')}</li></ol>`;
-  return `<div class="seg" style="margin-bottom:12px">${seg('synology','Synology (DSM)')}${seg('linux','Anderer Linux-Server')}</div>
-      ${skriptOS==='synology'?syn:lin}
-      <p class="sub" style="margin:10px 0 0;font-size:12px">Ordner des Netzplans auf dem Server: <span class="mono">${esc(O)}</span>${ord?'':' <span class="warnt">(Beispiel – der echte Ordner ließ sich nicht ermitteln, bitte anpassen)</span>'}</p>
-      <p class="sub" style="margin:10px 0 0;font-size:12px">Das Skript braucht root-Rechte (für Ping und MAC-Adressen), Python 3 (bei Synology ab DSM 7 vorhanden) und Schreibrecht im Netzplan-Ordner.</p>`; }
-page.addEventListener('click',e=>{ const b=e.target.closest('[data-skos]'); if(!b) return; skriptOS=b.dataset.skos; renderPage(); });
+  return `<p class="sub" style="margin-top:0">Beim Proxmox-Skript ist das schon erledigt. Von Hand auf einem Linux-Server:</p><ol class="steps">
+      <li>Als root die Datei <span class="mono">/etc/cron.d/netzplan</span> anlegen:${box(`echo '*/10 * * * * root ${cmd} >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan`,'Befehl')}</li>
+      <li>Einmal von Hand starten zum Testen (zeigt, was gefunden wird):${box(`sudo ${cmd} --zeigen`,'Testbefehl')}</li></ol>
+      <p class="sub" style="margin:10px 0 0;font-size:12px">Ordner des Netzplans auf dem Server: <span class="mono">${esc(O)}</span>${ord?'':' <span class="warnt">(Beispiel – der echte Ordner ließ sich nicht ermitteln, bitte anpassen)</span>'}. Das Skript braucht root-Rechte (für Ping und MAC-Adressen), Python 3 und <span class="mono">flock</span>.</p>`; }
 
 /* Wiederherstellen: wer die Plan-Daten zurückholt, braucht auch deren Bilder (sie werden beim Speichern sonst gelöscht) */
 document.addEventListener('change',e=>{ const t=e.target; if(!t.matches('.uidlg input[name=plan]')||!t.checked) return;

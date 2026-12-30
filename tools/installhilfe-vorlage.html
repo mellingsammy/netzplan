@@ -65,53 +65,13 @@ const INST_URL='https://github.com/mellingsammy/netzplan/raw/main/dist/netzplan-
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lade=(k,d)=>{try{const v=localStorage.getItem('npinst-'+k);return v==null?d:JSON.parse(v);}catch{return d;}};
 const merke=(k,v)=>{try{localStorage.setItem('npinst-'+k,JSON.stringify(v));}catch{}};
-let weg=lade('weg',null), werte=lade('werte',{ip:'',port:'7777',ordner:'/volume1/web/Netzplan'});
+let weg=lade('weg',null); if(weg==='synology') weg=null; let werte=lade('werte',{ip:'',port:'80',ordner:'/var/www/html'});
 const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('an');clearTimeout(toast.z);toast.z=setTimeout(()=>e.classList.remove('an'),2200);};
 const cmd=(t,id)=>`<div class="cmd"><code${id?` id="${id}"`:''}>${esc(t)}</code><button class="k" data-kopie="${id?'#'+id:esc(t)}">Kopieren</button></div>`;
 const speichernKnopf=`<p><button class="k p" data-speichern>Installer-Datei speichern</button> <span class="sub klein">netzplan-installer.php · Version ${esc(VERSION)}</span></p>`;
 
 /* ---------- die Wege ---------- */
 const WEGE={
- synology:{titel:'Synology NAS',kurz:'mit der Web Station · etwa 10 Minuten',schritte:()=>[
-  {t:'Web Station installieren und prüfen',h:`<p>DSM → <b>Paket-Zentrum</b> → nach „web“ suchen → bei <b>Web Station</b> auf „Installieren“.</p>
-     <p>Dann <b>Web Station öffnen → Überblick</b>: Unter „Back-End-Pakete“ müssen <b>Apache HTTP Server 2.4</b> und <b>PHP 8.2</b> (oder neuer) auf „Normal“ stehen. Steht dort „Nicht installiert“, über das Symbol rechts in der Zeile im Paket-Zentrum installieren.</p>`+bspBild('syn_paket')+bspBild('syn_ueberblick')},
-  {t:'Ordner für den Netzplan anlegen',h:`<p><b>File Station</b> → links <code>web</code> anklicken → <b>Erstellen → Ordner erstellen</b> (nicht „Freigegebenen Ordner erstellen“) → Name z. B. <code>Netzplan</code> → OK.</p>`+bspBild('syn_ordner')},
-  {t:'Dem Webserver Schreibrechte geben',h:`<p>Rechtsklick auf den neuen Ordner → <b>Eigenschaften</b> → Reiter <b>Berechtigung</b> → <b>Erstellen</b>. Im Berechtigungs-Editor:</p>
-     <ul><li>Benutzer oder Gruppe: <b>http</b> · Typ: <b>Zulassen</b> · Anwenden auf: <b>Alle</b></li><li>Bei Berechtigung <b>Lesen</b> und <b>Schreiben</b> anhaken → <b>Fertig</b></li></ul>
-     <p>Zurück im Eigenschaften-Fenster unten <b>„Auf diesen Ordner, die Unterordner und Dateien anwenden“</b> anhaken → <b>Speichern</b>.</p>
-     <p class="sub klein">Steht „http“ dort schon mit „Lesen“, reicht das nicht – der Netzplan muss auch schreiben (Plan, Bilder, Sicherungen).</p>`+bspBild('syn_rechte')+bspBild('syn_rechte2')},
-  {t:'PHP-Erweiterung curl einschalten',h:`<p><b>Web Station → Skript-Spracheinstellungen</b> → Reiter <b>PHP</b> → das Profil markieren, das du gleich beim Webdienst wählst (auf einer frischen NAS „Default Profile“) → <b>Bearbeiten</b> → Reiter <b>Erweiterungen</b> → <b>curl</b> anhaken → <b>Speichern</b>.</p>
-     <p class="sub klein">Nötig für Updates von GitHub, Mails über Google und das Neustarten von Geräten. Willst du im Einrichtungsassistenten eine Sicherung einspielen, auch <b>zlib</b> anhaken.</p>`+bspBild('syn_curl')},
-  {t:'Webdienst anlegen',h:`<p><b>Web Station → Webdienst → Erstellen</b>, dann in drei Schritten:</p>
-     <ul><li><b>Diensttyp:</b> „Website für native Skript-Sprachen“ (nicht „Statische Website“) · Dienst: <b>PHP 8.2</b> und daneben das <b>PHP-Profil</b> aus dem vorigen Schritt → Weiter</li>
-     <li><b>Allgemeine Einstellungen:</b> Name z. B. <code>Netzplan</code> · Dokument-Root: „Durchsuchen“ → <code>web/Netzplan</code> · <b>HTTP-Backend-Server: „Apache HTTP Server 2.4“</b> – steht anfangs auf Nginx und muss umgestellt werden, denn nur Apache beachtet die Schutzregeln (.htaccess), die die Daten des Netzplans schützen · Timeouts so lassen → Weiter</li>
-     <li><b>Einstellungen bestätigen</b> → Erstellen. Meldet DSM, dass die HTTP-Gruppe Leseberechtigung braucht: <b>OK</b>.</li></ul>`+bspBild('syn_dienst1')+bspBild('syn_dienst2')+bspBild('syn_dienst3')},
-  {t:'Webportal mit eigenem Port anlegen',h:`<p>Fragt DSM nach dem Webdienst gleich, ob ein Portal erstellt werden soll: <b>Ja</b>. Sonst <b>Web Station → Webportal → Erstellen</b> → im Portal-Erstellungsassistenten <b>„Webdienstportal“</b> wählen:</p>
-     <ul><li>Dienst: der eben angelegte <b>Netzplan</b></li><li>Portaltyp: <b>Portbasiert</b> (steht anfangs auf „Namensbasiert“)</li><li>Port: den <b>Haken bei „HTTP“</b> setzen und daneben einen freien Port eintragen, z. B. <b>7777</b> (HTTPS frei lassen)</li><li>HSTS, Zugangskontroll- und Fehlerseitenprofil unverändert lassen → <b>Erstellen</b></li></ul>`+bspBild('syn_portaltyp')+bspBild('syn_portal')},
-  {t:'Installer-Datei speichern und hochladen',h:`${speichernKnopf}<p>Die gespeicherte Datei mit der <b>File Station</b> in den Netzplan-Ordner hochladen.</p>`},
-  {t:'Installer im Browser öffnen',h:`<div class="feld"><label>IP-Adresse der NAS<input data-wert="ip" value="${esc(werte.ip)}" placeholder="192.168.1.10"></label><label>Port<input class="kurz" data-wert="port" value="${esc(werte.port)}"></label></div>
-     <p><a class="los" id="instlink" target="_blank" rel="noopener"></a></p><p class="sub klein">Dort auf <b>„Installieren“</b> klicken – danach startet der Einrichtungsassistent und führt durch den Rest (Konto, Netze, Datenquellen …).</p>`+bspBild('syn_browser')},
-  {t:'Netzwerk-Scan einrichten',h:`<p>Damit gibt es Online-Punkte, Datenquellen, Sicherungen und automatische Updates – auch wenn kein PC an ist.</p>
-     <ul><li><b>Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript</b></li>
-     <li>Reiter <b>Allgemein</b>: Vorgang z. B. „Netzplan-Scan“, Benutzer <b>root</b></li>
-     <li>Reiter <b>Zeitplan</b>: „An folgenden Tagen ausführen“ → Wiederholen <b>Täglich</b> · Start <b>00:00</b> · <b>„Weiterhin innerhalb desselben Tages ausführen“</b> anhaken · Wiederholen <b>Alle 10 Minuten</b> · <b>Letzte Ausführungszeit 23:50</b></li></ul>
-     <div class="warnung">⚠ <b>Letzte Ausführungszeit unbedingt auf 23:50 stellen.</b> Bleibt sie auf 00:00, läuft der Scan nur ein einziges Mal am Tag – dann fehlen Online-Punkte, Sicherungen und Updates.</div>
-     <p>Reiter <b>Aufgabeneinstellungen</b> → Feld „Benutzerdefiniertes Skript“:</p>
-     <div class="pfadkasten"><div class="nr"><span>1</span> Pfad deines Netzplan-Ordners eintragen</div>
-       <input data-wert="ordner" value="${esc(werte.ordner)}" spellcheck="false">
-       <p class="sub klein">Der Ordner aus Schritt 2, mit <code>/volume1/</code> davor – also wie beim Dokument-Root, z. B. <code>/volume1/web/Netzplan</code>. Liegt <code>web</code> auf einem anderen Volume, <code>volume2</code> usw.</p>
-       <div class="nr"><span>2</span> Diesen Befehl kopieren und in das Feld einfügen</div>${cmd('','scanbefehl')}</div>
-     <p>Mit <b>OK</b> speichern. DSM warnt dann vor Skripten mit Root-Berechtigung – mit <b>OK</b> bestätigen, das Skript braucht diese Rechte zum Pingen und Lesen der MAC-Adressen. Zum Testen die Aufgabe in der Liste markieren → <b>Ausführen</b>.</p>`+bspBild('syn_aufgabe0')+bspBild('syn_aufgabe1')+bspBild('syn_aufgabe2')+bspBild('syn_aufgabe3')+bspBild('syn_warnung')},
-  {t:'HTTPS mit eigenem Namen',opt:true,h:`<p>Statt <code>http://192.168.1.10:7777</code> dann z. B. <code>https://netzplan.beispiel.de</code> – mit Schloss im Browser. Dafür brauchst du eine eigene Domain (oder eine Synology-DDNS-Adresse). Vier Teile:</p>
-     <p><b>a) Der Name muss im Heimnetz auf die NAS zeigen.</b> Beim Domain-Anbieter einen Eintrag <code>netzplan</code> → IP der NAS (z. B. <code>192.168.1.10</code>) anlegen, oder im Router bzw. Pi-hole einen lokalen DNS-Eintrag. Bei einer FRITZ!Box den Namen unter Heimnetz → Netzwerk → Netzwerkeinstellungen → <b>DNS-Rebind-Schutz</b> als Ausnahme eintragen, sonst wird er nicht aufgelöst.</p>
-     <p><b>b) Zertifikat holen:</b> <b>Systemsteuerung → Sicherheit → Reiter Zertifikat → Hinzufügen</b> → „Neues Zertifikat hinzufügen“ → <b>„Zertifikat von Let’s Encrypt abrufen“</b> → Domainname <code>netzplan.beispiel.de</code>, deine E-Mail → Fertig.</p>
-     <p class="sub klein">Let’s Encrypt prüft dabei über <b>Port 80 aus dem Internet</b>, ob dir die Domain gehört – dafür muss Port 80 im Router zur NAS weitergeleitet sein (auch für die automatische Verlängerung alle 90 Tage). Der Netzplan selbst bleibt trotzdem nur im Heimnetz erreichbar, wenn du in c) das Zugangskontrollprofil setzt. Hast du schon ein Zertifikat für alle Unteradressen (<code>*.beispiel.de</code>), kannst du b) überspringen.</p>
-     <p><b>c) Reverse Proxy:</b> <b>Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy → Erstellen</b>:</p>
-     <ul><li>Reverse-Proxy-Name: „Netzplan“</li><li><b>Quelle:</b> Protokoll HTTPS, Hostname <code>netzplan.beispiel.de</code>, Port 443, „HSTS aktivieren“ anhaken</li>
-     <li><b>Zugangskontrollprofil:</b> eines, das nur das Heimnetz zulässt (anlegen unter Anmeldeportal → Erweitert → Zugriffskontrollprofil: Zulassen für z. B. <code>192.168.1.0/24</code>, alles andere verweigern)</li>
-     <li><b>Ziel:</b> Protokoll HTTP, Hostname <code>localhost</code>, Port <b>7777</b> → Speichern</li></ul>
-     <p><b>d) Zertifikat zuweisen:</b> wieder <b>Sicherheit → Zertifikat → Einstellungen</b> → Reiter Konfigurieren → in der Zeile <code>netzplan.beispiel.de</code> (das ist der Reverse-Proxy-Eintrag) das neue Zertifikat auswählen → <b>OK</b>.</p>
-     <p class="sub klein">Im Router für Port 443 nichts nach außen freigeben. Der Netzplan prüft zusätzlich selbst, aus welchem Netz eine Anfrage kommt.</p>`+bspBild('syn_zert1')+bspBild('syn_zert2')+bspBild('syn_proxy')+bspBild('syn_zert3')}]},
  proxmox:{titel:'Proxmox',kurz:'eigener Container oder VM per Einzeiler · etwa 5 Minuten',empf:true,schritte:()=>[
   {t:'Shell des Proxmox-Servers öffnen',h:'<p>In der Proxmox-Oberfläche links den <b>Server (Node)</b> anklicken → oben <b>„&gt;_ Shell“</b>.</p>'+bspBild('px_shell')},
   {t:'Diese Zeile einfügen und Enter drücken',h:cmd(PROXMOX)+'<p class="sub klein">Eine Installer-Datei brauchst du dafür nicht – das Skript holt alles selbst.</p>'+bspBild('px_befehl')},
@@ -133,7 +93,7 @@ const WEGE={
   {t:'Neustart und Herunterfahren aus dem Netzplan',opt:true,h:'<p>Nur wenn das Gerät allein für den Netzplan da ist (nicht, wenn darauf noch Pi-hole, Home Assistant o. Ä. laufen):</p>'+cmd('sudo bash /var/www/html/tools/eigener_server.sh')}]},
  umzug:{titel:'Auf einen anderen Server umziehen',kurz:'Plan, Bilder und Konten mitnehmen',schritte:()=>[
   {t:'Sicherung im alten Netzplan herunterladen',h:'<p>Im alten Netzplan: <b>⚙ Einstellungen → Sicherung → Herunterladen</b> (mit den Passwörtern der Datenquellen, wenn du sie mitnehmen willst).</p>'+bspBild('np_sicherung')},
-  {t:'Neuen Server einrichten',h:'<p>Einen der anderen Wege durchgehen, bis der <b>Einrichtungsassistent</b> erscheint: <a href="#" data-weg="proxmox">Proxmox</a> · <a href="#" data-weg="synology">Synology</a> · <a href="#" data-weg="linux">Linux</a></p>'},
+  {t:'Neuen Server einrichten',h:'<p>Einen der anderen Wege durchgehen, bis der <b>Einrichtungsassistent</b> erscheint: <a href="#" data-weg="proxmox">Proxmox</a> · <a href="#" data-weg="linux">Linux</a></p>'},
   {t:'Sicherung einspielen',h:'<p>Im Assistenten gleich am Anfang <b>„Sicherung einspielen“</b> wählen und die Datei hochladen – Plan, Bilder, Konten und Einstellungen sind dann wieder da.</p>'+bspBild('np_einspielen')},
   {t:'Alten Netzplan abschalten',h:'<p>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</p>'}]},
  update:{titel:'Bestehenden Netzplan aktualisieren',kurz:'wenn er schon läuft',schritte:()=>[
@@ -147,7 +107,7 @@ function zeichne(){
   if(!weg||!WEGE[weg]){
     app.innerHTML=`<h1>Netzplan installieren</h1><p class="sub">Version ${esc(VERSION)} vom ${esc(DATUM)} · Wo soll der Netzplan laufen?</p>
       <div class="wahl">${Object.entries(WEGE).map(([k,w])=>`<button data-weg="${k}"><b>${esc(w.titel)}${w.empf?'<span class="empf">am einfachsten</span>':''}</b><span class="sub">${esc(w.kurz)}</span></button>`).join('')}</div>
-      <div class="hinweis">Der Netzplan ist für dein Heimnetz gedacht und sollte nicht aus dem Internet erreichbar sein. Er braucht einen Server, der immer läuft – eine NAS, einen Proxmox-Server oder einen kleinen Rechner wie einen Raspberry Pi.</div>
+      <div class="hinweis">Der Netzplan ist für dein Heimnetz gedacht und sollte nicht aus dem Internet erreichbar sein. Er braucht einen Server, der immer läuft – am einfachsten einen Container auf einem Proxmox-Server, sonst einen kleinen Linux-Rechner wie einen Raspberry Pi.</div>
       <footer>Netzplan · <a href="https://github.com/mellingsammy/netzplan" target="_blank" rel="noopener">github.com/mellingsammy/netzplan</a> · Diese Datei enthält die Installer-Datei – sie funktioniert auch ohne Internet.</footer>`;
     return;
   }
@@ -162,7 +122,7 @@ function zeichne(){
 function aktualisiere(){
   const l=document.getElementById('instlink');
   if(l){ const ip=werte.ip.trim(), port=werte.port.trim(); if(ip){ const u=`http://${ip}${port&&port!=='80'?':'+port:''}/netzplan-installer.php`; l.href=u; l.textContent=u+' öffnen ›'; } else { l.removeAttribute('href'); l.textContent='Erst oben die IP-Adresse der NAS eintragen'; } }
-  const sb=document.getElementById('scanbefehl'); if(sb) sb.textContent=`bash ${werte.ordner.trim().replace(/\/+$/,'')||'/volume1/web/Netzplan'}/tools/netzplan_scan.sh`;
+  const sb=document.getElementById('scanbefehl'); if(sb) sb.textContent=`bash ${werte.ordner.trim().replace(/\/+$/,'')||'/var/www/html'}/tools/netzplan_scan.sh`;
 }
 document.addEventListener('click',e=>{
   const w=e.target.closest('[data-weg]'); if(w){ e.preventDefault(); weg=w.dataset.weg||null; merke('weg',weg); zeichne(); scrollTo(0,0); return; }

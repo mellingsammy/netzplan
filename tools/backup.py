@@ -4,7 +4,7 @@
 backup.py – Sicherung des Netzplans (läuft auf dem Server, wird von netzplan_scan.sh bei jedem Lauf aufgerufen).
 
 Einstellungen kommen aus netzplan.json → meta.backup (im Netzplan unter ⚙ Einstellungen → Daten):
-  ziel      Ordner auf dem Server, z. B. /volume1/Backup/Netzplan
+  ziel      Ordner auf dem Server, z. B. /var/backups/netzplan
   taeglich  true/false – automatisch einmal am Tag
   stunde    ab welcher Stunde die tägliche Sicherung läuft (0–23)
   behalten  wie viele Sicherungen im Ziel bleiben (ältere werden gelöscht)
@@ -49,7 +49,7 @@ def ziel_pruefen(ziel):
     if not ziel:
         return False, 'Kein Zielordner eingetragen.', ''
     if re.match(r'^[A-Za-z]:|\\\\', ziel) or '\\' in ziel:
-        return False, f'„{ziel}“ ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /var/backups/netzplan oder auf einer Synology /volume1/Backup/Netzplan.', ''
+        return False, f'„{ziel}“ ist ein Pfad auf einem Windows-PC. Gebraucht wird ein Ordner auf dem Server, z. B. /var/backups/netzplan.', ''
     if not ziel.startswith('/'):
         return False, 'Der Zielordner muss ein vollständiger Pfad auf dem Server sein, beginnend mit „/“, z. B. /var/backups/netzplan.', ''
     z = os.path.realpath(ziel)
@@ -59,9 +59,9 @@ def ziel_pruefen(ziel):
     # (dort wäre sie womöglich über den Browser abrufbar) und nie in Systemordner.
     web = os.path.dirname(ORDNER)
     if z == web or z.startswith(web + os.sep) or re.search(r'/(web|www|html|htdocs|public_html)(/|$)', z + '/'):
-        return False, 'Der Zielordner liegt in einem Web-Ordner – dort könnten die Sicherungen über den Browser abrufbar sein. Bitte einen Ordner außerhalb wählen, z. B. /volume1/Backup/Netzplan.', ''
+        return False, 'Der Zielordner liegt in einem Web-Ordner – dort könnten die Sicherungen über den Browser abrufbar sein. Bitte einen Ordner außerhalb wählen, z. B. /var/backups/netzplan.', ''
     if z == '/' or re.match(r'^/(etc|bin|sbin|usr|lib|lib64|boot|dev|proc|sys|run|root|var/lib|var/spool|var/run|var/log)(/|$)', z):
-        return False, f'„{z}“ ist ein Systemordner. Bitte einen eigenen Ordner für Sicherungen wählen, z. B. /volume1/Backup/Netzplan.', ''
+        return False, f'„{z}“ ist ein Systemordner. Bitte einen eigenen Ordner für Sicherungen wählen, z. B. /var/backups/netzplan.', ''
     hinweis = ''
     try:
         os.makedirs(z, exist_ok=True)

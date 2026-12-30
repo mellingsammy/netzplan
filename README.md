@@ -30,20 +30,9 @@ Dort führt der Einrichtungsassistent weiter.
 
 > **Am einfachsten zum Durchklicken:** [`dist/Netzplan-Installation.html`](dist/Netzplan-Installation.html) herunterladen
 > (auf der Seite „Download raw file“) und per Doppelklick im Browser öffnen. Sie führt Schritt für Schritt durch
-> Synology, Proxmox, Linux und Umzug und enthält die Installer-Datei.
+> Proxmox, Linux und Umzug und enthält die Installer-Datei.
 
-### Synology NAS
-
-1. Paket-Zentrum: **Web Station** installieren. In der Web Station unter **Überblick** prüfen, dass „Apache HTTP Server 2.4“ und „PHP 8.2“ auf „Normal“ stehen.
-2. File Station: in `web` → Erstellen → **Ordner erstellen** (z. B. `Netzplan`) → Eigenschaften → Berechtigung → Erstellen: Gruppe **http**, Zulassen, Anwenden auf Alle, **Lesen + Schreiben** → unten „Auf diesen Ordner, die Unterordner und Dateien anwenden“ → Speichern.
-3. Web Station → **Skript-Spracheinstellungen** → PHP → Profil (z. B. „Default Profile“) bearbeiten → Erweiterungen: **curl** anhaken.
-4. Web Station → **Webdienst** → Erstellen: „Website für native Skript-Sprachen“, PHP 8.2 + dieses PHP-Profil, Dokument-Root `web/Netzplan`, **HTTP-Backend-Server: Apache HTTP Server 2.4** (nicht Nginx). Frage nach der Leseberechtigung der HTTP-Gruppe mit OK bestätigen.
-5. Web Station → **Webportal** → Erstellen → **Webdienstportal**: Dienst = der neue Webdienst, **Portbasiert**, Haken bei **HTTP** setzen und Port z. B. 7777 eintragen. Dann [`dist/netzplan-installer.php`](dist/netzplan-installer.php) herunterladen und in den Ordner kopieren.
-6. Im Browser `http://<NAS>:<Port>/netzplan-installer.php` öffnen → **Installieren** → Einrichtungsassistent.
-
-Der Assistent zeigt, wie du den Netzwerk-Scan im Aufgabenplaner einträgst.
-
-### Anderer Linux-Server (Debian, Ubuntu, Raspberry Pi OS)
+### Linux-Server (Debian, Ubuntu, Raspberry Pi OS)
 
 ```bash
 sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring python3 iputils-ping wget

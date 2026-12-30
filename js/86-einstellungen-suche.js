@@ -6,7 +6,7 @@ let setSucheText='', setIndex=null;
 const SET_SYNONYME={konto:'passwort passkey zwei faktor totp code app profil name',anmeldung:'passwort passkey angemeldet bleiben geräte totp',
   konten:'benutzer nutzer rechte familie admin',zugriff:'erreichbar netze vpn https domain zugang außen sperre',mail:'e-mail smtp gmail google benachrichtigung',
   scan:'skript cron aufgabenplaner ping zeitplan',backup:'backup sicherung wiederherstellen restore uhrzeit täglich ordner',version:'update aktualisieren github neustart herunterfahren server uhrzeit automatisch installationshilfe',
-  install:'installieren proxmox synology linux umzug anleitung container vm',look:'farbe logo dunkel hell theme design',general:'titel name standort',unbekannt:'vergessen aufräumen offline unbekannt löschen',
+  install:'installieren proxmox linux umzug anleitung container vm',look:'farbe logo dunkel hell theme design',general:'titel name standort',unbekannt:'vergessen aufräumen offline unbekannt löschen',
   sources:'fritzbox unifi snmp router controller quelle',updates:'firmware modell geräte update',export:'drucken pdf csv bild export',log:'verlauf protokoll änderungen',login:'anmeldeprotokoll fehlversuche'};
 const sNorm=t=>String(t||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
 function setIndexBauen(){
