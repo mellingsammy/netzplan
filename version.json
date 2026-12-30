@@ -1,8 +1,9 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "datum": "2026-12-30",
   "aenderungen": [
-    "Einstellungen → Allgemein → „Jetzt aufräumen“: entfernt alle unbekannten Geräte, die gerade offline sind – übrig bleibt, was jetzt online ist; eingetragene Geräte bleiben, wiederkehrende tauchen neu auf",
-    "Suche in den Einstellungen: findet Seiten, Einstellungen und Anleitungsschritte, Treffer öffnet die Seite und hebt die Stelle hervor (Enter = erster Treffer, Esc = leeren, Strg+K oder / springt ins Suchfeld)"
+    "„↻ Jetzt scannen“: in der Seitenleiste, in der IP-Liste und unter ⚙ Netzwerk-Scan – startet sofort, zeigt „Scan läuft …“ und meldet das Ergebnis",
+    "Wie oft scannen: im eigenen Container bzw. auf einem Linux-Server einstellbar – jede Minute, alle 2, 5 oder 10 Minuten",
+    "Es läuft nie mehr als ein Scan gleichzeitig"
   ]
 }

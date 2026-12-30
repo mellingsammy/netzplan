@@ -690,3 +690,9 @@ dialog.dlg{overflow-x:hidden}
 @keyframes setfund{0%,60%{box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}100%{box-shadow:0 0 0 2px transparent}}
 .setfund{animation:setfund 2.6s ease-out;border-radius:8px}
 @media (max-width:760px){.setsuche{margin:0 0 8px}.setsuche input{font-size:16px;padding:11px 12px}}
+
+/* Jetzt scannen */
+.scanzeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px}
+.scanlaeuft{display:inline-flex;align-items:center;gap:7px}
+.dreh{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dreh .8s linear infinite;display:inline-block}
+@keyframes dreh{to{transform:rotate(360deg)}}

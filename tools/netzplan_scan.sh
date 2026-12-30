@@ -25,6 +25,8 @@ export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 ZIEL="$(dirname "$TOOLS")"            # Netzplan-Ordner
 SEEN="$TOOLS/seen.tsv"
+# Nur ein Scan zur selben Zeit (wichtig bei „jede Minute“ und bei „Jetzt scannen“): läuft schon einer, hier aufhören
+if command -v flock >/dev/null 2>&1; then exec 8>"$TOOLS/.scan.lock"; flock -n 8 || exit 0; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 JETZT="$(date +%s)"
@@ -48,6 +50,10 @@ open(tmp + '/tage', 'w').write(str(max(0, tage)) + '\n')
 try: vor = int(float((plan.get('meta') or {}).get('forgetBefore') or 0))
 except (TypeError, ValueError): vor = 0
 open(tmp + '/vor', 'w').write(str(max(0, vor)) + '\n')
+# Wie oft scannen (Minuten) – nur auf einem Server „nur für den Netzplan“ einstellbar (Cron)
+try: abst = int((plan.get('meta') or {}).get('scanMinuten') or 10)
+except (TypeError, ValueError): abst = 10
+open(tmp + '/abstand', 'w').write(str(abst if abst in (1, 2, 5, 10) else 10) + '\n')
 # MACs/IPs der eingetragenen Geräte – deren Verlauf bleibt immer erhalten
 bek = set()
 for d in plan.get('devices') or []:
@@ -237,6 +243,18 @@ cut -f3 "$SEEN" | awk -v idx="$IDX" -v OFS='\t' '
 declare -A VENDOR
 while IFS='|' read -r m vname; do VENDOR["$m"]="$vname"; done < <(tr '\t' '|' < "$TMP/vendor")
 
+# ---------- 4c. Scan-Abstand (⚙ Netzwerk-Scan → „Wie oft“): Cron-Zeile anpassen – nur auf einem eigenen Server ----------
+ABSTAND="$(cat "$TMP/abstand" 2>/dev/null)"; [[ "$ABSTAND" =~ ^(1|2|5|10)$ ]] || ABSTAND=10
+EINSTELLBAR=false
+if [ -f /etc/netzplan/eigener-server ] && [ -f /etc/cron.d/netzplan ] && [ -w /etc/cron.d/netzplan ]; then
+    EINSTELLBAR=true
+    if [ "$ABSTAND" = 1 ]; then MIN='*'; else MIN="*/$ABSTAND"; fi
+    ZEILE="$MIN * * * * root bash $TOOLS/netzplan_scan.sh >/dev/null 2>&1"
+    [ "$(cat /etc/cron.d/netzplan)" = "$ZEILE" ] || printf '%s\n' "$ZEILE" > /etc/cron.d/netzplan
+else
+    ABSTAND=10
+fi
+
 # ---------- 5. scan.json schreiben ----------
 json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 {
@@ -244,7 +262,7 @@ json_esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
     case "$ERST_NETZ" in *.0/24) SUBNETZ_ALT="${ERST_NETZ%.0/24}";; esac
     NETZE_JSON="$(awk 'BEGIN{ORS=""} {printf "%s\"%s\"", (NR>1?",":""), $1}' "$TMP/netze")"
     # "pflege": true → der Plan wird hier auf der NAS nachgezogen (tools/plan_pflege.py), der Browser macht es nicht mehr selbst
-    printf '{"zeit":%s,"dauer":%s,"ordner":"%s","python":%s,"pflege":%s,"subnetz":"%s","netze":[%s],"quellen":%s,"geraeteinfo":%s,"online":[' "$JETZT" "$(( $(date +%s) - JETZT ))" "$(json_esc "$ZIEL")" "$([ -n "$PY" ] && echo true || echo false)" "$([ -n "$PY" ] && [ -f "$TOOLS/plan_pflege.py" ] && echo true || echo false)" "$SUBNETZ_ALT" "$NETZE_JSON" "$(cat "$TMP/quellen_status")" "$(cat "$TMP/quellen_info")"
+    printf '{"zeit":%s,"abstand":'"$ABSTAND"',"abstand_einstellbar":'"$EINSTELLBAR"',"dauer":%s,"ordner":"%s","python":%s,"pflege":%s,"subnetz":"%s","netze":[%s],"quellen":%s,"geraeteinfo":%s,"online":[' "$JETZT" "$(( $(date +%s) - JETZT ))" "$(json_esc "$ZIEL")" "$([ -n "$PY" ] && echo true || echo false)" "$([ -n "$PY" ] && [ -f "$TOOLS/plan_pflege.py" ] && echo true || echo false)" "$SUBNETZ_ALT" "$NETZE_JSON" "$(cat "$TMP/quellen_status")" "$(cat "$TMP/quellen_info")"
     erst=1
     while IFS='|' read -r ip mac name ping; do
         [ $erst -eq 1 ] || printf ','; erst=0
@@ -286,9 +304,10 @@ chmod 644 "$ZIEL/scan.json"
 # Nur ein Wartender zur selben Zeit (flock); fehlt flock, wird nicht gewartet und alles läuft wie bisher alle 10 Minuten.
 if [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && [ -t 0 ] && [ "${NP_WARTEN:-}" != 1 ]; then :; # in der Konsole von Hand gestartet: nicht warten
 elif [ "$1" != "--einmal" ] && [ "$1" != "--zeigen" ] && command -v flock >/dev/null 2>&1; then
+  exec 8>&-   # Scan-Sperre freigeben – ein angeforderter Scan muss sie bekommen können
   exec 9>"$TOOLS/.bereit.lock"
   if flock -n 9; then
-    ENDE=$(( JETZT + 560 ))   # Start + 9 Min. 20 s – der nächste Lauf kommt nach 10 Minuten
+    ENDE=$(( JETZT + ABSTAND*60 - 40 ))   # bis 40 s vor dem nächsten regulären Lauf
     while [ "$(date +%s)" -lt "$ENDE" ]; do
       sleep 3
       if [ -f "$ZIEL/daten/scan-jetzt" ]; then

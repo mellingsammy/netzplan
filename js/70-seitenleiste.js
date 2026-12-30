@@ -74,7 +74,7 @@ function overviewHTML(){
   let h=`<h2>${esc(data.meta.title)}</h2><div class="sub">${data.nets.length>1?`${data.nets.length} Netze`:esc(data.meta.subnet)}${data.meta.updated?' · gespeichert '+fmtTime(data.meta.updated):''}</div>
   <div class="stats"><div class="stat"><b>${data.devices.length}</b><span>Geräte</span></div><div class="stat"><b>${data.links.length}</b><span>Verbindungen</span></div><div class="stat" title="${esc(U.net?U.net.name+' '+U.net.subnet:'')} – ${U.range?'ohne DHCP-Bereich':'DHCP-Bereich in der IP-Liste eintragen'}"><b>${U.free}</b><span>IPs frei${data.nets.length>1?' ('+esc(U.net.name)+')':U.range?' (fest)':''}</span></div></div>`;
   if(scan){const on=scan.online.length, un=unknownHosts().filter(e=>e.on).length, old=(Date.now()/1000-scan.zeit)>1800;
-    h+=`<div class="sub" style="margin:0 0 12px">Letzter Scan ${agoTxt(scan.zeit)} · <b>${on}</b> online${un?` · <a href="#" data-goto="ips">${un} unbekannt</a>`:''}</div>`;}
+    h+=`<div class="sub scanzeile" style="margin:0 0 12px"><span>Letzter Scan ${agoTxt(scan.zeit)} · <b>${on}</b> online${un?` · <a href="#" data-goto="ips">${un} unbekannt</a>`:''}</span>${scanKnopf('link')}</div>`;}
   else h+=`<p class="sub" style="margin:0 0 12px">Netzwerk-Scan noch nicht eingerichtet – <a href="#" data-setsec="skript">so geht’s</a>.</p>`;
   h+=todoHTML(unchecked);
   if(edit) h+=`<div class="btns"><button class="primary" data-act="addDev">＋ Gerät hinzufügen</button></div>${view==='topo'?'<div class="btns"><button data-act="tidy" title="Anordnung bleibt – nur Reihen ausrichten, Überlappungen lösen, Linien neu führen">Aufräumen</button><button data-act="autoLayout" title="Alles komplett neu anordnen">Komplett neu anordnen</button></div>':''}`;

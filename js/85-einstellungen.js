@@ -377,9 +377,10 @@ function zugriffSeiteHTML(){
 function scanSeiteHTML(){
   const alt=scan?Date.now()/1000-scan.zeit:Infinity, laeuft=scan&&alt<=1800;
   const stat=!scan?`<div class="errbox"><b>Der Scan läuft noch nicht.</b> Ohne das Skript auf dem Server gibt es keinen Online-Status, keine Datenquellen und keine Sicherung. Der Plan selbst funktioniert trotzdem.</div>`
-    :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle 10 Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
-  let h=sKopf('Netzwerk-Scan','Ein Skript auf dem Server prüft alle 10 Minuten, welche Geräte online sind, fragt die Datenquellen ab und macht die Sicherung.')+stat;
-  if(scan) h+=sKarte([sZeile('Status','',laeuft?sTag(true,'✓ läuft'):sTag(false,'läuft nicht'),''),
+    :!laeuft?`<div class="errbox"><b>Seit ${esc(seitTxt(scan.zeit))} nicht mehr gelaufen.</b> Normal ist alle ${scanAbstand()} Minuten. Ist die Aufgabe noch aktiviert? Läuft der Server?</div>`:'';
+  let h=sKopf('Netzwerk-Scan',`Ein Skript auf dem Server prüft alle ${scanAbstand()} Minuten, welche Geräte online sind, fragt die Datenquellen ab und macht die Sicherung. Mit „Jetzt scannen“ läuft es sofort.`)+stat;
+  if(scan) h+=sKarte([sZeile('Status','',laeuft?sTag(true,'✓ läuft'):sTag(false,'läuft nicht'),scanKnopf()),
+    sZeile('Wie oft',scan.abstand_einstellbar?'auf diesem Server einstellbar':'auf diesem Server fest (Aufgabenplaner bzw. Cron)',`alle ${scanAbstand()} Minuten`,scan.abstand_einstellbar&&can('einstellungen')?sKnopf('data-scanabst'):''),
     sZeile('Letzter Lauf','',`${esc(agoTxt(scan.zeit))}${scan.dauer!=null?` <span class="sub">· dauerte ${scan.dauer} s</span>`:''}`,''),
     sZeile('Geräte online','',String(scan.online.length),''),
     sZeile('Gescannte Netze','welche, stellst du unter Netze ein',esc((scan.netze||[scan.subnetz+'.0/24']).join(', ')),`<a href="#" class="link" data-goview="nets">Netze</a>`),

@@ -68,7 +68,7 @@ function ipsHTML(){
     :`<div class="toolbar"><span class="sub">Geräte mit einer IP, die zu keinem eingetragenen Netz passt. Lege unter „Netze“ ein passendes Netz an, dann sortieren sie sich automatisch ein.</span></div>`;
   return `${netbar}${head}
     <div class="toolbar"><span class="segm">${fbtn('all','Alle')}${fbtn('known',`Bekannt · ${known.length}`)}${fbtn('unknown',`Unbekannt · ${unkAll.length}`)}</span>
-    <label><input type="checkbox" id="freeCb"${showFree?' checked':''}> freie IPs anzeigen</label>${edit?'<button data-act2="addDev">＋ Gerät</button>':''}
+    <label><input type="checkbox" id="freeCb"${showFree?' checked':''}> freie IPs anzeigen</label>${scan?scanKnopf():''}${edit?'<button data-act2="addDev">＋ Gerät</button>':''}
     ${(data.meta.ignoredMacs||[]).length?`<button class="link" data-unignore>${data.meta.ignoredMacs.length} ignorierte wieder zeigen</button>`:''}</div>
     ${dups.length?`<div class="warnbox">Doppelt vergeben: <span class="mono">${dups.map(esc).join(', ')}</span></div>`:''}
     <div class="tblwrap" id="ipwrap"><table class="iptbl" data-sortkey="ips"><thead><tr><th style="width:24px"></th><th style="width:120px">IP</th><th>Gerät</th><th>Typ / Hersteller</th><th>MAC</th><th>Verbunden mit</th><th>Raum</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>

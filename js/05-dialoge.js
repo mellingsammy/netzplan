@@ -26,7 +26,7 @@ function uiDialog(o){
       const eye=e.target.closest('[data-udeye]'); if(eye){ const i=f.elements[eye.dataset.udeye], zeig=i.type==='password'; i.type=zeig?'text':'password'; eye.classList.toggle('an',zeig); eye.title=eye.ariaLabel=zeig?'Passwort verbergen':'Passwort anzeigen'; i.focus(); return; } const b=o.onclick&&e.target.closest('[data-kx]'); if(b){ e.preventDefault(); o.onclick(b,()=>fin(null)); } });
     dlg.addEventListener('cancel',e=>{ e.preventDefault(); fin(null); });
     f.addEventListener('submit',e=>{ e.preventDefault();
-      if(!fields.length&&!(o.checks||[]).length) return fin(true);
+      if(!fields.length&&!(o.checks||[]).length&&!f.querySelector('select[name],textarea[name],input[name]:not([type=hidden])')) return fin(true);
       const v={}; for(const fd of fields) v[fd.k]=fd.type==='password'?f.elements[fd.k].value:f.elements[fd.k].value.trim(); for(const c of o.checks||[]) v[c.k]=f.elements[c.k].checked;
       for(const el of f.querySelectorAll('[name]')) if(!(el.name in v)&&el.matches('select,input:not([type=checkbox]):not([type=radio]),textarea')) v[el.name]=el.value;   // Felder aus html (z. B. Auswahl)
       if(o.check){ const err=o.check(v); if(err){ const [k,m]=Object.entries(err)[0]; const el=f.querySelector(`[data-err="${k}"]`); if(el) el.textContent=m; f.elements[k]?.focus(); return; } }

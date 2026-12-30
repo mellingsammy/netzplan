@@ -202,7 +202,7 @@ function secrets_load(string $f): array {
 }
 // ---- Scan sofort anfordern (nach dem Anlegen oder Ändern einer Datenquelle) ----
 if ($action === 'scanjetzt') {
-    recht('einstellungen');
+    recht('bearbeiten', 'einstellungen');
     np_scan_anfordern();
     out(200, ['ok' => true]);
 }
