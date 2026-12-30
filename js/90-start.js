@@ -134,7 +134,7 @@ async function sicherungLaden(){
   try{ const r=await fetch('paket.php?pruefen',{method:'POST'}); if(!r.ok){ toast('Nicht bestätigt – keine Sicherung heruntergeladen.',true); return; } }
   catch{ toast('Server nicht erreichbar.',true); return; }
   const g=document.getElementById('dlGeheim');
-  location.href='paket.php?sicherung&t='+encodeURIComponent(KONTO.csrf)+(g&&g.checked?'&geheim=1':'');
+  location.href=await mitFrischemToken('paket.php?sicherung&t=')+(g&&g.checked?'&geheim=1':'');
   toast('Sicherung wird erstellt …'); }
 window.addEventListener('beforeprint',()=>{if(!$('#printArea').innerHTML) buildPrint();});
 window.addEventListener('afterprint',()=>{$('#printArea').innerHTML='';});

@@ -6,19 +6,39 @@ const can=r=>KONTO.rechte.includes(r);
 const RECHTE_NAMEN={bearbeiten:'Bearbeiten',einstellungen:'Einstellungen',zugangsdaten:'Zugangsdaten',backup:'Backup'};
 
 /* Jede Anfrage an den Server: Sicherheits-Token mitschicken; abgemeldet → zur Anmeldung (Änderungen bleiben als Zwischenstand im Browser) */
-let abgemeldet=false;
-{ const of=window.fetch.bind(window);
+let abgemeldet=false, tokenLaeuft=null;
+const fetchRoh=window.fetch.bind(window);
+/* Frisches Sicherheits-Token holen – nach langer Pause legt der Server eine neue Sitzung an, das alte Token gilt dann nicht mehr */
+function tokenAuffrischen(){ return tokenLaeuft||(tokenLaeuft=(async()=>{
+  try{ const r=await fetchRoh('token.php',{credentials:'same-origin',cache:'no-store'}); if(!r.ok) return false;
+    const j=await r.json(); if(j&&j.csrf){ KONTO.csrf=j.csrf; return true; } }catch{} return false; })().finally(()=>{tokenLaeuft=null;})); }
+/* Seite neu laden, Änderungen vorher als Zwischenstand im Browser sichern (werden nach dem Laden angeboten) */
+function neuLaden(){ try{ if(typeof dirty!=='undefined'&&dirty&&typeof data!=='undefined') localStorage.setItem(draftKey,JSON.stringify({t:Date.now(),data})); }catch{}
+  try{ dirty=false; }catch{} location.reload(); }
+{ const of=fetchRoh;
+  const mitToken=(o)=>KONTO.csrf?{...o,headers:{...(o.headers||{}),'X-CSRF-Token':KONTO.csrf}}:o;
   window.fetch=async(u,o={})=>{
     const url=String(u), eigen=!/^[a-z]+:\/\//i.test(url)||url.startsWith(location.origin);
-    if(eigen&&KONTO.csrf){ o={...o,headers:{...(o.headers||{}),'X-CSRF-Token':KONTO.csrf}}; }
-    const r=await of(u,o);
+    let r=await of(u,eigen?mitToken(o):o);
+    /* Token veraltet → frisches holen und die Anfrage einmal wiederholen; klappt das nicht, Seite neu laden */
+    if(eigen&&r.status===403&&r.headers.get('X-NP-Token')&&window.NP_KONTO){
+      if(await tokenAuffrischen()){ r=await of(u,mitToken(o)); if(!(r.status===403&&r.headers.get('X-NP-Token'))) return r; }
+      if(!abgemeldet){ const t=await fetchRoh('token.php',{credentials:'same-origin'}).catch(()=>null);
+        if(t&&t.status===401){ abgemeldet=true; neuLadenNach('anmelden.php'); } else neuLaden(); }
+      return r; }
     /* Sicherheitsänderung: Server will eine frische Bestätigung → abfragen und die Anfrage dann wiederholen */
-    if(eigen&&r.status===403&&r.headers.get('X-NP-Bestaetigen')){ if(await bestaetigen()) return of(u,o); return r; }
-    if(eigen&&r.status===401&&!abgemeldet&&window.NP_KONTO){ abgemeldet=true;
-      try{ if(typeof dirty!=='undefined'&&dirty&&typeof data!=='undefined') localStorage.setItem(draftKey,JSON.stringify({t:Date.now(),data})); }catch{}
-      dirty=false; location.href='anmelden.php'; }
+    if(eigen&&r.status===403&&r.headers.get('X-NP-Bestaetigen')){ if(await bestaetigen()) return of(u,mitToken(o)); return r; }
+    if(eigen&&r.status===401&&!abgemeldet&&window.NP_KONTO){ abgemeldet=true; neuLadenNach('anmelden.php'); }
     return r; };
 }
+function neuLadenNach(ziel){ try{ if(typeof dirty!=='undefined'&&dirty&&typeof data!=='undefined') localStorage.setItem(draftKey,JSON.stringify({t:Date.now(),data})); }catch{}
+  try{ dirty=false; }catch{} location.href=ziel; }
+/* Links und Weiterleitungen mit Token in der Adresse (Download, Abmelden, Google): vorher frisches Token holen */
+async function mitFrischemToken(url){ await tokenAuffrischen(); return url.replace(/([?&]t=)[^&]*/,'$1'+encodeURIComponent(KONTO.csrf)); }
+document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('a[href*="t="]'); if(!a||!window.NP_KONTO) return;
+  const h=a.getAttribute('href')||''; if(!/^[a-z_]+\.php\?[^#]*\bt=/i.test(h)||e.ctrlKey||e.metaKey||e.shiftKey) return;
+  e.preventDefault(); const neu=await mitFrischemToken(h);
+  if(a.hasAttribute('download')){ const x=document.createElement('a'); x.href=neu; x.download=''; document.body.appendChild(x); x.click(); x.remove(); } else location.href=neu; },true);
 /* „Bitte bestätige, dass du es bist“ – mit Passkey (nur HTTPS) oder Code aus der Code-App. Gilt dann 5 Minuten. */
 let bestaetigenLaeuft=null;
 function bestaetigen(){ return bestaetigenLaeuft||(bestaetigenLaeuft=bestaetigenDialog().finally(()=>{bestaetigenLaeuft=null;})); }
@@ -54,7 +74,7 @@ async function kontoApi(aktion,body={}){
   if(!j.ok) throw new Error(j.error||('Fehler '+r.status)); return j; }
 
 function abmelden(){
-  const go=()=>{ dirty=false; location.href='anmelden.php?abmelden&t='+encodeURIComponent(KONTO.csrf); };
+  const go=async()=>{ dirty=false; location.href=await mitFrischemToken('anmelden.php?abmelden&t='); };
   if(dirty) uiConfirm('Es gibt ungespeicherte Änderungen. Trotzdem abmelden? Die Änderungen gehen verloren.',{title:'Abmelden?',ok:'Abmelden',danger:true}).then(v=>{if(v){try{localStorage.removeItem(draftKey);}catch{} go();}});
   else go(); }
 
@@ -269,7 +289,7 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-mx]'); 
     if(v) mailSpeichern({oauth_client_id:v.id,oauth_client_secret:v.secret}); return; }
   if(x==='google-trennen'){ if(await uiConfirm('Verbindung zum Google-Konto trennen? Danach gehen keine Mails mehr raus, bis du neu verbindest.',{title:'Trennen?',ok:'Trennen',danger:true})) mailSpeichern({google_trennen:true},'Getrennt'); return; }
   if(x==='google'){ // vorher bestätigen lassen (Passkey/Code), dann weiter zu Google
-    if(await mailSpeichern({methode:'oauth2'},false)) location.href='oauth.php?start&t='+encodeURIComponent(KONTO.csrf); return; }
+    if(await mailSpeichern({methode:'oauth2'},false)) location.href=await mitFrischemToken('oauth.php?start&t='); return; }
 });
 /* Text einer Mail bearbeiten – mit Vorschau und Test */
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-mv]'); if(!b||!mailVorl) return; const k=b.dataset.mv, v=mailVorl.vorlagen[k], st=mailVorl.standard[k], P=mailVorl.platzhalter;

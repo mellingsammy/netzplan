@@ -374,7 +374,14 @@ function np_sitzung_ende(bool $merken_auch = true): void {
 }
 function np_sitzung_neu(): void { session_start(); }
 function np_csrf(): string { np_sitzung(); if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24)); return $_SESSION['csrf']; }
-function np_csrf_ok(?string $t): bool { np_sitzung(); return is_string($t) && !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $t); }
+function np_csrf_ok(?string $t): bool {
+    np_sitzung();
+    $ok = is_string($t) && !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $t);
+    // Kennzeichen für die Oberfläche: Token veraltet (z. B. Sitzung nach langer Pause neu, „angemeldet bleiben“) →
+    // die Seite holt sich über token.php ein frisches und wiederholt die Anfrage von selbst
+    if (!$ok && !headers_sent()) header('X-NP-Token: neu');
+    return $ok;
+}
 
 /* ---------- „Angemeldet bleiben“ ---------- */
 const NP_MERK_COOKIE = 'netzplan_merken';

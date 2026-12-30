@@ -1,7 +1,9 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "datum": "2026-12-30",
   "aenderungen": [
+    "„Sicherheits-Token fehlt“ nach langer Pause: Die Seite holt sich selbst ein frisches Token und wiederholt die Aktion – ohne Meldung; Downloads und Abmelden ebenso",
+    "Klappt das nicht, lädt die Seite selbst neu – ungespeicherte Änderungen werden vorher als Zwischenstand gesichert",
     "Einrichtungsassistent: eigener Farbwähler wie im Netzplan statt des Browser-Farbfelds, „Eigene Farbe wählen …“ deutlich sichtbar",
     "Einrichtungsassistent: Auswahllisten im Stil des Netzplans statt der grauen Browser-Liste",
     "Netzwerk-Scan im Assistenten: schon eingerichtet (z. B. vom Proxmox-Skript) → keine Anleitung mehr, nur noch der Status; Zeit als „vor 5 Min.“",
