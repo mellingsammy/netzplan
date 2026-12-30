@@ -8,7 +8,7 @@ Schriftzug, Adresse zum Öffnen im Browser, Version, Netzwerk-Scan, Einrichtung,
 Aufgerufen beim Start (netzplan-konsole.service) und alle 10 Minuten vom Netzwerk-Scan; eingerichtet von
 tools/eigener_server.sh. Ohne Argument wird die Übersicht nur ausgegeben (Befehl „netzplan-info“).
 """
-import json, os, socket, subprocess, sys, time
+import json, os, re, socket, subprocess, sys, time
 
 ORDNER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -114,9 +114,95 @@ def zeilen(ip_text, farbe=True):
         f'  {g}Sicherung:{a}          {bk_t}',
         '',
         f'  {g}Anmelden: Benutzer „root“ und das Root-Passwort vom Einrichten.{a}',
-        f'  {g}Übersicht fehlt (z. B. nach erneutem Öffnen der Konsole)? Einmal Enter drücken.{a}',
         '',
     ]
+
+
+ANZEIGE = """#!/bin/bash
+# Netzplan – Anzeige in der Konsole (wie bei Home Assistant): Übersicht bleibt stehen und wird alle 5 Sekunden neu
+# gezeichnet – auch wer die Konsole später öffnet, sieht sie sofort. Enter → normale Anmeldung (Benutzer + Passwort).
+# Gestartet von agetty (-n -l), ohne Anmeldung: deshalb keine Shell, Strg+C/Strg+Z/Strg+\\ wirken nicht.
+trap '' INT TSTP QUIT
+printf '\\033[?25l\\033[H\\033[2J'
+while :; do
+  BILD="$(/usr/bin/python3 @@ORDNER@@/tools/konsole_info.py --bildschirm 2>/dev/null)"
+  [ -n "$BILD" ] || BILD="  Netzplan"
+  printf '\\033[H%s\\n\\n  \\033[1;36mEnter\\033[0m drücken, um dich anzumelden.\\033[K\\033[J' "$BILD"
+  read -r -s -t 5 _; rc=$?
+  [ $rc = 0 ] && break
+  [ $rc -gt 128 ] || sleep 5   # Konsole getrennt (Dateiende): nicht im Kreis laufen
+done
+printf '\\033[?25h\\033[H\\033[2J'
+exec /bin/login
+"""
+ANZEIGE_PFAD = '/usr/local/bin/netzplan-anzeige'
+GETTYS = ['container-getty@.service', 'console-getty.service', 'getty@.service']
+
+
+def lauf(*befehl):
+    try:
+        return subprocess.run(list(befehl), capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return ''
+
+
+def anzeige_einrichten():
+    """Konsole auf die stehende Anzeige umstellen (nur auf einem Server „nur für den Netzplan“, als root).
+    Läuft bei jedem Scan mit – so bekommen auch schon eingerichtete Container die Anzeige mit dem Update."""
+    if os.geteuid() != 0 or not os.path.isfile('/etc/netzplan/eigener-server') or not os.path.isdir('/run/systemd/system'):
+        return
+    inhalt = ANZEIGE.replace('@@ORDNER@@', ORDNER)
+    try:
+        alt = open(ANZEIGE_PFAD, encoding='utf-8').read()
+    except OSError:
+        alt = ''
+    if alt != inhalt:
+        with open(ANZEIGE_PFAD, 'w', encoding='utf-8') as f:
+            f.write(inhalt)
+    os.chmod(ANZEIGE_PFAD, 0o755)
+    geaendert = False
+    for unit in GETTYS:
+        pfad = lauf('systemctl', 'show', '-p', 'FragmentPath', '--value', unit).strip()
+        if not pfad or not os.path.isfile(pfad):
+            continue
+        zeilen_ = [l for l in open(pfad, encoding='utf-8').read().splitlines() if l.startswith('ExecStart=') and 'agetty' in l]
+        if not zeilen_:
+            continue
+        ex = zeilen_[-1]
+        ex = re.sub(r"\s-o\s+('[^']*'|\"[^\"]*\"|\S+)", '', ex)   # Anmelde-Optionen gehören zu /bin/login, nicht zur Anzeige
+        ex = ex.replace('agetty ', f'agetty --noissue -n -l {ANZEIGE_PFAD} ', 1)
+        ziel = f'/etc/systemd/system/{unit}.d/netzplan.conf'
+        neu = f'# Netzplan: stehende Anzeige statt Anmeldezeile (tools/konsole_info.py)\n[Service]\nExecStart=\n{ex}\n'
+        try:
+            if open(ziel, encoding='utf-8').read() == neu:
+                continue
+        except OSError:
+            pass
+        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        with open(ziel, 'w', encoding='utf-8') as f:
+            f.write(neu)
+        geaendert = True
+    if geaendert:
+        lauf('systemctl', 'daemon-reload')
+        # sofort umstellen – aber nur, wenn gerade niemand angemeldet ist (sonst beim nächsten Abmelden)
+        if not lauf('who').strip():
+            for z in lauf('systemctl', 'list-units', '--type=service', '--state=active', '--plain', '--no-legend',
+                          'container-getty@*', 'getty@*', 'console-getty.service').splitlines():
+                if z.split():
+                    lauf('systemctl', 'restart', z.split()[0])
+
+
+def anzeige_entfernen():
+    for unit in GETTYS:
+        try:
+            os.remove(f'/etc/systemd/system/{unit}.d/netzplan.conf')
+        except OSError:
+            pass
+    try:
+        os.remove(ANZEIGE_PFAD)
+    except OSError:
+        pass
+    lauf('systemctl', 'daemon-reload')
 
 
 def kurz(ip_text):
@@ -128,6 +214,12 @@ def kurz(ip_text):
 def main():
     ip = eigene_ip()
     adr = f'http://{ip}/' if ip else '(keine Adresse gefunden)'
+    if len(sys.argv) > 1 and sys.argv[1] == '--bildschirm':
+        print('\n'.join(l + '\033[K' for l in zeilen(adr)))
+        return 0
+    if len(sys.argv) > 1 and sys.argv[1] == '--entfernen':
+        anzeige_entfernen()
+        return 0
     if len(sys.argv) > 1 and sys.argv[1] == '--schreiben':
         # /etc/issue: agetty setzt für \4 die aktuelle IPv4-Adresse ein – stimmt also auch nach einem IP-Wechsel.
         # Alle anderen Backslashes (im Schriftzug) verdoppeln, sonst liest agetty sie als Platzhalter.
@@ -147,6 +239,10 @@ def main():
                 pass
         with open('/etc/motd', 'w', encoding='utf-8') as f:
             f.write(kurz(adr))
+        try:
+            anzeige_einrichten()
+        except Exception:
+            pass
         return 0
     print('\n'.join(zeilen(adr, sys.stdout.isatty())))
     return 0

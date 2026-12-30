@@ -1,7 +1,9 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "datum": "2026-12-30",
   "aenderungen": [
+    "Konsole wie bei Home Assistant: Die Übersicht steht immer da – auch wenn man die Konsole später wieder öffnet – und aktualisiert sich alle 5 Sekunden; Enter führt zur Anmeldung",
+    "Gilt auch für schon eingerichtete Container und VMs: wird mit dem nächsten Scan-Lauf umgestellt",
     "Begrüßung in der Konsole farbig: grün ✓ erledigt, gelb • offen, rot ! Problem; Adresse hervorgehoben",
     "Begrüßung aktualisiert sich sofort auf dem Anmeldebildschirm (nicht erst nach einem Neustart)",
     "Nach der Anmeldung nur noch eine kurze Zeile statt der ganzen Übersicht noch einmal",

@@ -12,6 +12,7 @@ set -e
 ORDNER="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$1" = "--aus" ]; then
   systemctl disable --now netzplan-befehl.path >/dev/null 2>&1 || true
+  python3 "$ORDNER/tools/konsole_info.py" --entfernen 2>/dev/null || true   # Konsole wieder mit normaler Anmeldezeile
   systemctl disable netzplan-konsole.service >/dev/null 2>&1 || true
   rm -f /etc/systemd/system/netzplan-befehl.path /etc/systemd/system/netzplan-befehl.service /etc/netzplan/eigener-server \
         /etc/systemd/system/netzplan-konsole.service /usr/local/bin/netzplan-info

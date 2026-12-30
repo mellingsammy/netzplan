@@ -95,7 +95,7 @@ var BSP_BILDER = {
     '  Einrichtung:        ✓ erledigt · 1 Konto',
     '  Updates:            ✓ aktuell · automatisch eingeschaltet',
     '  Sicherung:          ✓ letzte vor 7 Std.', '',
-    'netzplan login: _'], mark: 9},
+    '  Enter drücken, um dich anzumelden.'], mark: 9},
   px_backup: {fenster: 'Backup-Job erstellen', zeilen: [
     {feld: 'Speicher', wert: 'synology-backup', liste: true, mark: true}, {feld: 'Zeitplan', wert: '02:00', liste: true},
     {feld: 'Auswahlmodus', wert: 'Alle', liste: true, mark: true}, {feld: 'Modus', wert: 'Snapshot', liste: true}], knopf: 'Erstellen'},
