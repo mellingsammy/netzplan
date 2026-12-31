@@ -12,6 +12,7 @@ import sys
 from playwright.async_api import async_playwright
 import schutz_test
 import werkzeuge_test
+import zusammen_test
 
 B = 'http://127.0.0.1:8099/'
 FEHLER = []
@@ -145,9 +146,15 @@ async def main():
         await c.close()
         await werkzeuge_test.browser(b, B, ok, seite)
         await schutz_test.browser(b, B, ok)
+        await zusammen_test.gleichzeitig(b, B, ok)
         await b.close()
     werkzeuge_test.server(B, ok)
     schutz_test.server(B, ok)
+    zusammen_test.anmeldeschritt(B, ok)
+    async with async_playwright() as p:   # zuletzt: tauscht Programmdateien der Testumgebung aus
+        b = await p.chromium.launch()
+        await zusammen_test.zurueck(b, B, ok)
+        await b.close()
     print(f'\n{len(FEHLER)} Fehler' if FEHLER else '\nAlles in Ordnung')
     return 1 if FEHLER else 0
 

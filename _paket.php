@@ -278,6 +278,38 @@ function np_update_einspielen(array $neu, string $version): string {
     return $b;
 }
 
+/* ---------- Zurück zu einer früheren Version ----------
+ * Vor jedem Update landet das bisherige Programm in backups/programm-VERSION-ZEIT.json[.gz]. Zurückgeholt wird nur die
+ * Oberfläche; Daten bleiben, wie sie sind, und der root-Teil bleibt auf dem neueren Stand (er kommt mit älteren
+ * Oberflächen zurecht). Die übersprungene Version spielt das automatische Update nicht noch einmal ein. */
+const NP_PROGRAMM_RE = '/^programm-(\d+\.\d+\.\d+)-(\d{8}-\d{6})\.json(\.gz)?$/';
+/** Frühere Versionen, je Version die neueste Sicherung: [['datei', 'version', 'zeit'], …], neueste Version zuerst */
+function np_programm_sicherungen(): array {
+    $jetzt = np_version()['version']; $l = [];
+    foreach (@scandir(__DIR__ . '/backups') ?: [] as $f) {
+        if (!preg_match(NP_PROGRAMM_RE, $f, $m) || version_compare($m[1], $jetzt) >= 0) continue;
+        if (!isset($l[$m[1]]) || $m[2] > $l[$m[1]]['stand']) $l[$m[1]] = ['datei' => $f, 'version' => $m[1], 'stand' => $m[2], 'zeit' => (int)filemtime(__DIR__ . "/backups/$f")];
+    }
+    uksort($l, fn($a, $b) => version_compare($b, $a));
+    return array_values(array_map(function ($x) { unset($x['stand']); return $x; }, $l));
+}
+/** Programm-Sicherung lesen und prüfen → [Version, [Pfad => Inhalt]] */
+function np_programm_sicherung_lesen(string $datei): array {
+    if (!preg_match(NP_PROGRAMM_RE, $datei, $m) || !is_file(__DIR__ . "/backups/$datei")) throw new Exception('Diese frühere Version gibt es nicht mehr.');
+    $roh = (string)file_get_contents(__DIR__ . "/backups/$datei");
+    if (!empty($m[3])) $roh = function_exists('gzdecode') ? (string)@gzdecode($roh) : '';
+    $j = json_decode($roh, true);
+    if (!is_array($j) || !is_array($j['dateien'] ?? null)) throw new Exception('Die Sicherung dieser Version ist beschädigt.');
+    $neu = [];
+    foreach ($j['dateien'] as $rel => $b64) {
+        if (!is_string($rel) || $rel === '' || str_contains($rel, '..') || $rel[0] === '/' || str_contains($rel, '\\') || str_contains($rel, "\0")) throw new Exception('Ungültiger Dateiname in der Sicherung.');
+        $i = base64_decode((string)$b64, true);
+        if ($i === false) throw new Exception("Datei $rel in der Sicherung ist beschädigt.");
+        $neu[$rel] = $i;
+    }
+    if (!isset($neu['_konto.php'], $neu['index.php'], $neu['version.json']) || (json_decode($neu['version.json'], true)['version'] ?? '') !== $m[1]) throw new Exception('Die Sicherung dieser Version ist unvollständig.');
+    return [$m[1], $neu];
+}
 
 /* ---------- Updates von GitHub ---------- */
 const NP_UPDATE_QUELLE = 'https://raw.githubusercontent.com/mellingsammy/netzplan/main';
@@ -306,6 +338,16 @@ function np_url_laden(string $url, int $max = 20000000): string {
     }
     if (strlen($r) > $max) throw new Exception('Antwort zu groß.');
     return $r;
+}
+/** Haben die automatischen Tests auf GitHub diesen Stand bestanden? → 'ok', 'laeuft', 'fehler' oder 'unbekannt' (wie tests_stand() in auto_update.py) */
+function np_tests_stand(string $quelle): string {
+    if (!preg_match('~/([0-9a-f]{40})$~', $quelle, $m)) return 'unbekannt';
+    try { $j = json_decode(np_url_laden("https://api.github.com/repos/mellingsammy/netzplan/commits/{$m[1]}/check-runs", 2000000), true); }
+    catch (Throwable $e) { return 'unbekannt'; }
+    $l = array_filter((array)($j['check_runs'] ?? []), fn($r) => is_array($r) && ($r['app']['slug'] ?? '') === 'github-actions');
+    foreach ($l as $r) if (($r['status'] ?? '') === 'completed' && !in_array($r['conclusion'] ?? '', ['success', 'neutral', 'skipped'], true)) return 'fehler';
+    foreach ($l as $r) if (($r['conclusion'] ?? '') === 'success') return 'ok';
+    return 'laeuft';
 }
 /** neueste Version laut GitHub: ['version','datum','aenderungen'] */
 function np_update_info(): array {

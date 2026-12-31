@@ -4,13 +4,14 @@ Updates des Netzplans von GitHub.
 
 Läuft mit dem Netzwerk-Scan (als root) und hat zwei Aufgaben:
   1. Automatisch aktualisieren: nur, wenn das unter ⚙ Einstellungen → Version & Update eingeschaltet ist – einmal am Tag
-     zur eingestellten Stunde. Bisheriges Programm nach backups/ sichern, neue Dateien schreiben, alte entfernen.
+     zur eingestellten Stunde, und nur, wenn die Tests auf GitHub bestanden sind. Bisheriges Programm nach backups/ sichern, neue Dateien schreiben, alte entfernen.
      Daten (Plan, Konten, Einstellungen, Bilder) werden nicht angefasst.
   2. root-Teil nachziehen (root_teil.py): Wurde die Oberfläche über den Browser aktualisiert, holt root seine Skripte
      selbst von GitHub. Was im Web-Ordner liegt, wird dafür nie verwendet – dort könnte es jemand verändert haben.
 
   python3 tools/auto_update.py <netzplan-ordner> [--jetzt | --root]
      --jetzt: sofort prüfen, Uhrzeit egal      --root: nur den root-Teil abgleichen
+     --zurueck: Oberfläche auf die vorige Version zurücksetzen (z. B. wenn sie sich nach einem Update nicht mehr öffnen lässt)
 """
 import base64, gzip, hashlib, json, os, re, sys, time, urllib.request
 
@@ -41,6 +42,21 @@ def quelle():
     except Exception:
         pass
     return QUELLE
+
+
+def tests_stand(q):
+    """Haben die automatischen Tests auf GitHub diesen Stand bestanden? 'ok', 'laeuft', 'fehler' oder 'unbekannt'"""
+    m = re.search(r'/([0-9a-f]{40})$', q)
+    if not m:
+        return 'unbekannt'
+    try:
+        l = json.loads(laden(f'https://api.github.com/repos/mellingsammy/netzplan/commits/{m.group(1)}/check-runs', 2_000_000)).get('check_runs') or []
+    except Exception:
+        return 'unbekannt'
+    l = [r for r in l if isinstance(r, dict) and (r.get('app') or {}).get('slug') == 'github-actions']
+    if any(r.get('status') == 'completed' and r.get('conclusion') not in ('success', 'neutral', 'skipped') for r in l):
+        return 'fehler'
+    return 'ok' if any(r.get('conclusion') == 'success' for r in l) else 'laeuft'
 
 
 def vers(v):
@@ -118,6 +134,34 @@ def web_einspielen(ordner, dateien, alt, neu):
     return bname
 
 
+# ---------------------------------------------------------------- Zurück zur vorigen Version
+def zurueck(ordner):
+    """Oberfläche aus der neuesten Programm-Sicherung einer älteren Version zurückholen (Gegenstück zu paket.php?zurueck)"""
+    alt = str(g.lies_json(os.path.join(ordner, 'version.json'), {}).get('version') or '0')
+    with g.als_web():
+        b = os.path.join(ordner, 'backups')
+        l = [(vers(m.group(1)), m.group(2), x, m.group(1)) for x in (os.listdir(b) if os.path.isdir(b) else [])
+             for m in [re.fullmatch(r'programm-(\d+\.\d+\.\d+)-(\d{8}-\d{6})\.json(?:\.gz)?', x)] if m and vers(m.group(1)) < vers(alt)]
+        if not l:
+            print('Es gibt keine Sicherung einer früheren Version.', file=sys.stderr)
+            return 1
+        _, _, datei, ziel = max(l)
+        with open(os.path.join(b, datei), 'rb') as f:
+            roh = f.read()
+    j = json.loads(gzip.decompress(roh) if datei.endswith('.gz') else roh)
+    dateien = {}
+    for rel, b64 in j['dateien'].items():
+        if not rel or '..' in rel or rel.startswith('/') or '\\' in rel or '\0' in rel:
+            raise RuntimeError('Ungültiger Dateiname in der Sicherung: %s' % rel)
+        dateien[rel] = base64.b64decode(b64)
+    if not {'_konto.php', 'index.php', 'version.json'} <= set(dateien) or json.loads(dateien['version.json']).get('version') != ziel:
+        raise RuntimeError('Die Sicherung der Version %s ist unvollständig' % ziel)
+    g.schreibe_daten('update', dict(g.lies_daten('update', {}), uebersprungen=alt))   # nicht gleich wieder automatisch einspielen
+    web_einspielen(ordner, dateien, alt, ziel)
+    print(f'Netzplan von {alt} auf {ziel} zurückgesetzt. Plan, Konten und Einstellungen sind unverändert.')
+    return 0
+
+
 # ---------------------------------------------------------------- root-Teil
 def abgleich_stand():
     try:
@@ -169,6 +213,8 @@ def main():
         return 1
     if '--root' in sys.argv:
         return root_abgleichen(ordner, True)
+    if '--zurueck' in sys.argv:
+        return zurueck(ordner)
     root_abgleichen(ordner)
     cfg = g.lies_daten('update', {})
     if not cfg.get('auto') and not jetzt:
@@ -179,6 +225,7 @@ def main():
         return 0
     alt = str(g.lies_json(os.path.join(ordner, 'version.json'), {}).get('version') or '0')
     alt = alt if re.fullmatch(r'\d+(\.\d+)*', alt) else '0'
+    vorher = status.get('geprueft', 0)
     status.update({'geprueft': time.time(), 'installiert': alt})
     try:
         q = quelle()
@@ -187,6 +234,18 @@ def main():
         if vers(neu) <= vers(alt):
             status.update({'ok': True, 'meldung': 'aktuell'})
             g.schreibe_daten('update-status', status)
+            return 0
+        if neu == cfg.get('uebersprungen') and not jetzt:   # davon wurde bewusst zurückgegangen – auf die nächste Version warten
+            status.update({'ok': True, 'meldung': 'uebersprungen'})
+            g.schreibe_daten('update-status', status)
+            return 0
+        tests = tests_stand(q)
+        if tests != 'ok':
+            status.update({'ok': True, 'meldung': 'tests' if tests == 'fehler' else 'wartet'})
+            if tests != 'fehler':
+                status['geprueft'] = vorher   # beim nächsten Scan in dieser Stunde noch einmal nachsehen
+            g.schreibe_daten('update-status', status)
+            print(f'Version {neu} noch nicht eingespielt – Tests auf GitHub: {tests}')
             return 0
         paket, dateien = paket_lesen(laden(q + '/dist/netzplan-installer.php'), neu)
         if g.ROOT_TEIL and vers(neu) > vers(root_teil.version()):   # zuerst: klappt das nicht, bleibt alles beim alten Stand

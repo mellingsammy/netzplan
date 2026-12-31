@@ -42,7 +42,13 @@ Assistent die nötigen Sperr-Regeln). `zlib` zum Einspielen einer `.tar.gz`-Sich
 Windows-Server und Synology-NAS werden nicht mehr als Installationsweg unterstützt (bestehende Installationen laufen weiter).
 
 **Automatisch:** unter ⚙ Einstellungen → Version & Update „Automatisch aktualisieren“ einschalten – das Server-Skript
-(Netzwerk-Scan) prüft dann einmal am Tag zur gewählten Stunde GitHub und spielt neue Versionen ein (`tools/auto_update.py`).
+(Netzwerk-Scan) prüft dann einmal am Tag zur gewählten Stunde GitHub und spielt neue Versionen ein (`tools/auto_update.py`)
+– aber nur, wenn die automatischen Tests auf GitHub für genau diesen Stand bestanden sind.
+
+**Zurück zu einer früheren Version:** ⚙ System → Version → „Zurückgehen“ (nur Admins; die letzten 5 Programmstände liegen in
+`backups/`). Lässt sich die Oberfläche nicht mehr öffnen, als root an der Konsole:
+`python3 /usr/local/lib/netzplan/tools/auto_update.py /var/www/html --zurueck`. Daten bleiben unverändert, die verlassene
+Version wird nicht automatisch wieder eingespielt.
 
 **Update:** am einfachsten unter ⚙ Einstellungen → Daten → „Update einspielen …“ die neue Installer-Datei auswählen
 (der Server prüft sie, zeigt Version und Änderungen, nach Bestätigung wird eingespielt). Oder: die Datei in den Ordner

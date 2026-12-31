@@ -20,7 +20,7 @@ function weiter(): void { header('Location: ./'); exit; }
 /** Zweiter Faktor geschafft: anmelden – außer das Konto muss erst ein eigenes Passwort festlegen */
 function fertig(array $k, bool $merken, string $text): void {
     if (!empty($k['pw_aendern'])) {
-        $_SESSION['np_schritt'] = ['art' => 'pwneu', 'id' => $k['id'], 'merken' => $merken, 'text' => $text, 'zeit' => time()];
+        $_SESSION['np_schritt'] = ['art' => 'pwneu', 'id' => $k['id'], 'version' => (int)($k['version'] ?? 0), 'merken' => $merken, 'text' => $text, 'zeit' => time()];
         return;
     }
     $methode = (string)($_SESSION['np_schritt']['methode'] ?? 'Passwort und Code');
@@ -32,6 +32,10 @@ function fertig(array $k, bool $merken, string $text): void {
 function schritt(): ?array {
     $s = $_SESSION['np_schritt'] ?? null;
     if (!is_array($s) || ($s['zeit'] ?? 0) < time() - SCHRITT_MAX) { unset($_SESSION['np_schritt']); return null; }
+    // Hat sich am Konto inzwischen etwas geändert (Passwort, Code-App, abgemeldet)? Dann gilt der angefangene Schritt nicht mehr –
+    // sonst könnte eine offen gebliebene Seite z. B. eine schon eingerichtete Code-App ersetzen
+    $k = np_konto((string)($s['id'] ?? ''));
+    if (!$k || (int)($k['version'] ?? 0) !== (int)($s['version'] ?? -1) || ($s['art'] === 'einrichten' && np_hat_totp($k))) { unset($_SESSION['np_schritt']); return null; }
     return $s;
 }
 
@@ -50,6 +54,7 @@ $hinweisText = (string)($_SESSION['np_hinweis'] ?? ''); unset($_SESSION['np_hinw
 $aktion = $_POST['aktion'] ?? '';
 if ($aktion !== '' && !np_csrf_ok($_POST['t'] ?? null)) { $fehler = 'Die Seite war zu lange offen. Bitte noch einmal versuchen.'; $aktion = ''; }
 
+if (in_array($aktion, ['code', 'einrichten', 'pwneu'], true) && !schritt()) { $fehler = 'Diese Anmeldung gilt nicht mehr. Bitte noch einmal von vorn anmelden.'; $aktion = ''; }
 if ($aktion === 'abbrechen') { unset($_SESSION['np_schritt']); header('Location: anmelden.php'); exit; }
 
 /* Erstes Konto (nur, solange es noch gar keins gibt, und nur aus den erlaubten Netzen) */
@@ -60,7 +65,7 @@ if ($aktion === 'erstes' && $ersterStart) {
     else {
         [$ok, $r] = np_konto_anlegen($name, $pw, true, []);
         if (!$ok) $fehler = $r;
-        else { $_SESSION['np_schritt'] = ['art' => 'einrichten', 'id' => $r, 'secret' => np_totp_neu(), 'merken' => false, 'zeit' => time()];
+        else { $_SESSION['np_schritt'] = ['art' => 'einrichten', 'id' => $r, 'version' => 0, 'secret' => np_totp_neu(), 'merken' => false, 'zeit' => time()];
                np_protokoll($name, 'erstes Konto (Admin) angelegt', true); }
     }
 }
@@ -76,8 +81,8 @@ if ($aktion === 'login') {
         else {
             $merken = !empty($_POST['merken']);
             $_SESSION['np_schritt'] = !np_hat_totp($k)
-                ? ['art' => 'einrichten', 'id' => $k['id'], 'secret' => np_totp_neu(), 'merken' => $merken, 'zeit' => time()]
-                : ['art' => 'code', 'id' => $k['id'], 'merken' => $merken, 'zeit' => time()];
+                ? ['art' => 'einrichten', 'id' => $k['id'], 'version' => (int)($k['version'] ?? 0), 'secret' => np_totp_neu(), 'merken' => $merken, 'zeit' => time()]
+                : ['art' => 'code', 'id' => $k['id'], 'version' => (int)($k['version'] ?? 0), 'merken' => $merken, 'zeit' => time()];
         }
     }
 }
@@ -105,8 +110,10 @@ if ($aktion === 'einrichten' && ($s = schritt()) && $s['art'] === 'einrichten') 
     elseif ($z === null) { np_fehlversuch($k['name']); $fehler = 'Der Code stimmt nicht. Bitte die Uhrzeit am Handy prüfen und den aktuellen Code eingeben.'; }
     else {
         $sec = $s['secret'];
-        np_konto_aendern($k['id'], function (&$x) use ($sec, $z) { np_totps_setzen($x, [np_totp_neu_eintrag($sec, 'Code-App', $z)]); $x['version'] = (int)($x['version'] ?? 0) + 1; });
-        np_erfolg($k['name']); fertig(np_konto($k['id']), (bool)$s['merken'], 'Code-App eingerichtet, angemeldet');
+        $neu = false;   // unter der Sperre noch einmal prüfen: zwei offene Seiten können gleichzeitig abschicken
+        np_konto_aendern($k['id'], function (&$x) use ($sec, $z, &$neu) { if (np_hat_totp($x)) return; np_totps_setzen($x, [np_totp_neu_eintrag($sec, 'Code-App', $z)]); $x['version'] = (int)($x['version'] ?? 0) + 1; $neu = true; });
+        if (!$neu) { unset($_SESSION['np_schritt']); $fehler = 'Für dieses Konto ist schon eine Code-App eingerichtet. Bitte noch einmal anmelden.'; }
+        else { np_erfolg($k['name']); fertig(np_konto($k['id']), (bool)$s['merken'], 'Code-App eingerichtet, angemeldet'); }
     }
 }
 
@@ -141,8 +148,9 @@ if ($aktion === 'notfall') {
     else {
         $h = np_hash($pw);
         np_konto_aendern($k['id'], function (&$x) use ($h) { $x['hash'] = $h; np_totps_setzen($x, []); $x['merken'] = []; $x['passkeys'] = []; $x['version'] = (int)($x['version'] ?? 0) + 1; });
+        $k = np_konto($k['id']);   // neuer Stand für den nächsten Schritt
         np_speichern('notfall', []); np_erfolg($name); np_protokoll($name, 'Passwort per Notfall-Code neu gesetzt', true);
-        $_SESSION['np_schritt'] = ['art' => 'einrichten', 'id' => $k['id'], 'secret' => np_totp_neu(), 'merken' => false, 'zeit' => time()];
+        $_SESSION['np_schritt'] = ['art' => 'einrichten', 'id' => $k['id'], 'version' => (int)($k['version'] ?? 0), 'secret' => np_totp_neu(), 'merken' => false, 'zeit' => time()];
         $hinweis = 'Neues Passwort gespeichert. Jetzt noch die Code-App neu einrichten.';
     }
 }

@@ -24,7 +24,7 @@ if (isset($_GET['auto'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!np_csrf_ok($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) { http_response_code(403); exit('{"ok":false,"error":"Sicherheits-Token fehlt"}'); }
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-        $neu = ['auto' => !empty($in['auto']), 'stunde' => max(0, min(23, (int)($in['stunde'] ?? 4)))];
+        $neu = ['auto' => !empty($in['auto']), 'stunde' => max(0, min(23, (int)($in['stunde'] ?? 4)))] + array_intersect_key(np_lesen('update', []), ['uebersprungen' => 1]);
         if ($neu['auto']) np_bestaetigung_noetig();
         np_speichern('update', $neu);
         np_protokoll($ich['name'], 'Automatische Updates ' . ($neu['auto'] ? 'an (täglich ' . $neu['stunde'] . ' Uhr)' : 'aus'), true);
@@ -36,7 +36,8 @@ if (isset($_GET['auto'])) {
 if (isset($_GET['update_suchen'])) {
     header('Content-Type: application/json; charset=utf-8');
     try { $i = np_update_info(); $alt = np_version()['version'];
-        echo json_encode(['ok' => true, 'installiert' => $alt, 'neu' => $i, 'vergleich' => version_compare($i['version'], $alt)], JSON_UNESCAPED_UNICODE); }
+        $v = version_compare($i['version'], $alt);
+        echo json_encode(['ok' => true, 'installiert' => $alt, 'neu' => $i, 'vergleich' => $v, 'tests' => $v > 0 ? np_tests_stand(np_update_quelle()) : ''], JSON_UNESCAPED_UNICODE); }
     catch (Throwable $ex) { http_response_code(502); echo json_encode(['ok' => false, 'error' => $ex->getMessage()], JSON_UNESCAPED_UNICODE); }
     exit;
 }
@@ -55,6 +56,25 @@ if (isset($_GET['update_github'])) {
     exit;
 }
 if (!$admin) { http_response_code(403); exit('Nur für Admins.'); }
+/* Zurück zu einer früheren Version (Sicherungen des Programms in backups/) */
+if (isset($_GET['zurueck'])) {
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { echo json_encode(['ok' => true, 'versionen' => np_programm_sicherungen()], JSON_UNESCAPED_UNICODE); exit; }
+    if (!np_csrf_ok($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) { http_response_code(403); exit('{"ok":false,"error":"Sicherheits-Token fehlt – bitte die Seite neu laden."}'); }
+    np_bestaetigung_noetig();
+    try {
+        $in = json_decode((string)file_get_contents('php://input', false, null, 0, 1000), true);
+        $datei = is_array($in) ? (string)($in['datei'] ?? '') : '';
+        if (!in_array($datei, array_column(np_programm_sicherungen(), 'datei'), true)) throw new Exception('Diese frühere Version gibt es nicht mehr.');
+        [$ziel, $neu] = np_programm_sicherung_lesen($datei);
+        $alt = np_version()['version'];
+        np_aendern('update', function (&$d) use ($alt) { $d['uebersprungen'] = $alt; return true; }, []);
+        $sicherung = np_update_einspielen($neu, $ziel);
+        np_protokoll($ich['name'], "Zurück auf Version $ziel (vorher $alt)", true);
+        echo json_encode(['ok' => true, 'version' => $ziel, 'sicherung' => $sicherung], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $ex) { http_response_code(400); echo json_encode(['ok' => false, 'error' => $ex->getMessage()], JSON_UNESCAPED_UNICODE); }
+    exit;
+}
 if (isset($_GET['update_pruefen']) || isset($_GET['update_ausfuehren'])) {
     header('Content-Type: application/json; charset=utf-8');
     $antwort = function (int $code, array $d) { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; };

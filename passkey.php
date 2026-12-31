@@ -65,7 +65,7 @@ if ($aktion === 'login_ende') {
     np_erfolg($konto['name']);
     $konto = np_konto($konto['id']);
     if (!empty($konto['pw_aendern'])) {   // vom Admin gesetztes Passwort: erst eigenes festlegen (anmelden.php zeigt den Schritt)
-        $_SESSION['np_schritt'] = ['art' => 'pwneu', 'id' => $konto['id'], 'merken' => (bool)$s['merken'], 'methode' => 'Passkey', 'text' => 'mit Passkey „' . ($pk['name'] ?? '') . '“ angemeldet', 'zeit' => time()];
+        $_SESSION['np_schritt'] = ['art' => 'pwneu', 'id' => $konto['id'], 'version' => (int)($konto['version'] ?? 0), 'merken' => (bool)$s['merken'], 'methode' => 'Passkey', 'text' => 'mit Passkey „' . ($pk['name'] ?? '') . '“ angemeldet', 'zeit' => time()];
         aus([]);
     }
     np_protokoll($konto['name'], 'mit Passkey „' . ($pk['name'] ?? '') . '“ angemeldet' . ($s['merken'] ? ' (angemeldet bleiben)' : ''), true);

@@ -111,6 +111,42 @@ try:
     neu(); daten('https', {'an': True}); daten('https-status', {'ablauf': T0 + 10 * TAG, 'fehler': ''})
     ok(lauf(T0) == [] and lauf(T0 + H) == ['stoerung zertifikat'], 'Zertifikat läuft bald ab: Mail auch ohne Fehlermeldung')
 
+    # ---------- automatisches Update: nur mit bestandenen Tests, übersprungene Version nicht noch einmal ----------
+    import auto_update as au
+    sha, laeufe, eingespielt = 'a' * 40, [], []
+
+    def laden(url, *_):
+        if url == au.API:
+            return json.dumps({'sha': sha}).encode()
+        if url.endswith(sha + '/check-runs'):
+            if laeufe == ['weg']:
+                raise OSError('nicht erreichbar')
+            return json.dumps({'check_runs': laeufe}).encode()
+        if url.endswith(sha + '/version.json'):
+            return b'{"version":"99.0.0"}'
+        return b'paket'
+    au.laden, au.paket_lesen = laden, lambda roh, neu_: ({}, {'x': b''})
+    au.web_einspielen = lambda *a: eingespielt.append(a[3]) or 'b'
+
+    def lauf_update(l, *arg):
+        laeufe[:] = l
+        eingespielt.clear()
+        sys.argv = ['x', O, *arg]
+        au.main()
+        return g.lies_daten('update-status', {}).get('meldung'), list(eingespielt)
+    lauf_ok = {'status': 'completed', 'conclusion': 'success', 'app': {'slug': 'github-actions'}}
+    neu(); daten('update', {'auto': True, 'stunde': __import__('time').localtime().tm_hour})
+    ok(lauf_update([]) == ('wartet', []), 'Update: noch keine Tests – warten')
+    ok(lauf_update([dict(lauf_ok, status='in_progress', conclusion=None)]) == ('wartet', []), 'Update: Tests laufen – warten')
+    ok(lauf_update(['weg']) == ('wartet', []), 'Update: Stand der Tests nicht abrufbar – nicht einspielen')
+    ok(lauf_update([dict(lauf_ok, app={'slug': 'fremd'})]) == ('wartet', []), 'Update: nur die eigenen Tests zählen')
+    ok(lauf_update([lauf_ok]) == ('aktualisiert', ['99.0.0']), 'Update: Tests bestanden – einspielen (beim nächsten Scan derselben Stunde)')
+    daten('update-status', {})
+    ok(lauf_update([lauf_ok, dict(lauf_ok, conclusion='failure')]) == ('tests', []), 'Update: Tests fehlgeschlagen – nicht einspielen')
+    ok(lauf_update([lauf_ok]) == ('tests', []), 'Update: danach erst am nächsten Tag wieder')
+    daten('update-status', {}); daten('update', dict(g.lies_daten('update', {}), uebersprungen='99.0.0'))
+    ok(lauf_update([lauf_ok]) == ('uebersprungen', []), 'Update: Version, von der zurückgegangen wurde, kommt nicht von selbst wieder')
+
     # der PHP-Teil: ohne erreichbaren Mailserver gilt nichts als verschickt, und die Texte sind vollständig
     daten('mail', {'aktiv': True, 'host': '127.0.0.1', 'port': 9, 'benutzer': 'a@example.org', 'passwort': 'x', 'admin_email': 'b@example.org'})
     ev = [{'art': 'stoerung', 'schluessel': 'sicherung', 'bereich': 'Sicherung', 'fehler': 'x', 'seit': T0}]

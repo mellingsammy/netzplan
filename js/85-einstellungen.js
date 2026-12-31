@@ -58,6 +58,20 @@ function protZusammen(L){ const out=[]; const neu=[];
   return out.sort((a,b)=>b.zeit-a.zeit); }
 const protTitel=x=>`${x.ok?'':'<span class="tag warn">✗</span> '}${esc((x.text||'').charAt(0).toUpperCase()+(x.text||'').slice(1))}${x.neu?' <span class="tag">neues Gerät</span>':''}`;
 let updSuche=null, autoUpd=null, autoUpdLaedt=false;
+/* Frühere Versionen (Programm-Sicherungen auf dem Server) – nur Admins */
+let altVers=null;
+async function ladeAltVers(){ altVers=[]; try{ const j=await (await fetch('paket.php?zurueck')).json(); if(j.ok) altVers=j.versionen; }catch{} if(altVers.length&&setZeigt('version')) renderPage(); }
+function altVersZeile(){ if(!KONTO.admin||KONTO.qr) return ''; if(!altVers){ ladeAltVers(); return ''; }
+  return altVers.length?sZeile('Frühere Version','falls nach einem Update etwas nicht geht',`Version ${esc(altVers[0].version)}`,sKnopf('data-updzurueck','Zurückgehen')):''; }
+page.addEventListener('click',async e=>{ if(!e.target.closest('[data-updzurueck]')||!altVers||!altVers.length) return;
+  const v=await uiDialog({title:'Zu einer früheren Version zurückgehen',danger:true,ok:'Zurückgehen',
+    html:`<label for="altv" style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">Version</label><select id="altv" name="datei" style="width:auto">${altVers.map(x=>`<option value="${esc(x.datei)}">${esc(x.version)} – lief bis ${esc(dZeit(x.zeit))}</option>`).join('')}</select>
+      <p class="sub" style="margin:10px 0 0">Plan, Konten und Einstellungen bleiben, wie sie sind. Version ${esc(KONTO.version||'?')} wird nicht automatisch wieder eingespielt, erst die nächste neuere. Von Hand geht sie jederzeit.</p>`});
+  if(!v) return; toast('Frühere Version wird zurückgeholt …');
+  let k; try{ const r=await fetch('paket.php?zurueck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({datei:v.datei})}); k=await r.json().catch(()=>({ok:false,error:'Unerwartete Antwort ('+r.status+')'})); }catch{ toast('Server nicht erreichbar.',true); return; }
+  if(!k.ok){ toast(k.error||'Zurückgehen fehlgeschlagen',true); return; }
+  location.reload(); });
+const testsWarnung=t=>t==='fehler'?'Die automatischen Tests sind bei dieser Version fehlgeschlagen. Besser auf die nächste warten.':t==='laeuft'?'Die automatischen Tests für diese Version laufen noch. In ein paar Minuten noch einmal suchen.':'';
 async function ladeAutoUpd(){ if(autoUpdLaedt) return; autoUpdLaedt=true; try{ const r=await fetch('paket.php?auto',{credentials:'same-origin'}); const j=await r.json(); if(j.ok) autoUpd=j; }catch{} autoUpdLaedt=false; if(setZeigt('version')&&autoUpd) renderPage(); }
 page.addEventListener('click',async e=>{ if(!e.target.closest('[data-updauto]')||!autoUpd) return; const c=autoUpd.cfg;
   const v=await uiDialog({title:'Automatisch aktualisieren',text:'Neue Versionen von github.com/mellingsammy/netzplan werden einmal am Tag zur gewählten Uhrzeit eingespielt – das Server-Skript (Netzwerk-Scan) erledigt das, auch wenn niemand den Netzplan offen hat. Das bisherige Programm wird vorher gesichert, deine Daten bleiben unberührt.',
@@ -70,7 +84,7 @@ page.addEventListener('click',async e=>{
   if(e.target.closest('[data-updsuche]')){ updSuche={laeuft:true}; renderPage();
     try{ const r=await fetch('paket.php?update_suchen',{credentials:'same-origin'}); updSuche=await r.json(); }catch{ updSuche={ok:false,error:'Server nicht erreichbar'}; } renderPage(); return; }
   if(e.target.closest('[data-updgh]')&&updSuche&&updSuche.ok){ const n=updSuche.neu;
-    const ok=await uiDialog({title:`Update auf Version ${n.version}`,html:`<p style="margin:0 0 8px">Installiert ist <b>${esc(updSuche.installiert)}</b>.</p>${n.aenderungen.length?`<p class="sub" style="margin:0 0 4px">Neu:</p><ul style="margin:0 0 10px;padding-left:20px">${n.aenderungen.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}<p class="sub" style="margin:0">Plan, Konten und Einstellungen bleiben. Das bisherige Programm wird vorher gesichert.</p>`,ok:'Update starten'});
+    const ok=await uiDialog({title:`Update auf Version ${n.version}`,html:`<p style="margin:0 0 8px">Installiert ist <b>${esc(updSuche.installiert)}</b>.</p>${testsWarnung(updSuche.tests)?`<div class="warnbox">${esc(testsWarnung(updSuche.tests))}</div>`:''}${n.aenderungen.length?`<p class="sub" style="margin:0 0 4px">Neu:</p><ul style="margin:0 0 10px;padding-left:20px">${n.aenderungen.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}<p class="sub" style="margin:0">Plan, Konten und Einstellungen bleiben. Das bisherige Programm wird vorher gesichert.</p>`,ok:'Update starten'});
     if(!ok) return; toast('Update wird geladen und eingespielt …');
     let k; try{ const r=await fetch('paket.php?update_github',{method:'POST'}); k=await r.json().catch(()=>({ok:false,error:'Unerwartete Antwort ('+r.status+')'})); }catch{ toast('Server nicht erreichbar.',true); return; }
     if(!k.ok){ toast(k.error||'Update fehlgeschlagen',true); return; }
@@ -150,12 +164,13 @@ function teilHTML(k){
   if(k==='version') return sKopf('Version & Update','')+sKarte([
       sZeile('Installiert','',`<b>Version ${esc(KONTO.version||'?')}</b>`,''),rootTeilZeile(),
       sZeile('Neue Version',updSuche&&updSuche.ok&&updSuche.vergleich>0&&updSuche.neu.aenderungen.length?esc(updSuche.neu.aenderungen.slice(0,3).join(' · ')):'von github.com/mellingsammy/netzplan',
-        !updSuche?'<span class="sub">noch nicht gesucht</span>':updSuche.laeuft?'<span class="sub">wird gesucht …</span>':!updSuche.ok?`<span class="warnt">${esc(updSuche.error)}</span>`:updSuche.vergleich>0?`${sTag(false,'Version '+esc(updSuche.neu.version)+' verfügbar')}`:sTag(true,'aktuell'),
+        !updSuche?'<span class="sub">noch nicht gesucht</span>':updSuche.laeuft?'<span class="sub">wird gesucht …</span>':!updSuche.ok?`<span class="warnt">${esc(updSuche.error)}</span>`:updSuche.vergleich>0?`${sTag(false,'Version '+esc(updSuche.neu.version)+' verfügbar')}${testsWarnung(updSuche.tests)?`<br><span class="warnt">${esc(testsWarnung(updSuche.tests))}</span>`:''}`:sTag(true,'aktuell'),
         updSuche&&updSuche.ok&&updSuche.vergleich>0?sKnopf('data-updgh','Jetzt aktualisieren','primary'):sKnopf('data-updsuche','Nach Updates suchen','')),
       autoUpd?sZeile('Automatisch aktualisieren',autoUpd.cfg.auto?'neue Versionen von GitHub werden nachts von selbst eingespielt':'aus – du spielst Updates selbst ein',
         autoUpd.cfg.auto?`${sTag(true,'an')} täglich ${String(autoUpd.cfg.stunde).padStart(2,'0')}:00 Uhr`:'aus',sKnopf('data-updauto')):(ladeAutoUpd(),sZeile('Automatisch aktualisieren','','<span class="sub">wird geladen …</span>','')),
       autoUpd&&autoUpd.status&&autoUpd.status.geprueft?sZeile('Zuletzt automatisch',autoUpd.status.meldung==='aktualisiert'?`von ${esc(autoUpd.status.von)} auf ${esc(autoUpd.status.nach)}`:'',
-        autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
+        autoUpd.status.meldung==='uebersprungen'?`Version ${esc(autoUpd.status.neueste)} übersprungen – wartet auf die nächste`:autoUpd.status.meldung==='tests'?`Version ${esc(autoUpd.status.neueste)} nicht eingespielt – Tests fehlgeschlagen`:autoUpd.status.meldung==='wartet'?`Version ${esc(autoUpd.status.neueste)} wartet auf die Tests`:autoUpd.status.meldung==='fehler'?`<span class="warnt">${esc(autoUpd.status.fehler||'Fehler')}</span>`:autoUpd.status.meldung==='aktualisiert'?`aktualisiert ${esc(agoTxt(autoUpd.status.zeit))}`:`geprüft ${esc(agoTxt(autoUpd.status.geprueft))} – aktuell`,''):'',
+      altVersZeile(),
       /* eigene Installer-Datei einspielen = beliebigen Programmcode auf den Server bringen: nur Admins */
       KONTO.admin?sZeile('Update aus Datei','ohne Internet: die Installationshilfe oder eine Installer-Datei auswählen','',sKnopf('data-act3="update"','Datei wählen …','')):'',
       ''])+'';
