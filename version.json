@@ -1,5 +1,5 @@
 {
- "version": "1.24.0",
+ "version": "1.28.0",
  "datum": "2026-12-31",
  "aenderungen": [
   "HTTPS: DNS-Anbieter wählbar – do.de, Cloudflare, Hetzner DNS, IONOS, deSEC, DuckDNS; unter dem Feld steht jeweils, wo es den Zugangsschlüssel gibt"
