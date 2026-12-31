@@ -12,6 +12,8 @@ async function wz(was,d={},zusatz=''){
   let r; try{ r=await fetch('werkzeuge.php?was='+was+zusatz,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); }catch{ throw new Error('Server nicht erreichbar.'); }
   const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) throw new Error(j.error||`Unerwartete Antwort vom Server (${r.status})`); return j; }
 const wzZeile=(a,b,mono)=>`<div class="row"><span>${a}</span><span${mono?' class="mono"':''}>${b}</span></div>`;
+/* Lange Namen ohne Leerzeichen: nur nach Punkt, Bindestrich, Schrägstrich … umbrechen, nie mitten im Wort */
+const wzUm=t=>esc(String(t??'').replace(/([.\-_\/:@=?&,])(?=[^\s.\-_\/:@=?&,])/g,'$1\u0001')).replace(/\u0001/g,'<wbr>');
 const wzPunkt=(z,t)=>`<span class="wzp ${z}"></span>${t}`;
 const wzNameZu=ip=>{ const d=data.devices.find(d=>ifacesOf(d).some(i=>i.ip===ip)); return d?d.name:''; };
 const wzZiel=()=>wzRoot.querySelector('#wzZiel').value.trim();
@@ -66,7 +68,7 @@ async function wzStart(was){
   if(was==='ip') return wzFuellen('#wzIp',wzIpLauf); if(was==='alle') return wzFuellen('#wzAlle',wzAlleLauf); if(was==='tempo') return wzFuellen('#wzTempo',wzTempoLauf); if(was==='mac') return wzFuellen('#wzHerst',wzMacLauf);
   const roh=wzZiel(); if(!roh){ toast('Bitte ein Gerät wählen oder eine Adresse eingeben.',true); wzRoot.querySelector('#wzZiel').focus(); return; }
   document.activeElement?.blur?.();   // Handy: Tastatur einklappen, damit das Ergebnis zu sehen ist
-  const name=wzNameZu(wzHost(roh)), liste=wzRoot.querySelector('#wzErg'), k=wzKarte(`${wzTITEL[was]} · ${esc(name||roh)}`,wzWart,wzUhr()), inh=k.querySelector('.wzi');
+  const name=wzNameZu(wzHost(roh)), liste=wzRoot.querySelector('#wzErg'), k=wzKarte(`${wzTITEL[was]} · ${name?esc(name):wzUm(roh)}`,wzWart,wzUhr()), inh=k.querySelector('.wzi');
   liste.prepend(k); while(liste.children.length>12) liste.lastElementChild.remove();
   if(was==='dauer') return wzDauerLauf(wzHost(roh),k);
   wzSperre(true);
@@ -78,17 +80,17 @@ const wzLAUF={
   async ping(z){ const j=await wz('ping',{ziel:wzHost(z)}), n=j.zeiten.length;
     return `<div class="rows">${wzZeile('Ergebnis',n?wzPunkt(n<j.gesendet?'gelb':'gruen',n<j.gesendet?'antwortet, aber mit Verlust':'erreichbar'):wzPunkt('rot',esc(j.grund)))}${wzZeile('IP',esc(j.ip)+copyBtn(j.ip,'IP'),1)}${n?wzZeile('Antwortzeit',`${wzMs(wzMittel(j.zeiten))} <span class="sub">(${wzMs(Math.min(...j.zeiten))} bis ${wzMs(Math.max(...j.zeiten))})</span>`):''}${wzZeile('Pakete',`${n} von ${j.gesendet} beantwortet`)}</div>${n?'':'<p class="sub">Manche Geräte beantworten keinen Ping, obwohl sie laufen. „Ports“ zeigt es dann oft trotzdem.</p>'}`; },
   async weg(z){ const j=await wz('weg',{ziel:wzHost(z)});
-    return `<ol class="wzweg">${j.schritte.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${esc(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub">${s.ip?wzMs(s.ms):''}</span></li>`).join('')}</ol>${j.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(j.ip)}).</p>`}`; },
+    return `<ol class="wzweg">${j.schritte.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${wzUm(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub">${s.ip?wzMs(s.ms):''}</span></li>`).join('')}</ol>${j.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(j.ip)}).</p>`}`; },
   async dns(z){ let s=wzRoot.querySelector('#wzDns').value; if(s==='x') s=wzRoot.querySelector('#wzDnsX').value.trim();
     const j=await wz('dns',{name:wzHost(z),art:wzRoot.querySelector('#wzArt').value,server:s});
-    return `<div class="rows">${j.antworten.map(a=>wzZeile(esc(a.art),`${esc(a.wert)}${copyBtn(a.wert,'Eintrag')} <span class="sub">TTL ${wzZahl(a.ttl)} s</span>`,1)).join('')||wzZeile('Ergebnis',wzPunkt('rot',esc(j.hinweis)))}</div><p class="sub">Antwort von ${esc(j.server)} in ${+j.dauer} ms</p>`; },
+    return `<div class="rows">${j.antworten.map(a=>wzZeile(esc(a.art),`${wzUm(a.wert)}${copyBtn(a.wert,'Eintrag')} <span class="sub">TTL ${wzZahl(a.ttl)} s</span>`,1)).join('')||wzZeile('Ergebnis',j.rueckwaerts?wzPunkt('','kein Name eingetragen'):wzPunkt('rot',esc(j.hinweis)))}</div>${j.rueckwaerts&&!j.antworten.length?'<p class="sub">Der DNS-Server kennt zu dieser IP keinen Namen. Das ist kein Fehler: Im Heimnetz sind oft nur wenige Geräte eingetragen.</p>':''}<p class="sub">Antwort von ${esc(j.server)} in ${+j.dauer} ms</p>`; },
   async ports(z){ const j=await wz('ports',{ziel:wzHost(z),ports:wzRoot.querySelector('#wzPorts').value}), o=j.ports.filter(p=>p[1]==='offen'), zu=j.ports.filter(p=>p[1]==='zu').length, st=j.ports.length-o.length-zu;
     return `<div class="rows">${o.map(p=>wzZeile(wzPunkt('gruen','Port '+(+p[0])),esc(wzDIENST[p[0]]||'offen'))).join('')||wzZeile('Ergebnis','kein geprüfter Port offen')}</div><p class="sub">${j.ports.length} geprüft${zu?`, ${zu} geschlossen`:''}${st?`, ${st} ohne Antwort`:''}</p>`; },
   async web(z){ const m=/^(https?:\/\/)?(\[[^\]]+\]|[^\/:?#]+)(.*)$/i.exec(z), j=await wz('web',{url:m?(m[1]||'')+(/[^\x00-\x7f]/.test(m[2])?wzHost(m[2]):m[2])+m[3]:z});
     return `<div class="rows">${j.ergebnisse.map(x=>{ const c=x.zertifikat, t=c?Math.floor((c.bis*1000-Date.now())/864e5):0;
       return wzZeile(`${x.schema==='https'?'HTTPS':'HTTP'} · Port ${+x.port}`,x.code?wzPunkt(x.code<400||x.code===401||x.code===403?'gruen':'gelb',`antwortet (${+x.code}) <span class="sub">in ${+x.ms} ms</span>`):wzPunkt('rot',esc(x.fehler)))
-        +(x.weiter?wzZeile('leitet weiter zu',esc(x.weiter)):'')+(x.server?wzZeile('Server',esc(x.server)):'')
-        +(c?wzZeile('Zertifikat',wzPunkt(t<0?'rot':c.gueltig&&t>14?'gruen':'gelb',t<0?'abgelaufen':c.gueltig?`gültig, noch ${t} Tage`:`nicht vertrauenswürdig, läuft noch ${t} Tage`))+wzZeile('ausgestellt von',esc(c.von||'unbekannt'))+wzZeile('gilt für',esc(c.namen.join(', '))):''); }).join('')}</div>`; },
+        +(x.weiter?wzZeile('leitet weiter zu',wzUm(x.weiter)):'')+(x.server?wzZeile('Server',wzUm(x.server)):'')
+        +(c?wzZeile('Zertifikat',wzPunkt(t<0?'rot':c.gueltig&&t>14?'gruen':'gelb',t<0?'abgelaufen':c.gueltig?`gültig, noch ${t} Tage`:`nicht vertrauenswürdig, läuft noch ${t} Tage`))+wzZeile('ausgestellt von',esc(c.von||'unbekannt'))+wzZeile('gilt für',wzUm(c.namen.join(', '))):''); }).join('')}</div>`; },
   async wecken(z){ const h=z.replace(/[^0-9a-f]/gi,''), istMac=/^[0-9a-f:.\-\s]+$/i.test(z)&&h.length===12, ziel=wzHost(z);
     const i=istMac?null:data.devices.flatMap(d=>ifacesOf(d).map(i=>({...i,d}))).find(i=>i.ip===ziel||i.d.name.toLowerCase()===z.toLowerCase()), mac=istMac?z:i&&i.mac;
     if(!mac) throw new Error('Zu diesem Gerät ist keine MAC-Adresse im Plan. Bitte die MAC-Adresse eingeben.');
@@ -113,13 +115,13 @@ async function wzDauerLauf(ziel,k){
 async function wzIpLauf(el){
   const eigene=fetch('https://api.ipify.org?format=json',{cache:'no-store',referrerPolicy:'no-referrer'}).then(r=>r.json()).then(j=>String(j.ip||'')).catch(()=>'');
   const [j,ip]=await Promise.all([wz('ip').catch(e=>({fehler:e.message})),Promise.race([eigene,new Promise(r=>setTimeout(()=>r(''),6000))])]);
-  const block=x=>`<div class="wzgross mono">${esc(x.ip)}${copyBtn(x.ip,'IP')}</div><div class="rows">${x.anbieter?wzZeile('Anbieter',`${esc(x.anbieter)} <span class="sub">AS${+x.as}${x.land?' · '+esc(x.land):''}</span>`):''}${x.name?wzZeile('Name',esc(x.name),1):''}</div>`;
+  const block=x=>`<div class="wzgross mono">${esc(x.ip)}${copyBtn(x.ip,'IP')}</div><div class="rows">${x.anbieter?wzZeile('Anbieter',`${esc(x.anbieter)} <span class="sub">AS${+x.as}${x.land?' · '+esc(x.land):''}</span>`):''}${x.name?wzZeile('Name',wzUm(x.name),1):''}</div>`;
   let h=''; const karte=(t,i)=>{ h+=wzKarte(t,i).outerHTML; };
   karte('Dein Anschluss',j.fehler?wzFehler(j.fehler):[j.v4,j.v6].filter(Boolean).map(block).join('')+(j.v6?'':'<p class="sub">Kein IPv6 am Netzplan-Server.</p>'));
   let eig; if(!ip) eig='<p class="sub">Ließ sich nicht abfragen (Werbeblocker oder kein Internet).</p>';
   else if(j.v4&&j.v4.ip===ip) eig=`<div class="wzgross mono">${esc(ip)}</div><p class="sub">Geht über denselben Anschluss ins Internet.</p>`;
   else{ const x=await wz('ipinfo',{ip}).catch(()=>({ip})); eig=block(x)+(j.v4?'<p class="sub">Dieses Gerät geht über einen anderen Anschluss ins Internet, z. B. über Mobilfunk.</p>':''); }
-  karte('Dieses Gerät',eig+(j.geraet?`<div class="rows">${wzZeile('Adresse beim Netzplan',esc(j.geraet),1)}</div>`:''));
+  karte('Dieses Gerät',eig+(j.geraet?`<div class="rows">${wzZeile('Adresse beim Netzplan',j.proxy?`über einen Reverse Proxy <span class="sub mono">(${esc(j.geraet)})</span>`:esc(j.geraet),!j.proxy)}</div>`:''));
   el.innerHTML=h; }
 async function wzAlleLauf(el){
   const j=await wz('alle'), t=j.zeiten||{}, l=data.devices.flatMap(d=>ifacesOf(d).filter(i=>i.ip&&i.ip in t).map(i=>({d,ip:i.ip,ms:t[i.ip]}))), aus=l.filter(x=>x.ms==null), an=l.filter(x=>x.ms!=null).sort((a,b)=>ipNum(a.ip)-ipNum(b.ip));

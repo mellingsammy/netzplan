@@ -514,6 +514,31 @@ def werkzeuge_nachinstallieren():
         pass
 
 
+def ping_rechte():
+    """Eigener Server: ping und fping müssen auch für den Webserver laufen (Reiter „Werkzeuge“). In Container-Vorlagen
+    gehen die Rechte der Programme oft verloren, dann darf nur root pingen. Prüft bei jedem Scan, ändert nur bei Bedarf."""
+    kw = web_kw()
+    if not EIGEN or not kw:
+        return
+    def geht(p):
+        try:
+            return subprocess.run([p, '-c', '1', '127.0.0.1'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, **kw).returncode == 0
+        except Exception:
+            return False
+    for p in filter(None, (werkzeug('ping'), werkzeug('fping'))):
+        p = os.path.realpath(p)
+        if geht(p):
+            continue
+        if werkzeug('setcap'):
+            lauf([werkzeug('setcap'), 'cap_net_raw+ep', p], 10)   # so richtet es auch das Debian-Paket ein
+        if not geht(p):
+            try:   # sonst: der Gruppe des Webservers Ping ohne Sonderrechte erlauben (gilt bis zum Neustart, dann erneut)
+                with open('/proc/sys/net/ipv4/ping_group_range', 'w') as f:
+                    f.write(f"{kw['group']} {kw['group']}")
+            except OSError as e:
+                print(f'Ping für die Werkzeuge nicht erlaubt: {e}', file=sys.stderr)
+
+
 # ---------------------------------------------------------------- Ein Scan
 def scan():
     jetzt = int(time.time())
@@ -522,6 +547,7 @@ def scan():
     im_netz = lambda ip: any(ipaddress.ip_address(ip) in n for n in netze) if re.fullmatch(r'[\d.]+', ip or '') else False
 
     werkzeuge_nachinstallieren()
+    ping_rechte()
     with cf.ThreadPoolExecutor(2) as ex:   # Ping und arp-scan gleichzeitig
         f_ping, f_arpscan = ex.submit(ping_alle, cfg['ziele']), ex.submit(arp_scan, netze)
         ping, arpscan = f_ping.result(), f_arpscan.result()

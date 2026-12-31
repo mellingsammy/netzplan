@@ -194,6 +194,18 @@ X""")
     r = root('python3', FEST + '/tools/notfall_zugang.py', 'sammlung')
     ok(r.returncode == 0 and 'Notfall-Code' in r.stdout and web(f'cat {O}/daten/notfall.php').stdout.count('hash') == 1, 'Notfall-Code: für den Webserver lesbar')
 
+    # ---------- Werkzeuge: ping hat wie in Container-Vorlagen seine Rechte verloren ----------
+    pg = os.path.realpath(shutil.which('ping') or '/usr/bin/ping')
+    if shutil.which('setcap') and os.path.exists(pg):
+        bereich = open('/proc/sys/net/ipv4/ping_group_range').read()
+        open('/proc/sys/net/ipv4/ping_group_range', 'w').write('1 0')
+        subprocess.run(['setcap', '-r', pg], stderr=subprocess.DEVNULL)
+        os.chmod(pg, 0o755)
+        ok(web('ping -c1 127.0.0.1').returncode != 0, 'Ausgangslage: Webserver darf nicht pingen')
+        r = root('python3', '-c', f"import sys; sys.path.insert(0, '{FEST}/tools'); sys.argv = ['x']; import scan; scan.EIGEN = True; scan.ping_rechte()")
+        ok(web('ping -c1 127.0.0.1').returncode == 0, f'der Scan gibt dem Webserver das Ping-Recht zurück {r.stderr[-200:]}')
+        open('/proc/sys/net/ipv4/ping_group_range', 'w').write(bereich)
+
     # ---------- Eigener Server: alte Systemdienste (starten den Web-Ordner) werden mit umgestellt ----------
     if os.path.isdir('/run/systemd/system'):
         for p in (FEST, CONF):

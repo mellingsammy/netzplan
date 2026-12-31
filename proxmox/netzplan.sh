@@ -129,7 +129,8 @@ read -r -d '' SETUP <<EOF || true
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq apache2 libapache2-mod-php php-curl php-mbstring php-xml php-sqlite3 python3 iputils-ping fping arp-scan samba-common-bin wget ca-certificates cron >/dev/null
+apt-get install -y -qq apache2 libapache2-mod-php php-curl php-mbstring php-xml php-sqlite3 python3 iputils-ping fping arp-scan samba-common-bin wget ca-certificates cron libcap2-bin >/dev/null
+setcap cap_net_raw+ep "\$(readlink -f "\$(command -v ping)")" || true   # in der Container-Vorlage fehlt das Recht oft
 ln -sf "/usr/share/zoneinfo/$HOSTTZ" /etc/localtime && echo "$HOSTTZ" > /etc/timezone   # Sicherung und Updates zur richtigen Uhrzeit
 apt-get install -y -qq unattended-upgrades >/dev/null   # Sicherheitsupdates für Debian automatisch
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades

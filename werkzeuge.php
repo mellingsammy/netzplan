@@ -106,6 +106,9 @@ function ping_programm(): string {
     if ($p === '') fehler('Auf dem Server fehlt das Programm „ping“ (apt install iputils-ping).', 500);
     return $p;
 }
+/** In manchen Containern darf nur root „ping“ benutzen (die Vorlage hat die Rechte des Programms verloren) – dann springt fping ein */
+function ping_gesperrt(string $o): bool { return (bool)preg_match('/not permitted|permission denied|^\S*ping: (socket|socktype)|create .*socket/mi', $o); }
+const NP_PING_RECHTE = 'Dem Programm „ping“ fehlen auf dem Server die Rechte. Auf einem eigenen Netzplan-Server behebt das der nächste Scan von selbst (spätestens nach 10 Minuten).';
 /** Zeiten je IP in ms (null = keine Antwort) */
 function ping_viele(array $ips): array {
     $erg = array_fill_keys($ips, null);
@@ -125,7 +128,10 @@ function ping_viele(array $ips): array {
     $pg = $ips ? ping_programm() : '';
     foreach (array_chunk(array_values($ips), 25) as $t) {
         $b = []; foreach ($t as $ip) $b[$ip] = [$pg, '-n', '-c', '1', '-W', '1', '--', $ip];
-        foreach (starten($b, 3) as $ip => $o) if (preg_match('/time[=<]([\d.]+)/', $o, $m)) $erg[$ip] = (float)$m[1];
+        foreach (starten($b, 3) as $ip => $o) {
+            if (ping_gesperrt($o)) fehler(NP_PING_RECHTE, 500);
+            if (preg_match('/time[=<]([\d.]+)/', $o, $m)) $erg[$ip] = (float)$m[1];
+        }
     }
     return $erg;
 }
@@ -215,7 +221,7 @@ $oeffentlich = fn(string $ip): bool => (bool)filter_var($ip, FILTER_VALIDATE_IP,
 $ipinfo = function (string $ip) use ($ptr): array {
     $r = dns_fragen(['a' => [umgekehrt($ip, 'origin.asn.cymru.com', 'origin6.asn.cymru.com'), 'TXT']], dns_server())['a'];
     $t = array_map('trim', explode('|', (string)($r['antworten'][0]['wert'] ?? ''))); $as = (int)$t[0]; $anbieter = '';
-    if ($as > 0) { $x = dns_fragen(['a' => ["AS$as.asn.cymru.com", 'TXT']], dns_server())['a']; $y = array_map('trim', explode('|', (string)($x['antworten'][0]['wert'] ?? ''))); $anbieter = preg_replace('/,\s*[A-Z]{2}$/', '', $y[4] ?? '') ?? ''; }
+    if ($as > 0) { $x = dns_fragen(['a' => ["AS$as.asn.cymru.com", 'TXT']], dns_server())['a']; $y = array_map('trim', explode('|', (string)($x['antworten'][0]['wert'] ?? ''))); $anbieter = preg_replace(['/,\s*[A-Z]{2}$/', '/^\S+ - (?=\S)/'], '', $y[4] ?? '') ?? ''; }
     return ['ip' => $ip, 'name' => $ptr([$ip])[$ip] ?? '', 'anbieter' => $anbieter, 'as' => $as, 'land' => $t[2] ?? ''];
 };
 
@@ -223,19 +229,25 @@ switch ($was) {
 case 'ping':
     [$z, $ip] = ziel($text('ziel')); $n = max(1, min(10, (int)($in['anzahl'] ?? 4)));
     $o = starten([[ping_programm(), '-n', '-c', (string)$n, '-i', '0.3', '-W', '1', '-w', (string)($n + 1), '--', $ip]], $n + 3)[0];
-    if (preg_match('/not permitted|permission denied/i', $o)) fehler('Der Server darf keinen Ping senden (Rechte des Programms „ping“ fehlen).', 500);
-    preg_match_all('/ttl=(\d+) time[=<]([\d.]+)/', $o, $m);
-    $zeiten = array_map('floatval', $m[2]);
-    aus(['ziel' => $z, 'ip' => $ip, 'gesendet' => $n, 'zeiten' => $zeiten, 'ttl' => (int)($m[1][0] ?? 0),
+    preg_match_all('/time[=<]([\d.]+)/', $o, $m);
+    if (ping_gesperrt($o)) {
+        $fp = programm('fping'); $o = $fp !== '' ? starten([[$fp, '-C', (string)$n, '-q', '-p', '300', '-t', '1000', '--', $ip]], $n + 3)[0] : '';
+        if (!preg_match('/^' . preg_quote($ip, '/') . '\s*:((?: (?:-|[\d.]+))+)\s*$/m', $o, $z1)) fehler(NP_PING_RECHTE, 500);
+        preg_match_all('/([\d.]+)/', $z1[1], $m);
+    }
+    $zeiten = array_map('floatval', $m[1]);
+    aus(['ziel' => $z, 'ip' => $ip, 'gesendet' => $n, 'zeiten' => $zeiten,
         'grund' => $zeiten ? '' : (preg_match('/unreachable/i', $o) ? 'nicht erreichbar' : 'keine Antwort')]);
 
 case 'weg':   // wie traceroute, aber nur mit ping: Pakete mit wachsender Reichweite
-    [$z, $ip] = ziel($text('ziel')); $pg = ping_programm(); $l = []; $da = false;
+    [$z, $ip] = ziel($text('ziel')); $pg = ping_programm(); $fp = ''; $l = []; $da = false;
+    if (ping_gesperrt(starten([[$pg, '-n', '-c', '1', '-W', '1', '--', $ip]], 2)[0]) && ($fp = programm('fping')) === '') fehler(NP_PING_RECHTE, 500);
     for ($a = 1; $a <= 24 && !$da; $a += 6) {
-        $b = []; for ($t = $a; $t < $a + 6; $t++) $b[$t] = [$pg, '-n', '-c', '2', '-i', '0.3', '-W', '1', '-w', '2', '-t', (string)$t, '--', $ip];
+        $b = []; for ($t = $a; $t < $a + 6; $t++) $b[$t] = $fp !== '' ? [$fp, '-c', '2', '-p', '300', '-t', '1000', '-H', (string)$t, '--', $ip] : [$pg, '-n', '-c', '2', '-i', '0.3', '-W', '1', '-w', '2', '-t', (string)$t, '--', $ip];
         foreach (starten($b, 4) as $t => $o) {
-            if (preg_match('/bytes from .*time[=<]([\d.]+)/', $o, $m)) { $l[] = ['nr' => $t, 'ip' => $ip, 'ms' => (float)$m[1]]; $da = true; break; }
-            $l[] = ['nr' => $t, 'ip' => preg_match('/^From ([0-9a-fA-F.:]+?):? icmp_seq=\d+ Time to live/mi', $o, $m) && filter_var($m[1], FILTER_VALIDATE_IP) ? $m[1] : '', 'ms' => null];
+            if ($fp !== '' && ping_gesperrt($o)) fehler(NP_PING_RECHTE, 500);
+            if (preg_match('/bytes from .*time[=<]([\d.]+)|: \[\d+\], \d+ bytes, ([\d.]+) ms/', $o, $m)) { $l[] = ['nr' => $t, 'ip' => $ip, 'ms' => (float)($m[2] ?? $m[1])]; $da = true; break; }
+            $l[] = ['nr' => $t, 'ip' => preg_match('/^(?:From|ICMP Time Exceeded from) ([0-9a-fA-F.:]+?):? (?:icmp_seq=\d+ Time to live|for ICMP)/mi', $o, $m) && filter_var($m[1], FILTER_VALIDATE_IP) ? $m[1] : '', 'ms' => null];
         }
     }
     if (!$da) while ($l && end($l)['ip'] === '') array_pop($l);
@@ -254,7 +266,7 @@ case 'dns':
     $l = []; $code = 0; $stumm = 0;
     foreach ($r as $x) { if (!$x) { $stumm++; continue; } $code = max($code, $x['code']); foreach ($x['antworten'] as $y) $l[$y['art'] . '|' . $y['name'] . '|' . $y['wert']] = $y; }
     if ($stumm === count($r)) fehler("Der DNS-Server $s antwortet nicht.", 504);
-    aus(['name' => $name, 'server' => $s, 'dauer' => $dauer, 'antworten' => array_values($l), 'hinweis' => $l ? '' : (DNS_CODES[$code] ?? 'keine Einträge')]);
+    aus(['name' => $name, 'rueckwaerts' => $art === 'PTR', 'server' => $s, 'dauer' => $dauer, 'antworten' => array_values($l), 'hinweis' => $l ? '' : (DNS_CODES[$code] ?? 'keine Einträge')]);
 
 case 'ports':
     [$z, $ip] = ziel($text('ziel')); $ports = [];
@@ -333,7 +345,7 @@ case 'alle':
 
 case 'ip':
     if (!function_exists('curl_init')) fehler('PHP auf dem Server hat kein cURL.', 500);
-    $erg = ['v4' => null, 'v6' => null, 'geraet' => np_ip()];
+    $erg = ['v4' => null, 'v6' => null, 'geraet' => np_ip(), 'proxy' => !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])];
     foreach (['v4' => [CURL_IPRESOLVE_V4, ['https://api.ipify.org', 'https://ipv4.icanhazip.com']], 'v6' => [CURL_IPRESOLVE_V6, ['https://api6.ipify.org', 'https://ipv6.icanhazip.com']]] as $k => [$art, $urls]) foreach ($urls as $u) {
         $c = curl_init($u);
         curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_IPRESOLVE => $art, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'Netzplan']);

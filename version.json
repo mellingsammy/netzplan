@@ -1,9 +1,9 @@
 {
- "version": "1.27.0",
+ "version": "1.27.1",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Neu: Zurück zu einer früheren Version (System → Version), falls nach einem Update etwas nicht geht – auch an der Konsole möglich. Plan, Konten und Einstellungen bleiben",
-  "Automatische Updates werden nur noch eingespielt, wenn die Tests auf GitHub für genau diesen Stand bestanden sind; „Nach Updates suchen“ warnt sonst",
-  "Sicherheit: Eine offen gebliebene Seite „Code-App einrichten“ kann eine inzwischen eingerichtete Code-App nicht mehr ersetzen"
+  "Behoben: Ping, Dauer-Ping und Weg in Proxmox-Containern, in denen nur root „ping“ benutzen darf – der Scan stellt das Recht wieder her, bis dahin springt fping ein",
+  "DNS: verständlicher Hinweis, wenn zu einer IP kein Name eingetragen ist",
+  "Werkzeuge: Zeilenumbrüche nur zwischen ganzen Wörtern, lange Rechnernamen nur nach Punkt oder Bindestrich"
  ]
 }
