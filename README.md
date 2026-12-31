@@ -5,6 +5,7 @@ Netze/VLANs und Switch-Ports. Ein Skript auf dem Server sucht alle 10 Minuten na
 und SNMP-Geräte (Router, Firewalls, Switches) liefern Namen, MAC-Adressen und Online-Status dazu.
 
 - Eigene Konten mit Rechten, zweiter Faktor Pflicht (Passkey oder Code-App)
+- Werkzeuge: Ping, Traceroute, DNS, Ports, Zertifikate, Wake-on-LAN, öffentliche IP – am Handy als App installierbar
 - Mehrere Personen können gleichzeitig bearbeiten, Änderungen werden zusammengeführt
 - HTTPS direkt im Container mit Let's-Encrypt-Zertifikat (DNS-Prüfung, auch ohne Erreichbarkeit aus dem Internet)
 - Tägliche Sicherung auf dem Server, auf Wunsch zusätzlich auf eine SMB-Freigabe (z. B. die NAS), Wiederherstellen mit Auswahl

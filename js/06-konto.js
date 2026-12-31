@@ -1,9 +1,9 @@
 /* Netzplan – angemeldetes Konto: Rechte, Sicherheits-Token, Abmelden, „Mein Konto“, Konten-Verwaltung, Anmelde-Protokoll */
 "use strict";
 /* Kommt von index.php. Fehlt es (z. B. Testseite), gilt: alles erlaubt */
-const KONTO=window.NP_KONTO||{id:'',name:'',admin:true,rechte:['ansehen','bearbeiten','einstellungen','zugangsdaten','backup','admin'],csrf:'',gemerkt:''};
+const KONTO=window.NP_KONTO||{id:'',name:'',admin:true,rechte:['ansehen','bearbeiten','einstellungen','zugangsdaten','backup','werkzeuge','admin'],csrf:'',gemerkt:''};
 const can=r=>KONTO.rechte.includes(r);
-const RECHTE_NAMEN={bearbeiten:'Bearbeiten',einstellungen:'Einstellungen',zugangsdaten:'Zugangsdaten',backup:'Backup'};
+const RECHTE_NAMEN={bearbeiten:'Bearbeiten',einstellungen:'Einstellungen',zugangsdaten:'Zugangsdaten',backup:'Backup',werkzeuge:'Werkzeuge'};
 
 /* Jede Anfrage an den Server: Sicherheits-Token mitschicken; abgemeldet → zur Anmeldung (Änderungen bleiben als Zwischenstand im Browser) */
 let abgemeldet=false, tokenLaeuft=null;

@@ -77,7 +77,7 @@ function renderAll(){
   svg.style.display=canvasView?'block':'none'; page.hidden=canvasView;
   $('#legend').style.display=$('#zoom').style.display=canvasView?'flex':'none';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
-  document.body.classList.toggle('imset',view==='settings');
+  document.body.classList.toggle('imset',view==='settings'||view==='werkzeuge');
   $('#setBtn').classList.toggle('on',view==='settings'); if(view==='settings'&&secretIds===null&&(can('einstellungen')||can('zugangsdaten'))) loadSecretIds();
   renderLegend(); renderFloorbar(); renderVis();
   if(canvasView){if(!fitted[view]){fitted[view]=true;requestAnimationFrame(fitView);} renderCanvas();} else renderPage();

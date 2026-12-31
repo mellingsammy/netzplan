@@ -1,8 +1,11 @@
 {
- "version": "1.25.0",
+ "version": "1.26.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Neu: Mail bei Störungen – wenn die tägliche Sicherung, ihre zusätzliche Kopie, ein automatisches Update oder das HTTPS-Zertifikat dauerhaft nicht klappt, und noch einmal, wenn es wieder geht (Benachrichtigungen → Hinweise)",
-  "Die Texte dieser Mails lassen sich wie die anderen anpassen"
+  "Neu: Reiter „Werkzeuge“ mit Ping, Dauer-Ping, Weg (Traceroute), DNS, Ports, Webseite und Zertifikat, Aufwecken (Wake-on-LAN)",
+  "Neu: Öffentliche IP des Anschlusses und des eigenen Geräts mit Anbieter",
+  "Neu: Alle Geräte auf einmal anpingen, Tempo zwischen Gerät und Netzplan messen, Netzrechner, Hersteller zur MAC-Adresse",
+  "Neu: Der Netzplan lässt sich am Handy als App installieren (über HTTPS)",
+  "Eigenes Recht „Werkzeuge“ je Konto – Admins haben es automatisch"
  ]
 }

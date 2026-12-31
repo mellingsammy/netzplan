@@ -39,7 +39,7 @@ renderSide=function(){
 /* Ziehen */
 let blattZug=null;
 function zugStart(e){
-  if(!istHandy()||view==='settings') return;
+  if(!istHandy()||view==='settings'||view==='werkzeuge') return;
   const t=e.target;
   if(t!==blattGriff&&t.closest('input,select,textarea,[contenteditable]')) return;
   blattZug={y0:e.touches[0].clientY, h0:blattHoehe(blatt), t0:Date.now(), bewegt:false, griff:t===blattGriff};

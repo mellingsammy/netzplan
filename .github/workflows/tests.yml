@@ -37,11 +37,12 @@ jobs:
         run: |
           python3 -m pip install --quiet playwright
           python3 -m playwright install --with-deps chromium
+          sudo apt-get install -y -qq iputils-ping fping
 
       - name: Browser-Tests
         run: |
           mkdir -p /tmp/np
-          cp -r *.php *.html *.json *.svg *.png js css lib tools /tmp/np/
+          cp -r *.php *.html *.json *.webmanifest *.svg *.png js css lib tools /tmp/np/
           php tests/vorbereiten.php /tmp/np
           (cd /tmp/np && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 "$GITHUB_WORKSPACE/tests/router.php" > /tmp/php.log 2>&1 &)
           sleep 2

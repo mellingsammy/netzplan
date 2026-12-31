@@ -5,6 +5,7 @@ function renderPage(){
   if(view==='ips'){const sx=$('#ipwrap')?.scrollLeft||0; page.innerHTML=ipsHTML(); const w=$('#ipwrap'); if(w) w.scrollLeft=sx; setupHbar();}
   else if(view==='switch') page.innerHTML=switchHTML();
   else if(view==='nets') page.innerHTML=netsHTML();
+  else if(view==='werkzeuge') return renderWerkzeuge();
   else if(view==='log'){view='settings'; setSec='log'; renderAll();}
   else if(view==='settings') page.innerHTML=settingsHTML();
   page.querySelectorAll('table[data-sortkey]').forEach(applySort);

@@ -1,0 +1,43 @@
+{
+ "id": "./",
+ "name": "Netzplan",
+ "short_name": "Netzplan",
+ "description": "Netzwerkplan mit Werkzeugen wie Ping und öffentlicher IP",
+ "lang": "de",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#1b1412",
+ "theme_color": "#1b1412",
+ "icons": [
+  {
+   "src": "netzplan-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "netzplan-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "netzplan-icon-maske.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Werkzeuge",
+   "description": "Ping, Ports, DNS, öffentliche IP",
+   "url": "./?ansicht=werkzeuge",
+   "icons": [
+    {
+     "src": "netzplan-icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
+}

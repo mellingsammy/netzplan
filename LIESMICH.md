@@ -10,6 +10,8 @@
 | `konten.php`, `_konto.php` | Konten, Rechte, Sitzungen |
 | `passkey.php`, `_passkey.php` | Anmelden mit Passkey (nur HTTPS) |
 | `daten/` | Konten, Sperren, Sitzungen und `netzplan.db` (SQLite: Änderungen am Plan und Anmeldungen für ein Jahr, Online-Verlauf für 90 Tage, gesehene Geräte) – gesperrt für den Browser |
+| `werkzeuge.php` | Werkzeuge: Ping, Weg, DNS, Ports, Webseite, Aufwecken, öffentliche IP, Tempo (Recht „Werkzeuge“) |
+| `netzplan.webmanifest` | Angaben, mit denen das Handy den Netzplan als App installiert |
 | `css/netzplan.css` | Gestaltung |
 | `js/*.js` | Das Programm, aufgeteilt nach Themen (00 Grundlagen … 90 Start) |
 | `tools/` | Scan (`netzplan_scan.sh`), Datenquellen (`quellen_abfrage.py`), Backup (`backup.py`) |
@@ -167,11 +169,19 @@ Bei jeder Änderung auch `version.json` hochzählen (Version, Datum, Änderungen
 (Kopfzeile, Browser-Tab, Ausdruck – gilt für alle). Die Anleitung zum Einrichten des Skripts steht unter
 ⚙ Einstellungen → Server-Skript.
 
+## Werkzeuge und App
+- Reiter **Werkzeuge** (Admins und Konten mit dem Recht „Werkzeuge“). Ping, Weg, DNS, Ports, Webseite und Aufwecken laufen
+  **auf dem Server**, zeigen also, was der Netzplan-Server erreicht. „Tempo“ misst zwischen dem eigenen Gerät und dem Server.
+- **Öffentliche IP** fragt api.ipify.org (Ersatz: icanhazip.com), der Anbieter kommt per DNS von Team Cymru – erst beim Antippen.
+- Aufwecken (Wake-on-LAN) erreicht nur Geräte im selben Netz wie der Server.
+- **Als App am Handy:** den Netzplan über HTTPS in Chrome öffnen → Menü ⋮ → „Zum Startbildschirm hinzufügen“ → „Installieren“.
+  Langes Drücken auf das Symbol bietet „Werkzeuge“ direkt an. Ohne HTTPS entsteht nur eine Verknüpfung.
+
 ## Konten und Anmeldung
 Der Netzplan ist nur nach Anmeldung zu sehen. Jedes Konto braucht **Passwort und Code-App** (z. B. Google
 Authenticator, Microsoft Authenticator, Bitwarden). Beim allerersten Aufruf legt man das erste Konto an – es ist Admin.
 Weitere Konten und Rechte: ⚙ Einstellungen → **Konten** (nur Admin). Rechte: Ansehen (hat jedes Konto), Bearbeiten,
-Einstellungen, Zugangsdaten der Datenquellen, Backup, Admin. Der Server prüft bei jedem Speichern, ob das Konto die
+Einstellungen, Zugangsdaten der Datenquellen, Backup, Werkzeuge, Admin. Der Server prüft bei jedem Speichern, ob das Konto die
 Änderung machen darf. „Bearbeiten erlaubt aus“ (welche Netze) gilt zusätzlich.
 
 - Nach 30 Minuten ohne Aktivität wird man abgemeldet; „Angemeldet bleiben“ hält 30 Tage (Geräte unter „Mein Konto“).

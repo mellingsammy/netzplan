@@ -11,6 +11,7 @@ if (function_exists('np_nach_update')) np_nach_update();   // fehlt nur, wenn PH
 
 $k = np_aktuell();
 $einrichtung = np_lesen('einrichtung', []);
+if (!$k && ($_GET['ansicht'] ?? '') === 'werkzeuge') setcookie('np_ansicht', 'werkzeuge', ['expires' => time() + 300, 'path' => np_pfad(), 'secure' => np_https(), 'samesite' => 'Lax']);   // App-Verknüpfung: nach dem Anmelden dorthin
 if (!$k) { header('Location: ' . (!empty($einrichtung['aktiv']) && !np_konten() ? 'einrichten.php' : 'anmelden.php')); exit; }
 // Neue Installation: erst den Einrichtungsassistenten zu Ende führen (nur Admins)
 if (!empty($einrichtung['aktiv']) && !empty($k['admin'])) { header('Location: einrichten.php'); exit; }

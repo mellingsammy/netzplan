@@ -148,7 +148,7 @@ function devViewHTML(d){
   if(d.notes) h+=`<h3 class="sec"><span>Notizen</span></h3><div class="notes">${esc(d.notes)}</div>`;
   /* Ausfall */
   const ns=neustartWeg(d);
-  h+=`<div class="btns">${ns?`<button class="ghost" data-act="devNeustart">Neu starten</button>`:''}<button class="ghost" data-act="hideDev">${d[HK()]?'Wieder einblenden':(view==='plan'?'Im Grundriss ausblenden':'In der Topologie ausblenden')}</button><button class="ghost" data-act="fail">${fail===d.id?'Ausfall-Simulation beenden':'Was fällt aus, wenn das weg ist?'}</button></div>`;
+  h+=`<div class="btns">${d.ip&&can('werkzeuge')?`<button class="ghost" data-wzpruef="${esc(d.ip)}">Ping und mehr</button>`:''}${ns?`<button class="ghost" data-act="devNeustart">Neu starten</button>`:''}<button class="ghost" data-act="hideDev">${d[HK()]?'Wieder einblenden':(view==='plan'?'Im Grundriss ausblenden':'In der Topologie ausblenden')}</button><button class="ghost" data-act="fail">${fail===d.id?'Ausfall-Simulation beenden':'Was fällt aus, wenn das weg ist?'}</button></div>`;
   if(fail===d.id){const a=[...affectedBy(d.id)].filter(x=>x!==d.id).map(dev).filter(Boolean);
     h+=`<div class="warnbox">${a.length?`Ohne <b>${esc(d.name)}</b> sind <b>${a.length}</b> Geräte nicht mehr erreichbar: ${a.map(x=>esc(x.name)).join(', ')}`:`Wenn <b>${esc(d.name)}</b> ausfällt, sind keine anderen Geräte betroffen.`}</div>`;}
   return h;
