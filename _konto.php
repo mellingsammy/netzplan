@@ -248,6 +248,10 @@ function np_geteilte_ips(): array {
 }
 function np_ip_geteilt(string $ip = ''): bool { return in_array($ip !== '' ? $ip : np_ip(), np_geteilte_ips(), true); }
 function np_ip_schluessel(): string { return np_ip_geteilt() ? '' : 'ip:' . np_ip(); }
+/* Cookie-Namen getrennt für https und http: Ein „Secure“-Cookie aus einem https-Aufruf darf der Browser über http
+   nicht überschreiben (Chrome probiert Adressen auch von selbst per https). Mit gleichem Namen ginge danach über http
+   keine Anmeldung mehr („Seite war zu lange offen“). */
+function np_cookie(string $name): string { return np_https() ? $name . '_s' : $name; }
 function np_https(): bool { return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])) === 'https'; }
 function np_geraet_name(): string {
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
@@ -307,7 +311,7 @@ function np_sitzung(): void {
         ini_set('session.gc_maxlifetime', (string)NP_IDLE);
         ini_set('session.gc_probability', '1'); ini_set('session.gc_divisor', '100');
     }
-    session_name('netzplan_sitzung');
+    session_name(np_cookie('netzplan_sitzung'));
     session_set_cookie_params(['lifetime' => 0, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
     ini_set('session.use_strict_mode', '1');
     session_start();
@@ -426,10 +430,10 @@ function np_merken_setzen(string $id): void {
         $k['merken'][] = ['sel' => $sel, 'hash' => hash('sha256', $val), 'geraet' => np_geraet_name(), 'ip' => np_ip(), 'erstellt' => time(), 'zuletzt' => time(), 'bis' => $bis];
         if (count($k['merken']) > 20) $k['merken'] = array_slice($k['merken'], -20);
     });
-    setcookie(NP_MERK_COOKIE, "$sel:$val", ['expires' => $bis, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    setcookie(np_cookie(NP_MERK_COOKIE), "$sel:$val", ['expires' => $bis, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
 }
 function np_merken_einloesen(): ?array {
-    $c = $_COOKIE[NP_MERK_COOKIE] ?? '';
+    $c = $_COOKIE[np_cookie(NP_MERK_COOKIE)] ?? '';
     if (!preg_match('/^([0-9a-f]{18}):([0-9a-f]{48})$/', $c, $m)) return null;
     foreach (np_konten() as $k) foreach ($k['merken'] ?? [] as $e) {
         if (($e['sel'] ?? '') !== $m[1]) continue;
@@ -443,14 +447,14 @@ function np_merken_einloesen(): ?array {
     return null;
 }
 function np_merken_entfernen(): void {
-    $c = $_COOKIE[NP_MERK_COOKIE] ?? '';
+    $c = $_COOKIE[np_cookie(NP_MERK_COOKIE)] ?? '';
     if ($c !== '') {
         $sel = explode(':', $c)[0];
         if (preg_match('/^[0-9a-f]{18}$/', $sel)) np_aendern('konten', function (&$d) use ($sel) {
             foreach ($d['konten'] as &$k) $k['merken'] = array_values(array_filter($k['merken'] ?? [], fn($m) => ($m['sel'] ?? '') !== $sel));
             return true;
         }, ['konten' => []], false);
-        if (!headers_sent()) setcookie(NP_MERK_COOKIE, '', ['expires' => time() - 3600, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
+        if (!headers_sent()) setcookie(np_cookie(NP_MERK_COOKIE), '', ['expires' => time() - 3600, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
     }
 }
 

@@ -222,9 +222,9 @@ function np_hinweis(string $schalter, string $art, array $konto_mails, array $we
  * zusätzlich pro Konto gemerkt – ein Gerät, das nur ein anderes Konto kennt, gilt für dieses Konto als neu)
  */
 function np_neues_geraet_pruefen(array $k, string $methode): void {
-    $t = (string)($_COOKIE[NP_GERAET_COOKIE] ?? '');
+    $t = (string)($_COOKIE[np_cookie(NP_GERAET_COOKIE)] ?? '');
     if (!preg_match('/^[a-f0-9]{32}$/', $t)) $t = bin2hex(random_bytes(16));
-    if (!headers_sent()) setcookie(NP_GERAET_COOKIE, $t, ['expires' => time() + 365 * 86400, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    if (!headers_sent()) setcookie(np_cookie(NP_GERAET_COOKIE), $t, ['expires' => time() + 365 * 86400, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
     $h = hash('sha256', $t); $neu = false;
     np_konto_aendern($k['id'], function (&$x) use ($h, &$neu) {
         $l = is_array($x['geraete_bekannt'] ?? null) ? $x['geraete_bekannt'] : [];
