@@ -9,7 +9,8 @@ const HTTPS_ANBIETER={dode:['do.de (Domain-Offensive)','Domains → Einstellunge
   hetzner:['Hetzner DNS','DNS Console → API Tokens'],
   ionos:['IONOS','developer.hosting.ionos.de → API-Schlüssel; eintragen als „Präfix.Geheimnis“'],
   desec:['deSEC','Token-Verwaltung → neuer Token'],
-  duckdns:['DuckDNS','der Token oben auf duckdns.org (Name endet auf .duckdns.org)']};
+  duckdns:['DuckDNS','der Token oben auf duckdns.org (Name endet auf .duckdns.org)'],
+  strato:['Strato (über deSEC)','Strato hat keine Schnittstelle – Umweg über deSEC: siehe Hilfe unter „HTTPS“. Hier den Token von deSEC eintragen.']};
 const httpsAnbieter=k=>HTTPS_ANBIETER[k]||HTTPS_ANBIETER.dode;
 /* Fehler beim Laden: Meldung zeigen statt sofort neu zu laden – sonst lädt und zeichnet die Seite endlos (friert ein) */
 let httpsFehler='';
@@ -38,6 +39,10 @@ function httpsHTML(){
     <li>Hier „Einrichten …“: Anbieter wählen, Name (z. B. netzplan.example.org), E-Mail und Schlüssel eintragen. Der Netzplan holt das Zertifikat und erneuert es danach von selbst.</li>
     <li>Wenn „aktiv“ steht: im eigenen Router bzw. in der Firewall den Namen auf die IP-Adresse dieses Servers zeigen lassen (DNS-Eintrag). Ein Reverse Proxy davor wird dann nicht mehr gebraucht.</li>
     <li>Danach „http → https umleiten“ einschalten. Über die IP-Adresse bleibt der Netzplan weiter per http erreichbar – falls einmal etwas klemmt.</li></ol>
+    <p class="sub" style="margin:8px 0 0"><b>Strato, 1&amp;1 und andere ohne Schnittstelle:</b> Umweg über deSEC (kostenlos).
+      1) Auf <i>desec.io</i> ein Konto anlegen, dort eine Domain wie <span class="mono">meinname.dedyn.io</span> anlegen und einen Token erstellen.
+      2) Bei Strato in der DNS-Verwaltung der Domain einmal einen CNAME-Eintrag setzen: <span class="mono">_acme-challenge.netzplan</span> → <span class="mono">_acme-challenge.meinname.dedyn.io</span>
+      (bei einem anderen Namen entsprechend). 3) Hier „Strato (über deSEC)“ wählen und den deSEC-Token eintragen. Der Netzplan legt den Prüfeintrag dann bei deSEC an, Strato bleibt unverändert.</p>
     <p class="sub" style="margin:8px 0 0">Der Netzplan muss dafür nicht aus dem Internet erreichbar sein: Let's Encrypt prüft über einen kurzen DNS-Eintrag, nicht über eine Verbindung zum Server.</p>`);
   if(!c.an) return kopf+sKarte([sZeile('Status','',tag,sKnopf('data-httpsx="einrichten"','Einrichten …','primary'))])+hilfe;
   return kopf+meld+sKarte([

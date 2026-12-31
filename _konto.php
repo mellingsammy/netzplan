@@ -224,11 +224,28 @@ function np_titel(): string {
 }
 
 /* ---------- Anfrage-Infos ---------- */
+/**
+ * Adresse des Geräts. Kommt die Anfrage über einen eingetragenen Reverse Proxy (Einstellungen → Konten & Zugriff,
+ * z. B. die NAS vor dem Netzplan), gilt die Adresse, die der Proxy in X-Forwarded-For bzw. X-Real-IP mitschickt –
+ * sonst stünde bei allen der Proxy und eine Sperre nach Fehlversuchen träfe jeden, der über ihn kommt.
+ * Anderen Absendern wird diese Angabe nie geglaubt (sie ließe sich fälschen).
+ */
+function np_proxy_ips(): array {
+    static $l = null; if ($l !== null) return $l;
+    $e = np_lesen('einrichtung', []);
+    return $l = array_values(array_filter((array)($e['proxy_ips'] ?? []), fn($x) => is_string($x) && filter_var($x, FILTER_VALIDATE_IP)));
+}
+function np_ip_direkt(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? ''); }
+function np_ip_weitergeleitet(): string {   // was ein Proxy als Absender angibt (rechts der nächste vor uns)
+    $kette = array_values(array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))), fn($x) => filter_var($x, FILTER_VALIDATE_IP)));
+    $vertraut = array_merge(['127.0.0.1', '::1'], np_proxy_ips());
+    for ($i = count($kette) - 1; $i >= 0; $i--) if (!in_array($kette[$i], $vertraut, true)) return $kette[$i];
+    $real = trim((string)($_SERVER['HTTP_X_REAL_IP'] ?? ''));
+    return filter_var($real, FILTER_VALIDATE_IP) ? $real : '';
+}
 function np_ip(): string {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    if (in_array($ip, ['127.0.0.1', '::1'], true) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $p = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])); $ip = end($p) ?: $ip;
-    }
+    $ip = np_ip_direkt();
+    if (in_array($ip, array_merge(['127.0.0.1', '::1'], np_proxy_ips()), true)) { $w = np_ip_weitergeleitet(); if ($w !== '') return $w; }
     return $ip;
 }
 /**

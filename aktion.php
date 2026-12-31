@@ -69,7 +69,7 @@ if (isset($_GET['zertifikat']) || isset($_GET['https'])) {   // „zertifikat“
         $hatToken = true;
     }
     if ($an && !$hatToken) $aus(400, ['ok' => false, 'error' => 'Bitte den Zugangsschlüssel (Token) des DNS-Anbieters eintragen.', 'feld' => 'token']);
-    $anbieter = in_array($in['anbieter'] ?? '', ['dode', 'cloudflare', 'hetzner', 'ionos', 'desec', 'duckdns'], true) ? $in['anbieter'] : 'dode';
+    $anbieter = in_array($in['anbieter'] ?? '', ['dode', 'cloudflare', 'hetzner', 'ionos', 'desec', 'duckdns', 'strato'], true) ? $in['anbieter'] : 'dode';
     if ($an && $anbieter !== ($cfg['anbieter'] ?? 'dode') && !(is_string($in['token'] ?? null) && $in['token'] !== '')) $aus(400, ['ok' => false, 'error' => 'Für einen anderen DNS-Anbieter bitte auch dessen Zugangsschlüssel eintragen.', 'feld' => 'token']);
     $neu = ['an' => $an, 'domain' => $domain, 'email' => $email, 'anbieter' => $anbieter, 'umleiten' => $an && !empty($in['umleiten'])];
     $geaendert = $neu !== $cfg;

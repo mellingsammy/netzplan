@@ -194,7 +194,10 @@ function zugriffSeiteHTML(){
     if(!zugriffCfg){ ladeZugriff(); h+=sKarte([sZeile('Erreichbar aus','','<span class="sub">wird geladen …</span>','')],'Wer den Netzplan öffnen kann'); }
     else if(zugriffCfg.fehler) h+=`<div class="errbox">${esc(zugriffCfg.fehler)}</div>`;
     else h+=sKarte([sZeile('Erreichbar aus','alle anderen bekommen „Zugriff verweigert“',zugriffCfg.netze.map(x=>`<span class="tag mono">${esc(x)}</span>`).join(' '),sKnopf('data-zg="1"')),
-      sZeile('Deine Adresse','',`<span class="mono">${esc(zugriffCfg.ip)}</span>`,''),
+      sZeile('Deine Adresse',zugriffCfg.ueber&&zugriffCfg.ueber!==zugriffCfg.ip?`über den Reverse Proxy ${esc(zugriffCfg.ueber)}`:'',`<span class="mono">${esc(zugriffCfg.ip)}</span>`,''),
+      sZeile('Reverse Proxy','z. B. die NAS vor dem Netzplan: von dort gilt die mitgeschickte Adresse des Geräts – für Protokoll, Mails und die Sperre nach Fehlversuchen',
+        `${(zugriffCfg.proxy||[]).map(x=>`<span class="tag mono">${esc(x)}</span>`).join(' ')||'<span class="sub">keiner</span>'}`,
+        (zugriffCfg.proxy_vorschlag?sKnopf(`data-zgp="${esc(zugriffCfg.proxy_vorschlag)}"`,`${esc(zugriffCfg.proxy_vorschlag)} eintragen`)+' · ':'')+sKnopf('data-zgp=""')),
       sZeile('Gemeinsame Adressen','z. B. Firewall oder Reverse Proxy, hinter denen mehrere Geräte stecken – dort sperrt ein Vertipper nur das Konto, nicht die Adresse',
         `${(zugriffCfg.geteilt||[]).map(x=>`<span class="tag mono">${esc(x)}</span>`).join(' ')||'<span class="sub">keine</span>'}${zugriffCfg.geteilt_auto?' <span class="sub">(automatisch: Router der Netze)</span>':''}`,sKnopf('data-zgt="1"')),
       zugriffCfg.apache?'':sZeile('Achtung','','<span class="warnt">Der Webserver scheint die .htaccess nicht zu beachten (z. B. nginx) – dann wirkt „Erreichbar aus“ nicht.</span>','')],'Wer den Netzplan öffnen kann');
@@ -247,6 +250,14 @@ page.addEventListener('click',async e=>{
       check:y=>data.nets.some(nn=>y['n_'+nn.id])?null:{_checks:'Mindestens ein Netz muss erlaubt bleiben.'}});
     if(!v) return; const nxt=data.nets.filter(nn=>v['n_'+nn.id]).map(nn=>nn.id);
     data.meta.editNets=nxt; logEntry(`Bearbeiten erlaubt aus: ${nxt.map(x=>(netById(x)||{}).name).filter(Boolean).join(', ')}`); await commitSettings('Erlaubte Netze geändert'); renderPage(); return; }
+  const zp=e.target.closest('[data-zgp]');
+  if(zp&&zugriffCfg&&!zugriffCfg.fehler){ let liste;
+    if(zp.dataset.zgp) liste=[...(zugriffCfg.proxy||[]),zp.dataset.zgp];
+    else { const v=await uiDialog({title:'Reverse Proxy',text:'Läuft der Netzplan hinter einem Reverse Proxy (z. B. der NAS), sieht er sonst bei allen nur dessen Adresse. Trag hier die Adresse des Proxys ein – nur ihm glaubt der Netzplan die mitgeschickte Geräteadresse.',
+        fields:[{k:'ips',l:'Adressen (eine pro Zeile, leer = keiner)',type:'textarea',value:(zugriffCfg.proxy||[]).join('\n'),mono:true}],ok:'Speichern',
+        check:y=>{ const bad=y.ips.split(/[\s,;]+/).filter(Boolean).find(x=>!/^(\d{1,3}\.){3}\d{1,3}$|:/.test(x)); return bad?{ips:`„${bad}“ ist keine IP-Adresse.`}:null; }});
+      if(!v) return; liste=v.ips.split(/[\s,;]+/).filter(Boolean); }
+    try{ zugriffCfg=await kontoApi('zugriff_speichern',{proxy:liste}); toast('Gespeichert'); }catch(err){ if(err.message) toast(err.message,true); } renderPage(); return; }
   if(e.target.closest('[data-zgt]')&&zugriffCfg&&!zugriffCfg.fehler){
     const v=await uiDialog({title:'Gemeinsame Adressen',text:'Kommen Anmeldungen mehrerer Geräte über dieselbe Adresse (z. B. die Firewall, wenn der Name über das Internet aufgelöst wird), sperrt der Netzplan dort bei Fehlversuchen nur das Konto – sonst wären alle ausgesperrt.',
       fields:[{k:'ips',l:'Adressen (eine pro Zeile)',type:'textarea',value:(zugriffCfg.geteilt||[]).join('\n'),mono:true}],checks:[{k:'auto',l:'Automatisch: die Router der Netze aus dem Plan',checked:!!zugriffCfg.geteilt_auto}],ok:'Speichern',

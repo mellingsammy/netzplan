@@ -33,7 +33,11 @@ EMAIL = re.compile(r'^[^@\s"\'<>\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$'
 # DNS-Anbieter mit einem einzelnen Zugangsschlüssel (Name für lego → Umgebungsvariable). Gleiche Liste in aktion.php und js/88-https.js.
 ANBIETER = {'dode': ('do.de (Domain-Offensive)', 'DODE_TOKEN'), 'cloudflare': ('Cloudflare', 'CF_DNS_API_TOKEN'),
             'hetzner': ('Hetzner DNS', 'HETZNER_API_KEY'), 'ionos': ('IONOS', 'IONOS_API_KEY'),
-            'desec': ('deSEC', 'DESEC_TOKEN'), 'duckdns': ('DuckDNS', 'DUCKDNS_TOKEN')}
+            'desec': ('deSEC', 'DESEC_TOKEN'), 'duckdns': ('DuckDNS', 'DUCKDNS_TOKEN'),
+            # Strato hat keine DNS-Schnittstelle: einmal von Hand ein CNAME auf eine kostenlose deSEC-Domain,
+            # lego folgt dem CNAME und legt den Prüfeintrag dort an
+            'strato': ('Strato (über deSEC)', 'DESEC_TOKEN')}
+LEGO_NAME = {'strato': 'desec'}   # Auswahl → Anbietername für lego, wo sie abweichen
 ERNEUERN_TAGE = 30
 
 
@@ -210,7 +214,7 @@ def main():
                 with os.fdopen(fd, 'w') as f:
                     f.write(token)
                 env = dict(os.environ, **{ANBIETER[anbieter][1] + '_FILE': tokdatei})
-                befehl = [exe, '--accept-tos', '--email', email, '--dns', anbieter, '--domains', domain, '--path', LEGO,
+                befehl = [exe, '--accept-tos', '--email', email, '--dns', LEGO_NAME.get(anbieter, anbieter), '--domains', domain, '--path', LEGO,
                           '--dns.resolvers', '9.9.9.9:53', '--dns.resolvers', '1.1.1.1:53']
                 befehl += ['renew', '--days', str(ERNEUERN_TAGE)] if bis else ['run']
                 code, aus = lauf(befehl, 900, env)

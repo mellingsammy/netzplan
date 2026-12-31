@@ -41,6 +41,18 @@ function vorlage_aus(array $in, array $std): array {
     }
     return $v;
 }
+/** Angaben für Einstellungen → Konten & Zugriff → Erreichbarkeit */
+function zugriff_info(bool $frisch = false): array {
+    $e = np_lesen('einrichtung', []);
+    $proxy = array_values((array)($e['proxy_ips'] ?? []));
+    $direkt = np_ip_direkt(); $weiter = np_ip_weitergeleitet();
+    return ['netze' => np_zugriff_netze(), 'ip' => $frisch && in_array($direkt, $proxy, true) && $weiter !== '' ? $weiter : np_ip(),
+        'apache' => stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'nginx') === false,
+        'geteilt' => np_geteilte_ips(), 'geteilt_auto' => !is_array($e['geteilte_ips'] ?? null),
+        'proxy' => $proxy, 'ueber' => $direkt,
+        // Diese Anfrage kam über einen Proxy, der noch nicht eingetragen ist? (er schickt eine Absender-Angabe mit)
+        'proxy_vorschlag' => ($weiter !== '' && !in_array($direkt, array_merge(['127.0.0.1', '::1'], $proxy), true)) ? $direkt : ''];
+}
 function email_pruefen($x): string {
     $x = trim((string)$x);
     if ($x !== '' && (!filter_var($x, FILTER_VALIDATE_EMAIL) || mb_strlen($x) > 120)) fehler('Bitte eine gültige E-Mail-Adresse eingeben (oder leer lassen).');
@@ -62,10 +74,18 @@ case 'email_setzen':   // eigene Adresse für Hinweise (neues Gerät, Sperre)
 /* ---------- Erreichbar aus (.htaccess) ---------- */
 case 'zugriff_laden':
     admin(); require_once __DIR__ . '/_paket.php';
-    aus(['netze' => np_zugriff_netze(), 'ip' => np_ip(), 'apache' => stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'nginx') === false, 'geteilt' => np_geteilte_ips(), 'geteilt_auto' => !is_array(np_lesen('einrichtung', [])['geteilte_ips'] ?? null)]);
+    aus(zugriff_info());
 
 case 'zugriff_speichern':
     admin(); require_once __DIR__ . '/_paket.php';
+    if (array_key_exists('proxy', $in)) {   // Reverse Proxys, deren Absender-Angabe gilt
+        $ips = array_values(array_unique(array_filter(array_map(fn($x) => trim((string)$x), (array)$in['proxy']))));
+        foreach ($ips as $x) if (!filter_var($x, FILTER_VALIDATE_IP)) fehler("„{$x}“ ist keine gültige IP-Adresse.");
+        if (count($ips) > 10) fehler('Höchstens 10 Adressen.');
+        np_aendern('einrichtung', function (&$d) use ($ips) { if ($ips) $d['proxy_ips'] = $ips; else unset($d['proxy_ips']); return true; }, []);
+        np_protokoll($ich['name'], 'Reverse Proxy geändert: ' . (implode(', ', $ips) ?: 'keiner'), true);
+        aus(zugriff_info(true));
+    }
     if (array_key_exists('geteilt', $in)) {   // gemeinsame Adressen (Firewall, Reverse Proxy): null = automatisch
         if ($in['geteilt'] === null) np_aendern('einrichtung', function (&$d) { unset($d['geteilte_ips']); return true; }, []);
         else {
@@ -74,17 +94,20 @@ case 'zugriff_speichern':
             np_aendern('einrichtung', function (&$d) use ($ips) { $d['geteilte_ips'] = $ips; return true; }, []);
         }
         np_protokoll($ich['name'], 'Gemeinsame Adressen geändert: ' . ($in['geteilt'] === null ? 'automatisch' : (implode(', ', (array)$in['geteilt']) ?: 'keine')), true);
-        if (!isset($in['netze'])) { $e = np_lesen('einrichtung', []); aus(['netze' => np_zugriff_netze(), 'ip' => np_ip(), 'apache' => true, 'geteilt' => isset($e['geteilte_ips']) ? $e['geteilte_ips'] : (function () { $p = json_decode((string)@file_get_contents(__DIR__ . '/netzplan.json'), true); $l = []; foreach ((array)($p['nets'] ?? []) as $n) if (filter_var($n['gw'] ?? '', FILTER_VALIDATE_IP)) $l[] = $n['gw']; return array_values(array_unique($l)); })(), 'geteilt_auto' => !isset($e['geteilte_ips'])]); }
+        if (!isset($in['netze'])) { $e = np_lesen('einrichtung', []); aus(['ip' => np_ip(), 'apache' => true, 'geteilt' => isset($e['geteilte_ips']) ? $e['geteilte_ips'] : (function () { $p = json_decode((string)@file_get_contents(__DIR__ . '/netzplan.json'), true); $l = []; foreach ((array)($p['nets'] ?? []) as $n) if (filter_var($n['gw'] ?? '', FILTER_VALIDATE_IP)) $l[] = $n['gw']; return array_values(array_unique($l)); })(), 'geteilt_auto' => !isset($e['geteilte_ips'])] + zugriff_info()); }
     }
     $netze = array_values(array_unique(array_filter(array_map(fn($x) => trim((string)$x), (array)($in['netze'] ?? [])))));
     foreach ($netze as $n) if (!np_cidr_ok($n)) fehler("„{$n}“ ist kein gültiges Netz (Form: 192.168.1.0/24).");
     if (!$netze) fehler('Mindestens ein Netz muss den Netzplan erreichen dürfen.');
-    $drin = in_array(np_ip(), ['127.0.0.1', '::1'], true); foreach ($netze as $n) if (np_ip_in_net(np_ip(), $n)) $drin = true;
-    if (!$drin) fehler('Damit würdest du dich selbst aussperren: Deine Adresse ' . np_ip() . ' liegt in keinem der Netze.');
+    // Die Sperre (.htaccess) sieht die Adresse, von der die Verbindung kommt – über einen Reverse Proxy also dessen Adresse
+    foreach (array_unique([np_ip(), np_ip_direkt()]) as $a) {
+        $drin = in_array($a, ['127.0.0.1', '::1'], true); foreach ($netze as $n) if (np_ip_in_net($a, $n)) $drin = true;
+        if (!$drin) fehler('Damit würdest du dich selbst aussperren: Die Adresse ' . $a . ($a === np_ip_direkt() && $a !== np_ip() ? ' (Reverse Proxy)' : '') . ' liegt in keinem der Netze.');
+    }
     np_aendern('einrichtung', function (&$d) use ($netze) { $d['netze'] = $netze; return true; }, []);
     if (!np_htaccess_schreiben($netze) && np_zugriff_netze() !== $netze) fehler('Die .htaccess ließ sich nicht schreiben – Schreibrechte des Ordners prüfen.');
     np_protokoll($ich['name'], 'Erreichbar aus geändert: ' . implode(', ', $netze), true);
-    aus(['netze' => np_zugriff_netze(), 'ip' => np_ip(), 'apache' => stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'nginx') === false, 'geteilt' => np_geteilte_ips(), 'geteilt_auto' => !is_array(np_lesen('einrichtung', [])['geteilte_ips'] ?? null)]);
+    aus(zugriff_info());
 
 case 'mail_laden':
     admin(); aus(['mail' => np_mail_oeffentlich()]);

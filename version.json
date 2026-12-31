@@ -1,7 +1,8 @@
 {
- "version": "1.28.4",
+ "version": "1.29.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Korrektur: Die HTTPS-Seite fragt ihre Einstellungen unter einer neutralen Adresse ab – manche Firewalls und Werbeblocker sperren Adressen, die „?https“ enthalten"
+  "Reverse Proxy (z. B. die NAS vor dem Netzplan) einstellbar unter Konten & Zugriff → Erreichbarkeit: Protokoll, Mails und die Sperre nach Fehlversuchen sehen dann die echte Adresse des Geräts statt der des Proxys – mit Vorschlag zum Eintragen, wenn eine Anfrage über einen Proxy kommt",
+  "HTTPS: „Strato (über deSEC)“ – für Anbieter ohne Schnittstelle mit kurzer Anleitung in der Hilfe"
  ]
 }
