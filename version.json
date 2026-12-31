@@ -1,7 +1,7 @@
 {
- "version": "1.30.1",
+ "version": "1.30.2",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Werkzeuge: „Weg“ heißt jetzt „Weg (Traceroute)“; Router, die sich auf dem Weg melden, aber keinen direkten Ping beantworten, zeigen „kein Ping“ statt eines Strichs"
+  "Werkzeuge → Weg (Traceroute): misst jetzt wie tracert unter Windows die Zeit bis zur Antwort jedes Routers – auch Router, die keinen direkten Ping beantworten, bekommen eine Zeit. Das Programm traceroute installiert der nächste Scan auf einem eigenen Server von selbst nach."
  ]
 }

@@ -239,8 +239,28 @@ case 'ping':
     aus(['ziel' => $z, 'ip' => $ip, 'gesendet' => $n, 'zeiten' => $zeiten,
         'grund' => $zeiten ? '' : (preg_match('/unreachable/i', $o) ? 'nicht erreichbar' : 'keine Antwort')]);
 
-case 'weg':   // wie traceroute, aber nur mit ping: Pakete mit wachsender Reichweite
-    [$z, $ip] = ziel($text('ziel')); $pg = ping_programm(); $fp = ''; $l = []; $da = false;
+case 'weg':   // Traceroute. Mit dem Programm traceroute misst die Zeit bis zur Antwort jedes Routers – wie tracert unter Windows
+    [$z, $ip] = ziel($text('ziel')); $l = []; $da = false;
+    if (($tr = programm('traceroute')) !== '') {
+        // UDP-Verfahren: braucht keine root-Rechte; 2 Versuche je Station, höchstens 30 Stationen
+        $o = starten([[$tr, '-n', '-q', '2', '-w', '1', '-m', '30', '-N', '8', '--', $ip]], 40)[0];
+        foreach (preg_split('/\R/', $o) as $z0) {
+            if (!preg_match('/^\s*(\d+)\s+(.*)$/', $z0, $m)) continue;
+            $hip = preg_match('/([0-9a-fA-F.:]{3,})\s+[\d.]+\s*ms/', $m[2], $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : (preg_match('/^([0-9a-fA-F.:]{3,})\b/', trim($m[2]), $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : '');
+            preg_match_all('/([\d.]+)\s*ms/', $m[2], $zeiten);
+            $ms = $zeiten[1] ? min(array_map('floatval', $zeiten[1])) : null;
+            $l[] = ['nr' => (int)$m[1], 'ip' => $hip, 'ms' => $ms];
+            if ($hip === $ip) { $da = true; break; }
+        }
+        if ($l) {
+            if (!$da) while ($l && end($l)['ip'] === '') array_pop($l);
+            $ips = array_values(array_unique(array_filter(array_column($l, 'ip')))); $n = $ptr($ips);
+            foreach ($l as &$h) $h['name'] = $n[$h['ip']] ?? ''; unset($h);
+            aus(['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'schritte' => $l, 'art' => 'traceroute']);
+        }
+    }
+    // ohne traceroute: mit ping – Pakete mit wachsender Reichweite; die Zeit kommt dann von einem direkten Ping an den Router
+    $pg = ping_programm(); $fp = '';
     if (ping_gesperrt(starten([[$pg, '-n', '-c', '1', '-W', '1', '--', $ip]], 2)[0]) && ($fp = programm('fping')) === '') fehler(NP_PING_RECHTE, 500);
     for ($a = 1; $a <= 24 && !$da; $a += 6) {
         $b = []; for ($t = $a; $t < $a + 6; $t++) $b[$t] = $fp !== '' ? [$fp, '-c', '2', '-p', '300', '-t', '1000', '-H', (string)$t, '--', $ip] : [$pg, '-n', '-c', '2', '-i', '0.3', '-W', '1', '-w', '2', '-t', (string)$t, '--', $ip];

@@ -497,7 +497,7 @@ def werkzeuge_nachinstallieren():
     Höchstens einmal am Tag versuchen, damit ein fehlendes Internet den Scan nicht jedes Mal aufhält."""
     if not EIGEN or os.geteuid() != 0 or not werkzeug('apt-get'):
         return
-    fehlt = [p for p in ('fping', 'arp-scan') if not werkzeug(p)]
+    fehlt = [p for p in ('fping', 'arp-scan', 'traceroute') if not werkzeug(p)]   # traceroute: Werkzeug „Weg“ mit Zeiten je Router
     if werkzeug('php') and 'pdo_sqlite' not in lauf(['php', '-m'], 20):   # Datenbank für die Oberfläche (seit 1.23)
         fehlt.append('php-sqlite3')
     marke = os.path.join(ZUSTAND, '.pakete-versucht')
