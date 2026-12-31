@@ -1,7 +1,7 @@
 {
- "version": "1.28.3",
+ "version": "1.28.4",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Mails: grauer Kasten um die Nachricht entfernt – der Hintergrund ist jetzt durchsichtig, nur die Karte mit dem Inhalt bleibt"
+  "Korrektur: Die HTTPS-Seite fragt ihre Einstellungen unter einer neutralen Adresse ab – manche Firewalls und Werbeblocker sperren Adressen, die „?https“ enthalten"
  ]
 }

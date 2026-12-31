@@ -14,7 +14,7 @@ const httpsAnbieter=k=>HTTPS_ANBIETER[k]||HTTPS_ANBIETER.dode;
 /* Fehler beim Laden: Meldung zeigen statt sofort neu zu laden – sonst lädt und zeichnet die Seite endlos (friert ein) */
 let httpsFehler='';
 async function ladeHttps(){ if(httpsLaedt) return; httpsLaedt=true;
-  try{ const r=await fetch('aktion.php?https'); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch{}
+  try{ const r=await fetch('aktion.php?zertifikat'); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch{}
     if(j&&j.ok){ httpsInfo=j; httpsFehler=''; } else httpsFehler=(j&&j.error)||`Antwort ${r.status}${t?': '+t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,160):''}`; }
   catch(e){ httpsFehler='Keine Verbindung zum Server ('+(e.message||e)+')'; }
   httpsLaedt=false; if(setZeigt('https')) renderPage(); httpsVerfolgen(); }
@@ -49,7 +49,7 @@ function httpsHTML(){
     `<div class="btns"><button data-httpsx="holen"${laeuft?' disabled':''}>Zertifikat jetzt holen</button><button class="danger" data-httpsx="aus">HTTPS ausschalten</button></div>`+hilfe;
 }
 async function httpsSenden(body,txt){
-  try{ const r=await fetch('aktion.php?https',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  try{ const r=await fetch('aktion.php?zertifikat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({ok:false,error:'Antwort vom Server unverständlich'})); if(!j.ok) throw new Error(j.error||'Fehler');
     httpsInfo=j; if(txt) toast(txt); }
   catch(err){ if(err.message) toast(err.message,true); return false; }

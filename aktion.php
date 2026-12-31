@@ -3,8 +3,8 @@
  * Netzplan – Neustarts (nur Admins, jeweils mit Bestätigung per Passkey oder Code)
  *   GET  aktion.php?server              → {moeglich}: läuft der Netzplan auf einem eigenen Server (tools/eigener_server.sh)?
  *   POST aktion.php?server  {art}       → „neustart“ oder „aus“ anfordern; ausgeführt von tools/server_befehl.py (root)
- *   GET  aktion.php?https               → HTTPS-Einstellungen und -Status (Token nur als „gespeichert ja/nein“)
- *   POST aktion.php?https  {an,domain,email,anbieter,umleiten[,token]} → speichern; {holen:true} → Zertifikat jetzt holen
+ *   GET  aktion.php?zertifikat              → HTTPS-Einstellungen und -Status (Token nur als „gespeichert ja/nein“)
+ *   POST aktion.php?zertifikat {an,domain,email,anbieter,umleiten[,token]} → speichern; {holen:true} → Zertifikat jetzt holen
  *                                         (ausgeführt von tools/https.py als root)
  *   POST aktion.php?geraet  {quelle,mac} → ein Gerät über seine Datenquelle neu starten:
  *                                         FRITZ!Box (TR-064, nur die Box selbst) oder UniFi-Gerät (über den UniFi-Server)
@@ -38,7 +38,7 @@ if (isset($_GET['server'])) {
 }
 
 /* ---------- HTTPS direkt auf diesem Server (tools/https.py) ---------- */
-if (isset($_GET['https'])) {
+if (isset($_GET['zertifikat']) || isset($_GET['https'])) {   // „zertifikat“: manche Filter (Firewall-IPS, Werbeblocker) blocken Adressen mit „?https“
     $cfg = array_merge(['an' => false, 'domain' => '', 'email' => '', 'anbieter' => 'dode', 'umleiten' => false], np_lesen('https', []));
     $hatToken = (string)(np_lesen('https-geheim', [])['token'] ?? '') !== '';
     $antwort = function () use (&$cfg, &$hatToken, $aus) {
