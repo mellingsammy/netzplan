@@ -346,8 +346,13 @@ dialog.dlg::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
   .ptopo{display:block;width:100%;height:150mm}
   .ptopo .tog{display:none}
   .plegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 0;font-size:9pt}
+  .plegend .chip.vis,.plegend .chip.netf,.plegend .chip.off{display:none!important}
   .plegend .chip{display:inline-flex;align-items:center;gap:6px}
   .ppage{break-before:page}
+  #printArea h3{font-size:10.5pt;margin:0 0 4px}
+  .pports{columns:2;column-gap:8mm}
+  .pblock{break-inside:avoid;margin:0 0 6mm}
+  #printArea .ndot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle}
   #printArea table{border:1px solid #ccc;border-radius:0;font-size:9pt}
   #printArea th{position:static;background:#eee;color:#333}
   #printArea th,#printArea td{padding:4px 6px;font-size:9pt}

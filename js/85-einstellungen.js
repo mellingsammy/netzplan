@@ -159,7 +159,7 @@ function teilHTML(k){
     return sKopf('Export & Drucken','')+sKarte([
       sZeile('Daten exportieren','Geräte, Verbindungen, Netze und Einstellungen als JSON-Datei – ohne Passwörter','',sKnopf('data-act3="export"','Exportieren','')),
       imp?sZeile('Daten importieren','eine solche Datei einspielen – ersetzt die aktuellen Daten (vorher wird gefragt)','',sKnopf('data-act3="import"','Importieren …','')):'',
-      sZeile('Drucken / PDF','Plan, IP-Liste und Geräte auf Papier oder als PDF','',sKnopf('data-act3="print"','Drucken','')) ])+
+      sZeile('Drucken / PDF','Topologie, Grundriss, Listen und Switch-Ports – Teile wählbar','',sKnopf('data-act3="print"','Drucken','')) ])+
       `<p class="sub" style="font-size:12.5px">Für einen kompletten Umzug mit Konten und Bildern nimm lieber „Sicherung herunterladen“ unter <a href="#" data-setsec="backup">Sicherung</a>.</p>`; }
   if(k==='install') return installHTML();
   if(k==='version') return sKopf('Version & Update','')+sKarte([

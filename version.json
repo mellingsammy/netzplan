@@ -1,7 +1,8 @@
 {
- "version": "1.31.1",
+ "version": "1.32.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Weg (Traceroute): sucht wie tracert bis Station 30 weiter, statt nach 6 stummen Stationen aufzuhören – Google und andere haben mehr stumme Stationen vor dem Ziel"
+  "Drucken / PDF: Auswahl, was gedruckt wird – Topologie, Grundriss (je Etage), Geräteliste, Verbindungen, Switch-Ports und Netze; die Auswahl wird gemerkt",
+  "Grundriss wird jetzt mitgedruckt, Switch-Ports und Netze sind neu im Ausdruck"
  ]
 }

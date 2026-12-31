@@ -103,30 +103,81 @@ async function importData(){ await (async()=>{const f=await pickFile('applicatio
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.devices))throw 0;if(!await uiConfirm('Aktuelle Daten durch die importierte Datei ersetzen?'))return;
     data=d;normalize();logEntry('Daten importiert');setDirty(true);sel=null;fitted.topo=fitted.plan=false;renderAll();toast('Importiert – zum Übernehmen speichern');}
   catch{toast('Das ist keine gültige Netzplan-Datei',true);}})();}
-/* ---------- Drucken / PDF: ganze Topologie auf einer Seite, danach Geräte- und Verbindungsliste ---------- */
-function buildPrint(){
-  const keep={view,edit,sel,fail,search,c:{...cam.topo},dragging};
-  view='topo'; edit=false; sel=null; fail=null; search=''; cam.topo={x:0,y:0,k:1};
-  renderCanvas();
+/* ---------- Drucken / PDF: Teile wählbar (Topologie, Grundriss je Etage, Geräte, Verbindungen, Switch-Ports, Netze) ---------- */
+const DRUCK_KEY='netzplan-druck';
+function druckTeile(){
+  const swAll=data.devices.filter(d=>PORT_TYPES.includes(d.type));
+  const hatPorts=swAll.some(s=>+s.ports>0||connsOf(s.id).some(c=>(c.l.kind==='lan'||c.l.kind==='fiber')&&String(c.myPort||'').trim()));
+  const T=[{k:'topo',l:'Topologie',an:true}];
+  for(const f of data.floors){ const n=data.devices.filter(d=>onPlan(d)&&d.fpos&&d.floor===f.id).length;
+    if(f.image||n) T.push({k:'plan_'+f.id,l:data.floors.length>1?'Grundriss · '+f.name:'Grundriss',hint:n===1?'1 Gerät':n+' Geräte',an:true}); }
+  T.push({k:'geraete',l:'Geräteliste',hint:'IP, MAC, Anschluss, Raum, Modell',an:true});
+  if(data.links.length) T.push({k:'verb',l:'Verbindungen',hint:'Ports, Kabel, Tunnel',an:true});
+  if(hatPorts) T.push({k:'ports',l:'Switch-Ports',hint:'Belegung je Port',an:true});
+  if(data.nets.length) T.push({k:'netze',l:'Netze',hint:'Subnetz, Gateway, DHCP, VLAN',an:data.nets.length>1});
+  let w={}; try{ w=JSON.parse(localStorage.getItem(DRUCK_KEY)||'{}')||{}; }catch{}
+  for(const t of T) if(typeof w[t.k]==='boolean') t.an=w[t.k];
+  return T;
+}
+function druckSvg(sicht,floorId){
+  const keep={view,edit,sel,fail,search,curFloor,c:{...cam[sicht]},dragging};
+  view=sicht; edit=false; sel=null; fail=null; search=''; if(floorId) curFloor=floorId; cam[sicht]={x:0,y:0,k:1};
+  renderCanvas(); renderLegend();
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const d of data.devices){const b=box(d); if(!b) continue; x0=Math.min(x0,b.x-b.w/2);x1=Math.max(x1,b.x+b.w/2);y0=Math.min(y0,b.y-b.h/2);y1=Math.max(y1,b.y+b.h/2);}
-  if(zonesActive()){x0-=ZPAD;x1+=ZPAD;y0-=ZPAD+ZHEAD;y1+=ZPAD;}
-  x0-=20;y0-=20;x1+=20;y1+=40;
-  const topo=svg.innerHTML, legend=$('#legend').innerHTML;
-  ({view,edit,sel,fail,search}=keep); cam.topo=keep.c; renderCanvas(); renderLegend();
-  const byIp=(a,b)=>siteOf(a).localeCompare(siteOf(b))||ipNum(a.ip)-ipNum(b.ip)||a.name.localeCompare(b.name);
-  const anschluss=d=>{const H=hostOf(d); if(H) return 'läuft auf '+H.name; const c=connsOf(d.id)[0]; return c?c.other.name+(c.myPort?' · Port '+c.myPort:''):'';};
-  const multi=zonesActive();
-  const devRows=data.devices.slice().sort(byIp).map(d=>`<tr><td><b>${esc(d.name)}</b></td><td>${esc(typeOf(d).n)}</td><td class="mono">${esc(d.ip||'')}</td><td class="mono">${esc(d.mac||'')}</td><td>${esc(anschluss(d))}</td>${multi?`<td>${esc(siteName(siteOf(d)))}</td>`:''}<td>${esc(d.room||'')}</td><td>${esc(d.model||'')}${effFirmware(d)?`<br><span class="psub">${esc(effFirmware(d))}</span>`:''}</td><td>${esc((d.notes||'').slice(0,120))}</td></tr>`).join('');
-  const linkRows=data.links.map(l=>{const a=dev(l.from),b=dev(l.to); if(!a||!b) return '';
-    return `<tr><td>${esc(a.name)}</td><td>${esc(l.portA||'')}</td><td>${esc(b.name)}</td><td>${esc(l.portB||'')}</td><td>${esc(KINDS[l.kind]||l.kind)}</td><td>${esc(l.kind==='vpn'?(l.tunnel||''):(l.cable||''))}</td><td>${esc(l.notes||'')}</td></tr>`;}).join('');
-  $('#printArea').innerHTML=`${(()=>{const L=logoCfg(); return L&&L.druck?`<img class="plogo" src="${esc(safeUrl(L.src))}" alt="">`:'';})()}<h1>${esc(data.meta.title)}</h1><div class="psub">${esc(data.meta.subnet)} · Stand ${esc(new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))} · ${data.devices.length} Geräte</div>
-    <svg class="ptopo" xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${x1-x0} ${y1-y0}" preserveAspectRatio="xMidYMid meet">${topo}</svg>
-    <div class="plegend">${legend}</div>
-    <div class="ppage"><h2>Geräte</h2><table><thead><tr><th>Gerät</th><th>Typ</th><th>IP</th><th>MAC</th><th>Anschluss</th>${multi?'<th>Standort</th>':''}<th>Raum</th><th>Modell</th><th>Notizen</th></tr></thead><tbody>${devRows}</tbody></table></div>
-    ${linkRows?`<div class="ppage"><h2>Verbindungen</h2><table><thead><tr><th>Von</th><th>Port</th><th>Nach</th><th>Port</th><th>Art</th><th>Kabel / Tunnel</th><th>Notizen</th></tr></thead><tbody>${linkRows}</tbody></table></div>`:''}`;
+  if(sicht==='plan'){ const f=FP(); if(f.image&&f.w){ x0=Math.min(x0,0); y0=Math.min(y0,0); x1=Math.max(x1,f.w*(f.scale||1)); y1=Math.max(y1,f.h*(f.scale||1)); } }
+  else if(zonesActive()){x0-=ZPAD;x1+=ZPAD;y0-=ZPAD+ZHEAD;y1+=ZPAD;}
+  if(!isFinite(x0)){x0=0;y0=0;x1=400;y1=300;}
+  const pad=sicht==='plan'?60:20; x0-=pad;y0-=pad;x1+=pad;y1+=pad+20;
+  /* Mindestgröße, damit wenige Geräte nicht riesig aufgeblasen werden */
+  const mw=900,mh=560; if(x1-x0<mw){const m=(x0+x1)/2; x0=m-mw/2; x1=m+mw/2;} if(y1-y0<mh){const m=(y0+y1)/2; y0=m-mh/2; y1=m+mh/2;}
+  const out={svg:`<svg class="ptopo" xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${x1-x0} ${y1-y0}" preserveAspectRatio="xMidYMid meet">${svg.innerHTML}</svg>`,legend:$('#legend').innerHTML};
+  ({view,edit,sel,fail,search,curFloor}=keep); cam[sicht]=keep.c; renderCanvas(); renderLegend();
+  return out;
 }
-function printPlan(){buildPrint(); setTimeout(()=>window.print(),50);}
+function buildPrint(wahl){
+  if(!wahl){ wahl={}; for(const t of druckTeile()) wahl[t.k]=t.an; }
+  const multi=zonesActive(), teile=[];
+  const kopf=(t)=>`${(()=>{const L=logoCfg(); return L&&L.druck?`<img class="plogo" src="${esc(safeUrl(L.src))}" alt="">`:'';})()}<h1>${esc(data.meta.title)}${t?' · '+esc(t):''}</h1><div class="psub">${esc(data.meta.subnet)} · Stand ${esc(new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))} · ${data.devices.length} Geräte</div>`;
+  if(wahl.topo){ const r=druckSvg('topo'); teile.push(`${kopf('Topologie')}${r.svg}<div class="plegend">${r.legend}</div>`); }
+  for(const f of data.floors) if(wahl['plan_'+f.id]){ const r=druckSvg('plan',f.id); teile.push(`${kopf(data.floors.length>1?'Grundriss · '+f.name:'Grundriss')}${r.svg}<div class="plegend">${r.legend}</div>`); }
+  if(wahl.geraete){
+    const byIp=(a,b)=>siteOf(a).localeCompare(siteOf(b))||ipNum(a.ip)-ipNum(b.ip)||a.name.localeCompare(b.name);
+    const anschluss=d=>{const H=hostOf(d); if(H) return 'läuft auf '+H.name; const c=connsOf(d.id)[0]; return c?c.other.name+(c.myPort?' · Port '+c.myPort:''):'';};
+    const rows=data.devices.slice().sort(byIp).map(d=>`<tr><td><b>${esc(d.name)}</b></td><td>${esc(typeOf(d).n)}</td><td class="mono">${esc(d.ip||'')}</td><td class="mono">${esc(d.mac||'')}</td><td>${esc(anschluss(d))}</td>${multi?`<td>${esc(siteName(siteOf(d)))}</td>`:''}<td>${esc(d.room||'')}</td><td>${esc(d.model||'')}${effFirmware(d)?`<br><span class="psub">${esc(effFirmware(d))}</span>`:''}</td><td>${esc((d.notes||'').slice(0,120))}</td></tr>`).join('');
+    teile.push(`<h2>Geräte</h2><table><thead><tr><th>Gerät</th><th>Typ</th><th>IP</th><th>MAC</th><th>Anschluss</th>${multi?'<th>Standort</th>':''}<th>Raum</th><th>Modell</th><th>Notizen</th></tr></thead><tbody>${rows}</tbody></table>`); }
+  if(wahl.verb){
+    const rows=data.links.map(l=>{const a=dev(l.from),b=dev(l.to); if(!a||!b) return '';
+      return `<tr><td>${esc(a.name)}</td><td>${esc(l.portA||'')}</td><td>${esc(b.name)}</td><td>${esc(l.portB||'')}</td><td>${esc(KINDS[l.kind]||l.kind)}</td><td>${esc(l.kind==='vpn'?(l.tunnel||''):(l.cable||''))}</td><td>${esc(l.notes||'')}</td></tr>`;}).join('');
+    if(rows) teile.push(`<h2>Verbindungen</h2><table><thead><tr><th>Von</th><th>Port</th><th>Nach</th><th>Port</th><th>Art</th><th>Kabel / Tunnel</th><th>Notizen</th></tr></thead><tbody>${rows}</tbody></table>`); }
+  if(wahl.ports){
+    const ord=data.meta.switchOrder||[], oi=id=>{const i=ord.indexOf(id);return i<0?1e6:i;};
+    const sw=data.devices.filter(d=>PORT_TYPES.includes(d.type)).sort((a,b)=>oi(a.id)-oi(b.id));
+    const bl=sw.map(s=>{ const cs=connsOf(s.id).filter(c=>c.l.kind==='lan'||c.l.kind==='fiber'), used={};
+      for(const c of cs){const p=String(c.myPort||'').trim(); if(p) (used[p]??=[]).push(c);}
+      const n=Math.max(0,Math.min(96,+s.ports||0)); if(!n&&!Object.keys(used).length) return '';
+      const ps=[]; for(let i=1;i<=n;i++) ps.push(String(i)); for(const p of Object.keys(used)) if(!ps.includes(p)) ps.push(p);
+      const vl=p=>{ if(!s.vlanok) return ''; const pc=portCfg(s,p)||{}; return [effU(pc)?'U '+effU(pc):'',...(pc.t||[]).map(v=>'T '+v)].filter(Boolean).join(', '); };
+      return `<div class="pblock"><h3>${esc(s.name)}${s.ip?` <span class="psub mono">${esc(s.ip)}</span>`:''}</h3><table><thead><tr><th style="width:12%">Port</th><th>Gerät</th>${s.vlanok?'<th>VLAN</th>':''}</tr></thead><tbody>${ps.map(p=>`<tr><td>${esc(p)}</td><td>${used[p]?used[p].map(c=>esc(c.other.name)).join(', '):'<span class="psub">frei</span>'}</td>${s.vlanok?`<td class="mono">${esc(vl(p))}</td>`:''}</tr>`).join('')}</tbody></table></div>`; }).join('');
+    if(bl) teile.push(`<h2>Switch-Ports</h2><div class="pports">${bl}</div>`); }
+  if(wahl.netze){
+    const rows=data.nets.map(n=>{const r=netDhcp(n), U=ipUsage(n), c=cidr(n.subnet), cnt=data.devices.filter(d=>netsOfDev(d).includes(n)).length;
+      return `<tr><td><span class="ndot" style="background:${esc(n.color)}"></span> <b>${esc(n.name)}</b></td><td>${esc(n.vlan??'')}</td><td class="mono">${esc(n.subnet||'')}</td><td class="mono">${esc(n.gw||'')}</td><td class="mono">${r?esc(numIp(r[0]))+' – '+esc(numIp(r[1])):''}</td>${multi?`<td>${esc(siteName(n.site||'home'))}</td>`:''}<td>${cnt}</td><td>${c?`${U.used} belegt · ${U.free} frei`:''}</td><td>${esc(n.notes||'')}</td></tr>`;}).join('');
+    teile.push(`<h2>Netze</h2><table><thead><tr><th>Name</th><th>VLAN</th><th>Subnetz</th><th>Gateway</th><th>DHCP</th>${multi?'<th>Standort</th>':''}<th>Geräte</th><th>IPs</th><th>Notiz</th></tr></thead><tbody>${rows}</tbody></table>`); }
+  if(!teile.length) teile.push(kopf(''));
+  /* Grafiken je eine Seite, Listen mit eigenem Kopf ab einer neuen Seite */
+  $('#printArea').innerHTML=teile.map((t,i)=>`<div class="${i?'ppage':''}">${/^<h2>/.test(t)&&!i?kopf('')+t:t}</div>`).join('');
+}
+async function printPlan(){
+  const T=druckTeile();
+  const v=await uiDialog({title:'Drucken / PDF',text:'Was soll auf Papier bzw. ins PDF?',checks:T.map(t=>({k:t.k,l:t.l,hint:t.hint,checked:t.an})),ok:'Drucken',
+    check:v=>T.some(t=>v[t.k])?null:{_checks:'Bitte mindestens einen Teil auswählen.'}});
+  if(!v) return;
+  try{ localStorage.setItem(DRUCK_KEY,JSON.stringify(v)); }catch{}
+  buildPrint(v);
+  const bilder=[...$('#printArea').querySelectorAll('image')];
+  setTimeout(()=>window.print(),bilder.length?400:50);
+}
 $('#printBtn').onclick=printPlan;
 page.addEventListener('click',e=>{const b=e.target.closest('[data-act3]'); if(!b) return; ({export:exportData,import:importData,print:printPlan,dlsicherung:sicherungLaden,update:updateEinspielen})[b.dataset.act3]();});
 /* Sicherung herunterladen: erst bestätigen (Passkey/Code), dann die Datei holen */
