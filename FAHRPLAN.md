@@ -20,4 +20,4 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 13 | Mail bei Störungen: Sicherung, Kopie, Update, Zertifikat (`tools/stoerung.py`) | ✓ erledigt (1.25.0) |
 | 14 | Werkzeuge: Ping, Weg, DNS, Ports, Webseite, Aufwecken, öffentliche IP, Tempo (`werkzeuge.php`, `js/89-werkzeuge.js`); am Handy als App installierbar | ✓ erledigt (1.26.0) |
 | 15 | Zurück zu einer früheren Version, automatische Updates nur mit bestandenen Tests, Tests für gleichzeitiges Arbeiten | ✓ erledigt (1.27.0) |
-| 4 | Anbindung an Home Assistant über MQTT (Mosquitto, Geräte per MQTT-Discovery) – nur Geräte mit Häkchen „In Home Assistant zeigen“ (Standard aus), keine unbekannten Geräte, kein Sammel-Sensor | als Nächstes (nach der HTTPS-Einrichtung) |
+| 4 | Home Assistant über MQTT (`tools/ha_mqtt.py`, Mosquitto, Discovery) – nur angehakte Geräte, keine unbekannten, kein Sammel-Sensor | ✓ erledigt (1.30.0) |

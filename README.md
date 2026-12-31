@@ -7,6 +7,7 @@ und SNMP-Geräte (Router, Firewalls, Switches) liefern Namen, MAC-Adressen und O
 - Eigene Konten mit Rechten, zweiter Faktor Pflicht (Passkey oder Code-App)
 - Werkzeuge: Ping, Traceroute, DNS, Ports, Zertifikate, Wake-on-LAN, öffentliche IP – am Handy als App installierbar
 - Mehrere Personen können gleichzeitig bearbeiten, Änderungen werden zusammengeführt
+- Ausgewählte Geräte in Home Assistant (MQTT, online/offline)
 - HTTPS direkt im Container mit Let's-Encrypt-Zertifikat (DNS-Prüfung über do.de, Cloudflare, Hetzner, IONOS, deSEC oder DuckDNS – auch ohne Erreichbarkeit aus dem Internet)
 - Tägliche Sicherung auf dem Server, auf Wunsch zusätzlich auf eine SMB-Freigabe (z. B. die NAS), Wiederherstellen mit Auswahl
 - Mail bei Anmeldung von einem neuen Gerät oder bei Sperren (Google-Konto oder SMTP)

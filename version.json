@@ -1,8 +1,8 @@
 {
- "version": "1.29.0",
+ "version": "1.30.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Reverse Proxy (z. B. die NAS vor dem Netzplan) einstellbar unter Konten & Zugriff → Erreichbarkeit: Protokoll, Mails und die Sperre nach Fehlversuchen sehen dann die echte Adresse des Geräts statt der des Proxys – mit Vorschlag zum Eintragen, wenn eine Anfrage über einen Proxy kommt",
-  "HTTPS: „Strato (über deSEC)“ – für Anbieter ohne Schnittstelle mit kurzer Anleitung in der Hilfe"
+  "Home Assistant über MQTT (Benachrichtigungen → Home Assistant): Geräte mit dem Häkchen „In Home Assistant zeigen“ erscheinen dort als eigenes Gerät mit dem Sensor „Erreichbar“ (online/offline); ohne Häkchen wird nichts übertragen, unbekannte Geräte nie",
+  "Gesendet wird nach jedem Scan und mit „Jetzt senden“; Häkchen heraus oder ausschalten entfernt die Geräte auch wieder aus Home Assistant; das MQTT-Passwort geht nie an den Browser"
  ]
 }

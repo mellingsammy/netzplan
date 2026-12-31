@@ -6,6 +6,9 @@
  *   GET  aktion.php?zertifikat              → HTTPS-Einstellungen und -Status (Token nur als „gespeichert ja/nein“)
  *   POST aktion.php?zertifikat {an,domain,email,anbieter,umleiten[,token]} → speichern; {holen:true} → Zertifikat jetzt holen
  *                                         (ausgeführt von tools/https.py als root)
+ *   GET  aktion.php?ha                  → Home Assistant (MQTT): Einstellungen und Status (Passwort nur „gespeichert ja/nein“)
+ *   POST aktion.php?ha  {an,host,port,benutzer,praefix[,passwort]} → speichern und gleich senden; {test:true}; {senden:true}
+ *                                         (ausgeführt von tools/ha_mqtt.py als Webserver-Benutzer)
  *   POST aktion.php?geraet  {quelle,mac} → ein Gerät über seine Datenquelle neu starten:
  *                                         FRITZ!Box (TR-064, nur die Box selbst) oder UniFi-Gerät (über den UniFi-Server)
  * Adresse und Zugangsdaten kommen immer aus der eingerichteten Datenquelle, nie aus der Anfrage.
@@ -35,6 +38,44 @@ if (isset($_GET['server'])) {
     np_speichern('server-befehl', ['art' => $art, 'zeit' => time(), 'wer' => $ich['name']]);
     np_protokoll($ich['name'], $art === 'neustart' ? 'Server-Neustart angefordert' : 'Herunterfahren angefordert', true);
     $aus(200, ['ok' => true]);
+}
+
+/* ---------- Home Assistant über MQTT (tools/ha_mqtt.py) ---------- */
+if (isset($_GET['ha'])) {
+    $ha_py = function (array $args, int $sek = 60): string {   // als Webserver-Benutzer, ohne Shell
+        if (!function_exists('proc_open')) return '';
+        $py = ''; foreach (['/usr/bin/python3', '/usr/local/bin/python3', '/bin/python3'] as $p) if (@is_executable($p)) { $py = $p; break; }
+        if ($py === '') return '';
+        $h = @proc_open(array_merge([$py, __DIR__ . '/tools/ha_mqtt.py', __DIR__], $args), [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $r, __DIR__, ['LC_ALL' => 'C.UTF-8', 'PATH' => '/usr/bin:/bin']);
+        if (!is_resource($h)) return '';
+        stream_set_timeout($r[1], $sek); $o = (string)stream_get_contents($r[1]); fclose($r[1]); proc_close($h);
+        return $o;
+    };
+    $ha_cfg = fn() => array_merge(['an' => false, 'host' => '', 'port' => 1883, 'benutzer' => '', 'praefix' => 'netzplan'], np_lesen('ha', []));
+    $ha_antwort = function (array $extra = []) use ($aus, $ha_cfg) {
+        $st = np_lesen('ha-status', []); unset($st['cfg']);
+        $p = json_decode((string)@file_get_contents(__DIR__ . '/netzplan.json'), true);
+        $n = 0; foreach ((array)($p['devices'] ?? []) as $d) if (!empty($d['haZeigen'])) $n++;
+        $aus(200, ['ok' => true, 'cfg' => $ha_cfg(), 'passwort' => (string)(np_lesen('ha-geheim', [])['passwort'] ?? '') !== '', 'status' => $st, 'angehakt' => $n] + $extra);
+    };
+    if (!$post) $ha_antwort();
+    if (!empty($in['test'])) { $j = json_decode(trim($ha_py(['--test'], 20)), true); $ha_antwort(['test' => is_array($j) ? $j : ['ok' => false, 'fehler' => 'Python 3 fehlt oder darf nicht gestartet werden.']]); }
+    if (!empty($in['senden'])) { $ha_py([], 90); $ha_antwort(); }
+    $host = trim((string)($in['host'] ?? '')); $an = !empty($in['an']);
+    if ($an && !preg_match('/^[A-Za-z0-9.:-]{1,253}$/', $host)) $aus(400, ['ok' => false, 'error' => 'Bitte die Adresse des MQTT-Servers eintragen (z. B. die IP von Home Assistant).', 'feld' => 'host']);
+    $port = (int)($in['port'] ?? 1883); if ($port < 1 || $port > 65535) $aus(400, ['ok' => false, 'error' => 'Ungültiger Port', 'feld' => 'port']);
+    $benutzer = trim((string)($in['benutzer'] ?? '')); if (strlen($benutzer) > 100 || preg_match('/[\x00-\x1F]/', $benutzer)) $aus(400, ['ok' => false, 'error' => 'Ungültiger Benutzer', 'feld' => 'benutzer']);
+    $praefix = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['praefix'] ?? 'netzplan')) ?: 'netzplan';
+    if (is_string($in['passwort'] ?? null) && $in['passwort'] !== '') {
+        np_bestaetigung_noetig();
+        if (strlen($in['passwort']) > 300 || preg_match('/[\x00-\x1F]/', $in['passwort'])) $aus(400, ['ok' => false, 'error' => 'Ungültiges Passwort', 'feld' => 'passwort']);
+        np_schreiben('ha-geheim', ['passwort' => $in['passwort']]);
+    }
+    np_schreiben('ha', ['an' => $an, 'host' => $host, 'port' => $port, 'benutzer' => $benutzer, 'praefix' => $praefix]);
+    np_protokoll($ich['name'], $an ? "Home Assistant (MQTT) eingestellt: $host:$port" : 'Home Assistant (MQTT) ausgeschaltet', true);
+    $ha_py([], 90);   // gleich senden bzw. bei Home Assistant aufräumen
+    if (!$an) @unlink(np_daten_dir() . '/ha-geheim.php');   // aus: Passwort nicht liegen lassen
+    $ha_antwort();
 }
 
 /* ---------- HTTPS direkt auf diesem Server (tools/https.py) ---------- */

@@ -14,7 +14,7 @@ const sIco=k=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" strok
 function setTeile(){
   const qr=!!KONTO.qr;
   if(KONTO.admin&&!qr&&!srvBefehl) ladeSrvBefehl();
-  return {konto:true, anmeldung:!qr, geraete:!qr, versand:can('admin')&&!qr, mailtexte:can('admin')&&!qr, wiederherstellen:can('backup'), neustart:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), https:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
+  return {konto:true, anmeldung:!qr, geraete:!qr, versand:can('admin')&&!qr, mailtexte:can('admin')&&!qr, ha:KONTO.admin&&!qr, wiederherstellen:can('backup'), neustart:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), https:KONTO.admin&&!qr&&!!(srvBefehl&&srvBefehl.ok&&srvBefehl.moeglich), general:can('einstellungen'), look:true, scan:true, unbekannt:true, sources:can('einstellungen'), updates:true,
     konten:can('admin')&&!qr, zugriff:can('einstellungen'), mail:can('admin')&&!qr, backup:can('backup'), export:true,
     version:(KONTO.admin||can('update'))&&!qr, install:true, log:true, login:can('admin')&&!qr, kontoprot:can('admin')&&!qr};
 }
@@ -22,15 +22,15 @@ const SET_SEITEN=[['konto','Mein Konto','user',['konto','anmeldung','geraete'],'
   ['netzplan','Netzplan','pal',['general','look'],'Name, Standort, Farbe und Logo.'],
   ['scan','Scan & Geräte','radar',['scan','unbekannt','sources','updates'],'Netzwerk-Scan, Datenquellen, unbekannte Geräte und Geräte-Updates.'],
   ['zugang','Konten & Zugriff','users',['konten','zugriff'],'Wer den Netzplan benutzen darf und von wo aus er erreichbar ist.'],
-  ['mail','Benachrichtigungen','bell',['mail','versand','mailtexte'],''],
+  ['mail','Benachrichtigungen','bell',['mail','versand','mailtexte','ha'],''],
   ['daten','Sicherung & Export','db',['backup','wiederherstellen','export'],'Sicherungen, Wiederherstellen, Export und Drucken.'],
   ['system','System','pkg',['version','https','neustart','install'],'Version, Updates, HTTPS, Neustart und Anleitungen.'],
   ['protokolle','Protokolle','hist',['log','login','kontoprot'],'']];
 /* frühere Seitennamen (Links, ?einst=…) → neue Seite; der Teil wird nach dem Öffnen angesprungen */
 const SET_ALT={daten:'daten',skript:'scan',verlauf:'protokolle',backup:'daten',export:'daten',anmeldung:'konto',general:'netzplan',look:'netzplan',
-  sources:'scan',updates:'scan',unbekannt:'scan',geraete:'konto',versand:'mail',mailtexte:'mail',wiederherstellen:'daten',neustart:'system',https:'system',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle',kontoprot:'protokolle'};
+  sources:'scan',updates:'scan',unbekannt:'scan',geraete:'konto',versand:'mail',mailtexte:'mail',ha:'mail',wiederherstellen:'daten',neustart:'system',https:'system',konten:'zugang',zugriff:'zugang',version:'system',install:'system',log:'protokolle',login:'protokolle',kontoprot:'protokolle'};
 let setTeilZiel=null; const setTeilWahl={};   // je Seite: welcher Reiter offen ist
-const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',geraete:'Geräte',mail:'Hinweise',versand:'Versand',mailtexte:'Texte',wiederherstellen:'Wiederherstellen',neustart:'Neustart',https:'HTTPS',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
+const TEIL_NAMEN={konto:'Konto',anmeldung:'Anmeldung',geraete:'Geräte',mail:'Hinweise',versand:'Versand',mailtexte:'Texte',ha:'Home Assistant',wiederherstellen:'Wiederherstellen',neustart:'Neustart',https:'HTTPS',general:'Allgemein',look:'Darstellung',scan:'Scan',unbekannt:'Unbekannte Geräte',sources:'Datenquellen',
   updates:'Updates',konten:'Konten',zugriff:'Erreichbarkeit',backup:'Sicherung',export:'Export & Drucken',version:'Version & Update',install:'Anleitungen',log:'Änderungen am Plan',login:'Anmeldungen',kontoprot:'Konten & Zugänge'};
 const teilVon=k=>{ const S=setGruppen()[0][1].find(x=>x[0]===k); if(!S) return null; const w=setTeilWahl[k]; return S[3].includes(w)?w:S[3][0]; };
 function setGruppen(){ const T=setTeile();
@@ -128,6 +128,7 @@ function teilHTML(k){
   if(k==='konto') return meinKontoHTML('konto');
   if(k==='anmeldung') return meinKontoHTML('anmeldung');
   if(k==='geraete') return meinKontoHTML('geraete');
+  if(k==='ha') return haHTML();
   if(k==='versand'||k==='mailtexte') return mailHTML(k);
   if(k==='wiederherstellen') return sKopf('Wiederherstellen','')+restoreHTML(bkMB);
   if(k==='https') return httpsHTML();

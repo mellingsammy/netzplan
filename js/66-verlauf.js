@@ -77,8 +77,14 @@ function verlaufHTML(d,edit){
   }
   if(edit&&can('bearbeiten')) h+=`<label class="check vlmeld"><input type="checkbox" data-offmeld${d.offlineMelden?' checked':''}> Mail, wenn das Gerät länger offline ist</label>`;
   else if(d.offlineMelden) h+=`<div class="sub vlmeld">🔔 Meldet sich per Mail, wenn es länger offline ist</div>`;
+  if(edit&&can('bearbeiten')) h+=`<label class="check vlmeld"><input type="checkbox" data-hazeig${d.haZeigen?' checked':''}> In Home Assistant zeigen <span class="sub">(online/offline, wenn unter Benachrichtigungen eingerichtet)</span></label>`;
+  else if(d.haZeigen) h+=`<div class="sub vlmeld">🏠 Wird in Home Assistant gezeigt</div>`;
   return h;
 }
+document.addEventListener('change',e=>{ const c=e.target.closest&&e.target.closest('[data-hazeig]'); if(!c) return;
+  const d=sel&&sel.t==='dev'?dev(sel.id):null; if(!d) return;
+  if(c.checked) d.haZeigen=true; else delete d.haZeigen;
+  logEntry(`${d.name}: in Home Assistant zeigen ${c.checked?'an':'aus'}`); setDirty(true); });
 document.addEventListener('change',e=>{ const c=e.target.closest&&e.target.closest('[data-offmeld]'); if(!c) return;
   const d=sel&&sel.t==='dev'?dev(sel.id):null; if(!d) return;
   if(c.checked) d.offlineMelden=true; else delete d.offlineMelden;

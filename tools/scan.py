@@ -652,6 +652,7 @@ def danach():
         if os.path.isfile(os.path.join(TOOLS, skript)):
             lauf([PY, os.path.join(TOOLS, skript)] + list(args), timeout, **kw)
     py('plan_pflege.py', ZIEL, timeout=60, **web_kw())
+    py('ha_mqtt.py', ZIEL, timeout=90, **web_kw())   # angehakte Geräte an Home Assistant (wenn eingeschaltet)
     sicherung(0)
     py('auto_update.py', ZIEL)
     if EIGEN and gibt_es('daten', 'server-befehl.php'):

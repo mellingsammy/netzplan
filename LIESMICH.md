@@ -175,6 +175,12 @@ Bei jeder Änderung auch `version.json` hochzählen (Version, Datum, Änderungen
 (Kopfzeile, Browser-Tab, Ausdruck – gilt für alle). Die Anleitung zum Einrichten des Skripts steht unter
 ⚙ Einstellungen → Server-Skript.
 
+## Home Assistant
+⚙ Benachrichtigungen → Home Assistant (nur Admins): MQTT-Server (App „Mosquitto broker“ in Home Assistant), eigener
+Home-Assistant-Benutzer für den Netzplan. Im Gerätefenster „In Home Assistant zeigen“ anhaken – das Gerät erscheint als
+`binary_sensor.netzplan_…` („Erreichbar“). Gesendet wird nach jedem Scan von `tools/ha_mqtt.py` als Webserver-Benutzer
+(Einstellungen `daten/ha.php`, Passwort `daten/ha-geheim.php`, Ergebnis `daten/ha-status.php`).
+
 ## Werkzeuge und App
 - Reiter **Werkzeuge** (Admins und Konten mit dem Recht „Werkzeuge“). Ping, Weg, DNS, Ports, Webseite und Aufwecken laufen
   **auf dem Server**, zeigen also, was der Netzplan-Server erreicht. „Tempo“ misst zwischen dem eigenen Gerät und dem Server.
