@@ -176,7 +176,7 @@ function np_mail_html(string $titel, string $einleitung, array $werte, string $h
     $zeilen = '';
     foreach ($werte as $k => $v) $zeilen .= '<tr><td style="padding:6px 14px 6px 0;color:#6b7280;white-space:nowrap;vertical-align:top">' . $e($k) . '</td><td style="padding:6px 0;font-weight:600">' . nl2br($e($v)) . '</td></tr>';
     $link = np_mail_link();
-    return '<!DOCTYPE html><html lang="de"><body style="margin:0;background:#f3f4f6;font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#111827">'
+    return '<!DOCTYPE html><html lang="de"><body style="margin:0;font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#111827">'
         . '<div style="max-width:560px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border-radius:14px;padding:24px 26px;border:1px solid #e5e7eb">'
         . '<div style="font-size:13px;color:#6b7280;margin-bottom:6px">' . $e(np_titel()) . '</div>'
         . '<h1 style="font-size:20px;margin:0 0 12px">' . $e($titel) . '</h1>'

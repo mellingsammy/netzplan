@@ -1,7 +1,7 @@
 {
- "version": "1.28.2",
+ "version": "1.28.3",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Korrektur: Konnte die HTTPS-Seite ihre Einstellungen nicht laden, lud sie endlos neu und die Einstellungen froren ein – jetzt erscheint eine Fehlermeldung mit „Erneut laden“"
+  "Mails: grauer Kasten um die Nachricht entfernt – der Hintergrund ist jetzt durchsichtig, nur die Karte mit dem Inhalt bleibt"
  ]
 }
