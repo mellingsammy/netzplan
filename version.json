@@ -1,11 +1,10 @@
 {
- "version": "1.23.4",
+ "version": "1.24.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Korrektur: Konnte der Plan beim Öffnen nicht geladen werden, erschienen Startdaten – wer dann speicherte, ersetzte damit den echten Plan. Jetzt kommt eine Meldung, Speichern ist gesperrt, und der Netzplan versucht es von selbst weiter",
-  "Sicherheit: Bei einer beschädigten Kontendatei sperrt der Netzplan die Anmeldung, statt ein neues erstes Admin-Konto anzubieten",
-  "Sicherheit: Ist für eine Datenquelle oder die zusätzliche Kopie der Sicherung ein Passwort gespeichert, darf die Adresse nur noch ändern, wer das Recht „Zugangsdaten“ hat",
-  "Korrektur: Lassen sich Konten oder Einstellungen nicht speichern (z. B. Speicher voll), erscheint jetzt eine Fehlermeldung statt einer Erfolgsmeldung",
-  "Sicherheit: Der Name im Änderungsprotokoll kommt immer vom angemeldeten Konto"
+  "Sicherheit: Die Server-Skripte, die als root laufen, liegen jetzt als eigene Kopie außerhalb des Web-Ordners (/usr/local/lib/netzplan). Der erste Scan nach dem Update stellt das von selbst um",
+  "Sicherheit: Datenquellen, Gerätenamen und Plan-Pflege laufen ohne root-Rechte; im Web-Ordner schreibt root nur noch als Webserver-Benutzer",
+  "Updates: Der Server holt seine Skripte nach einem Update selbst von GitHub. Klappt das nicht, steht es unter System → Version",
+  "Wiederherstellen: Programmdateien aus einer Sicherung betreffen nur noch die Oberfläche"
  ]
 }

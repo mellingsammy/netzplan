@@ -433,7 +433,7 @@ if ($schritt === 'konto') { header('Location: anmelden.php'); exit; }
 $t = np_csrf();
 $liste = array_keys(NP_SCHRITTE); $nr = (int)array_search($schritt, $liste, true);
 $weit = max($nr, (int)($ein['weit'] ?? 0));
-$skript = __DIR__ . '/tools/netzplan_scan.sh';
+$skript = (is_file('/etc/netzplan/root-teil.json') ? '/usr/local/lib/netzplan' : __DIR__) . '/tools/netzplan_scan.sh';
 $meldung = (string)($_SESSION['np_assi_ok'] ?? ''); unset($_SESSION['np_assi_ok']);
 if ($f2 = (string)($_SESSION['np_assi_fehler'] ?? '')) { $fehler = $fehler ?: $f2; unset($_SESSION['np_assi_fehler']); }
 $plan = json_decode((string)@file_get_contents($planDatei), true); $plan = is_array($plan) ? $plan : null;

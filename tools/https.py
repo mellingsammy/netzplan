@@ -18,40 +18,20 @@ Apache: eigene Seite netzplan-https.conf (Port 443 für den eingetragenen Namen)
 genau diesen Namen auf https um – Aufrufe über die IP-Adresse bleiben unverändert (Rückweg, falls etwas klemmt).
 Vor jedem Neuladen von Apache wird die Konfiguration geprüft; ist sie fehlerhaft, wird die HTTPS-Seite wieder entfernt.
 """
-import json, os, re, shutil, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile, time
 
-ORDNER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATEN = os.path.join(ORDNER, 'daten')
-KOPF = '<?php http_response_code(404); exit; ?>\n'
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gemeinsam as g   # noqa: E402
+from gemeinsam import lies_daten as lies, schreibe_daten as schreibe   # noqa: E402
+
+ORDNER = g.ORDNER
 LEGO = '/etc/netzplan/lego'
 SEITE = 'netzplan-https'
 SEITE_DATEI = f'/etc/apache2/sites-available/{SEITE}.conf'
-MARKE = '/etc/netzplan/eigener-server'
 DOMAIN = re.compile(r'^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
 EMAIL = re.compile(r'^[^@\s"\'<>\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$')
 ANBIETER = {'dode': ('do.de (Domain-Offensive)', 'DODE_TOKEN')}
 ERNEUERN_TAGE = 30
-
-
-def lies(name, std):
-    try:
-        return json.loads(open(os.path.join(DATEN, name + '.php'), encoding='utf-8').read().split('\n', 1)[1])
-    except Exception:
-        return std
-
-
-def schreibe(name, d):
-    pfad = os.path.join(DATEN, name + '.php')
-    tmp = pfad + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(KOPF + json.dumps(d, ensure_ascii=False, separators=(',', ':')))
-    os.chmod(tmp, 0o640)
-    try:
-        ref = os.stat(os.path.join(ORDNER, 'netzplan.json'))
-        os.chown(tmp, ref.st_uid, ref.st_gid)
-    except OSError:
-        pass
-    os.replace(tmp, pfad)
 
 
 def lauf(befehl, timeout=60, env=None):
@@ -81,7 +61,7 @@ def lego_holen(erzwingen):
     w = shutil.which('lego')
     if w or not shutil.which('apt-get'):
         return w
-    marke = os.path.join(ORDNER, '.lego-versucht')
+    marke = os.path.join(g.ZUSTAND, '.lego-versucht')
     try:
         if not erzwingen and time.time() - os.path.getmtime(marke) < 86400:
             return None
@@ -173,20 +153,13 @@ def lego_fehler(aus):
 
 
 def main():
-    anfrage = os.path.join(DATEN, 'https-anfrage.php')
-    erzwingen = os.path.exists(anfrage)
+    erzwingen = g.gibt_es('daten', 'https-anfrage.php')
     if erzwingen:
-        try:
-            os.remove(anfrage)   # immer entfernen – sonst löst der Systemdienst ständig neu aus
-        except OSError:
-            pass
+        g.weg('daten', 'https-anfrage.php')   # immer entfernen – sonst löst der Systemdienst ständig neu aus
     cfg = lies('https', {})
     st = lies('https-status', {})
     alt = dict(st)
-    try:
-        eigen = open(MARKE, encoding='utf-8').read().strip() == ORDNER
-    except OSError:
-        eigen = False
+    eigen = g.eigener_server()
     if os.geteuid() != 0 or not eigen or not os.path.isdir('/etc/apache2'):
         if cfg.get('an') and erzwingen:
             st.update(ok=False, laeuft=False, zeit=int(time.time()), fehler='HTTPS lässt sich nur auf einem eigenen Netzplan-Server mit Apache einrichten (Proxmox-Container oder VM).')

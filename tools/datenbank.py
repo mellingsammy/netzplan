@@ -2,7 +2,7 @@
 """
 datenbank.py – Zugriff auf daten/netzplan.db für die Python-Skripte (Scan, Sicherung). Gegenstück zu _db.php.
 
-Der Scan läuft als root, die Oberfläche als Webserver-Benutzer – beide schreiben in dieselbe Datei. Deshalb:
+Der Scan öffnet die Datenbank wie die Oberfläche als Webserver-Benutzer (gemeinsam.als_web). Dazu:
   • Journal-Modus DELETE (keine dauerhaften -wal/-shm-Dateien, die root gehören und dem Webserver den Zugriff sperren)
   • die Datenbank gehört demselben Benutzer wie netzplan.json, Rechte 660
   • Wartezeit 10 s, falls gerade die andere Seite schreibt
@@ -58,7 +58,7 @@ class transaktion:
 # ---------- gesehen (früher tools/seen.tsv) ----------
 def gesehen_laden(db, ordner):
     """{schlüssel: [ip, mac, name, zuerst, zuletzt]}; übernimmt beim ersten Mal tools/seen.tsv"""
-    alt = os.path.join(TOOLS, 'seen.tsv')
+    alt = os.path.join(ordner, 'tools', 'seen.tsv')
     if os.path.isfile(alt):
         with transaktion(db):
             for z in open(alt, encoding='utf-8', errors='replace'):

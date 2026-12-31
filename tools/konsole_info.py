@@ -8,9 +8,10 @@ Schriftzug, Adresse zum Öffnen im Browser, Version, Netzwerk-Scan, Einrichtung,
 Aufgerufen beim Start (netzplan-konsole.service) und alle 10 Minuten vom Netzwerk-Scan; eingerichtet von
 tools/eigener_server.sh. Ohne Argument wird die Übersicht nur ausgegeben (Befehl „netzplan-info“).
 """
-import json, os, re, socket, subprocess, sys, time
+import os, re, socket, subprocess, sys, time
 
-ORDNER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from gemeinsam import ORDNER, SKRIPTE, lies_daten, lies_json   # noqa: E402
 
 LOGO = [
     r"      [#]          _   _      _              _              ",
@@ -22,21 +23,9 @@ LOGO = [
 ]
 
 
-def lies_json(pfad, std):
-    try:
-        with open(pfad, encoding='utf-8') as f:
-            return json.load(f)
-    except Exception:
-        return std
-
-
-def lies_daten(name, std):
-    """daten/<name>.php: erste Zeile ist der PHP-Schutz, danach JSON"""
-    try:
-        with open(os.path.join(ORDNER, 'daten', name + '.php'), encoding='utf-8') as f:
-            return json.loads(f.read().split('\n', 1)[1])
-    except Exception:
-        return std
+def nur_version(v):
+    """Die Angaben kommen aus dem Web-Ordner: keine Steuerzeichen auf die Konsole lassen"""
+    return v if isinstance(v, str) and re.fullmatch(r'[0-9.]{1,20}', v) else '?'
 
 
 def eigene_ip():
@@ -74,7 +63,7 @@ def zustand(text, art, farbe):
 def zeilen(ip_text, farbe=True):
     c = (lambda k: F[k]) if farbe else (lambda k: '')
     v = lies_json(os.path.join(ORDNER, 'version.json'), {})
-    version = v.get('version', '?')
+    version = nur_version(v.get('version'))
     jetzt = time.time()
     scan = lies_json(os.path.join(ORDNER, 'scan.json'), {})
     sz = float(scan.get('zeit') or 0)
@@ -89,7 +78,7 @@ def zeilen(ip_text, farbe=True):
         else zustand('noch offen – die Adresse oben im Browser öffnen', 'offen', farbe)
     upd = lies_daten('update-status', {})
     auto = lies_daten('update', {}).get('auto')
-    neu = upd.get('neueste')
+    neu = nur_version(upd.get('neueste')) if upd.get('neueste') else ''
     try:
         neuer = neu and tuple(map(int, neu.split('.'))) > tuple(map(int, version.split('.')))
     except Exception:
@@ -125,7 +114,7 @@ ANZEIGE = """#!/bin/bash
 trap '' INT TSTP QUIT
 printf '\\033[?25l\\033[H\\033[2J'
 while :; do
-  BILD="$(/usr/bin/python3 @@ORDNER@@/tools/konsole_info.py --bildschirm 2>/dev/null)"
+  BILD="$(/usr/bin/python3 @@SKRIPTE@@/konsole_info.py --bildschirm 2>/dev/null)"
   [ -n "$BILD" ] || BILD="  Netzplan"
   printf '\\033[H%s\\n\\n  \\033[1;36mEnter\\033[0m drücken, um dich anzumelden.\\033[K\\033[J' "$BILD"
   read -r -s -t 5 _; rc=$?
@@ -151,7 +140,7 @@ def anzeige_einrichten():
     Läuft bei jedem Scan mit – so bekommen auch schon eingerichtete Container die Anzeige mit dem Update."""
     if os.geteuid() != 0 or not os.path.isfile('/etc/netzplan/eigener-server') or not os.path.isdir('/run/systemd/system'):
         return
-    inhalt = ANZEIGE.replace('@@ORDNER@@', ORDNER)
+    inhalt = ANZEIGE.replace('@@SKRIPTE@@', SKRIPTE)
     try:
         alt = open(ANZEIGE_PFAD, encoding='utf-8').read()
     except OSError:
@@ -202,9 +191,9 @@ def auftraege_einrichten():
     if os.geteuid() != 0 or not os.path.isfile('/etc/netzplan/eigener-server') or not os.path.isdir('/run/systemd/system'):
         return
     pfad = (f'[Unit]\nDescription=Netzplan: Auftraege aus dem Browser sofort erledigen\n[Path]\n'
-            f'PathExists={ORDNER}/backup-anfrage.json\nPathExists={ORDNER}/daten/scan-jetzt\nPathExists={ORDNER}/daten/https-anfrage.php\n[Install]\nWantedBy=multi-user.target\n')
+            f'PathExists={ORDNER}/backup-anfrage.json\nPathExists={ORDNER}/daten/scan-jetzt\nPathExists={ORDNER}/daten/https-anfrage.php\nPathExists={ORDNER}/daten/update-anfrage.php\n[Install]\nWantedBy=multi-user.target\n')
     dienst = (f'[Unit]\nDescription=Netzplan: Auftrag aus dem Browser (Sicherung, Scan, HTTPS)\nStartLimitIntervalSec=0\n[Service]\n'
-              f'Type=oneshot\nExecStart=/bin/bash {ORDNER}/tools/netzplan_scan.sh --auftrag\n')
+              f'Type=oneshot\nExecStart=/bin/bash {SKRIPTE}/netzplan_scan.sh --auftrag\n')
     neu = False
     for ziel, inhalt in ((AUFTRAG_PATH, pfad), (AUFTRAG_SERVICE, dienst)):
         try:
@@ -243,7 +232,8 @@ def anzeige_entfernen():
 
 def kurz(ip_text):
     """Nach der Anmeldung (/etc/motd): eine Zeile – die ausführliche Übersicht stand schon davor"""
-    v = lies_json(os.path.join(ORDNER, 'version.json'), {}).get('version', '?')
+    v = lies_json(os.path.join(ORDNER, 'version.json'), {}).get('version')
+    v = nur_version(v)
     return f"\n  {F['fett']}Netzplan {v}{F['aus']} · {F['adr']}{ip_text}{F['aus']} · {F['grau']}Übersicht: netzplan-info{F['aus']}\n"
 
 

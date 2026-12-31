@@ -10,37 +10,16 @@ auf einer NAS, die auch anderes erledigt, bleibt der Befehl wirkungslos.
 Die Anforderung (daten/server-befehl.php) schreibt der Webserver; hier wird nur „neustart“ oder „aus“ angenommen,
 nichts anderes, und nur, wenn sie frisch ist (höchstens 5 Minuten alt).
 """
-import json, os, subprocess, sys, time
+import os, subprocess, sys, time
 
-ORDNER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATEI = os.path.join(ORDNER, 'daten', 'server-befehl.php')
-MARKE = '/etc/netzplan/eigener-server'
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gemeinsam as g   # noqa: E402
 
 
 def main():
-    try:
-        fd = os.open(DATEI, os.O_RDONLY | os.O_NOFOLLOW)   # keinem untergeschobenen Verweis folgen
-        try:
-            raw = os.read(fd, 4096).decode('utf-8', 'replace')
-        finally:
-            os.close(fd)
-    except OSError:
-        return 0
-    finally:
-        try:
-            os.remove(DATEI)   # immer entfernen – sonst würde der Systemdienst ständig neu auslösen
-        except OSError:
-            pass
-    if os.path.isfile('/etc/synoinfo.conf') or os.path.isdir('/etc/pve'):   # NAS oder Proxmox-Server selbst: nie
-        return 1
-    try:
-        if open(MARKE, encoding='utf-8').read().strip() != ORDNER:
-            return 1
-    except OSError:
-        return 1
-    try:
-        d = json.loads(raw.split('\n', 1)[1])
-    except Exception:
+    d = g.lies_daten('server-befehl', None)
+    g.weg('daten', 'server-befehl.php')   # immer entfernen – sonst würde der Systemdienst ständig neu auslösen
+    if os.path.isfile('/etc/synoinfo.conf') or os.path.isdir('/etc/pve') or not g.eigener_server():   # NAS oder Proxmox-Server selbst: nie
         return 1
     art = d.get('art') if isinstance(d, dict) else None
     if art not in ('neustart', 'aus') or abs(time.time() - int(d.get('zeit') or 0)) > 300:

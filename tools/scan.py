@@ -13,6 +13,9 @@ Ablauf: Netze aus netzplan.json → Ping (fping, sonst ping) und arp-scan (wenn 
 ARP-Tabelle → Datenquellen (quellen_abfrage.py) → Namen (Datenquelle, mDNS, NetBIOS, DNS) → Hersteller → gesehene
 Geräte und Online-Verlauf (daten/netzplan.db, siehe datenbank.py) → scan.json.
 Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, HTTPS, Konsole.
+
+Als root läuft nur die Kopie unter /usr/local/lib/netzplan (root_teil.py). Aus dem Web-Ordner als root gestartet, richtet
+sich diese Kopie ein und übernimmt. Im Web-Ordner wird nur als Webserver-Benutzer gelesen und geschrieben (gemeinsam.py).
 """
 import concurrent.futures as cf
 import csv
@@ -26,17 +29,19 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import datenbank   # noqa: E402  daten/netzplan.db
+import gemeinsam as g   # noqa: E402
+import root_teil   # noqa: E402
+import auto_update   # noqa: E402
+from gemeinsam import als_web, web_kw, schreibe_atomar, lies_daten, schreibe_daten, gibt_es, weg   # noqa: E402
 
-TOOLS = os.path.dirname(os.path.abspath(__file__))
-ZIEL = os.path.dirname(TOOLS)
-SEEN = os.path.join(TOOLS, 'seen.tsv')
-IDX = os.path.join(TOOLS, 'oui.idx')
+TOOLS, ZIEL, ZUSTAND = g.TOOLS, g.ORDNER, g.ZUSTAND
+SEEN = os.path.join(ZIEL, 'tools', 'seen.tsv')
+IDX = os.path.join(ZUSTAND, 'oui.idx')          # monatlich geladen; mitgeliefert ist tools/oui.idx
 PY = sys.executable or shutil.which('python3') or 'python3'
 MAXHOSTS = 1022          # größere Netze als /22 werden nur bis hierhin gescannt
 PARALLEL = 64            # so viele Pings bzw. Namensabfragen gleichzeitig
@@ -47,7 +52,7 @@ ARG = sys.argv[1] if len(sys.argv) > 1 else ''
 # ---------------------------------------------------------------- Hilfen
 def sperre(name, warten=0):
     """Datei-Sperre (wie flock): gibt die offene Datei zurück oder None, wenn sie in der Zeit nicht frei wird"""
-    f = open(os.path.join(TOOLS, name), 'a')
+    f = open(os.path.join(ZUSTAND, name), 'a')
     ende = time.time() + warten
     while True:
         try:
@@ -60,9 +65,9 @@ def sperre(name, warten=0):
             time.sleep(0.5)
 
 
-def lauf(befehl, timeout=60, eingabe=None):
+def lauf(befehl, timeout=60, eingabe=None, **kw):
     try:
-        r = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout, input=eingabe)
+        r = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout, input=eingabe, **kw)
         return r.stdout
     except Exception:
         return ''
@@ -89,27 +94,11 @@ def norm_mac(m):
     return m if re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', m) else ''
 
 
-def besitzer_wie_plan(pfad):
-    try:
-        st = os.stat(os.path.join(ZIEL, 'netzplan.json'))
-        os.chown(pfad, st.st_uid, st.st_gid)
-    except OSError:
-        pass
-
-
-def schreibe_atomar(pfad, text, modus=0o644):
-    d = os.path.dirname(pfad)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix='.tmp-')
-    with os.fdopen(fd, 'w', encoding='utf-8') as f:
-        f.write(text)
-    os.chmod(tmp, modus)
-    os.replace(tmp, pfad)
-
-
 # ---------------------------------------------------------------- 0. Netze und Einstellungen aus dem Plan
 def plan_lesen():
     try:
-        plan = json.load(open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8'))
+        with als_web(), open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8') as f:
+            plan = json.load(f)
     except Exception:
         plan = {}
     meta = plan.get('meta') or {}
@@ -250,37 +239,23 @@ def arp_tabelle():
 
 
 # ---------------------------------------------------------------- 2. Datenquellen
-def datenquellen(tmp):
-    """quellen_abfrage.py ausführen → (hosts [(ip, mac, name, aktiv, rang)], status, info)"""
-    hosts, status, info = [], [], []
-    skript = os.path.join(TOOLS, 'quellen_abfrage.py')
-    if not os.path.isfile(skript) or not os.path.isfile(os.path.join(ZIEL, 'netzplan.json')):
-        return hosts, status, info
-    lauf([PY, skript, os.path.join(ZIEL, 'netzplan.json'), os.path.join(ZIEL, 'quellen-geheim.php'), tmp], 120)
+def datenquellen():
+    """quellen_abfrage.py ausführen → (hosts [(ip, mac, name, aktiv, rang)], status, info). Läuft ohne root-Rechte: Dort
+    kommen Antworten fremder Geräte an, und Adressen und Zugangsdaten stehen im Web-Ordner."""
+    if not gibt_es('netzplan.json'):
+        return [], [], []
     try:
-        for z in open(os.path.join(tmp, 'quellen_hosts'), encoding='utf-8'):
-            t = z.rstrip('\n').split('\t')
-            if len(t) >= 4:
-                rang = int(t[5]) if len(t) > 5 and t[5].lstrip('-').isdigit() else 0
-                hosts.append((t[0], norm_mac(t[1]), t[2], t[3] == '1', rang))
-    except OSError:
-        pass
-    for name, std in (('quellen_status', []), ('quellen_info', [])):
-        try:
-            v = json.load(open(os.path.join(tmp, name), encoding='utf-8'))
-        except Exception:
-            v = std
-        if name == 'quellen_status':
-            status = v
-        else:
-            info = v
+        d = json.loads(lauf([PY, os.path.join(TOOLS, 'quellen_abfrage.py'), os.path.join(ZIEL, 'netzplan.json'), os.path.join(ZIEL, 'quellen-geheim.php')], 120, **web_kw()))
+        hosts = [(str(h[0]), norm_mac(h[1]), str(h[2]), bool(h[3]), int(h[4])) for h in d['hosts']]
+        status, info = list(d['status']), list(d['info'])
+    except Exception:
+        return [], [], []
     # Rohdaten der Quellen (nur wenn im Netzplan zeitlich begrenzt eingeschaltet) – vom Webserver nicht auslieferbar
-    roh = os.path.join(tmp, 'quellen_roh')
-    ziel = os.path.join(ZIEL, 'quellen-rohdaten.php')
-    if os.path.isfile(roh) and os.path.getsize(roh):
-        schreibe_atomar(ziel, '<?php http_response_code(404); exit; ?>\n' + open(roh, encoding='utf-8').read())
-    elif os.path.exists(ziel):
-        os.remove(ziel)
+    if d.get('roh'):
+        with als_web():
+            schreibe_atomar(os.path.join(ZIEL, 'quellen-rohdaten.php'), g.KOPF + json.dumps(d['roh'], ensure_ascii=False, indent=1), 0o640)
+    else:
+        weg('quellen-rohdaten.php')
     hosts.sort(key=lambda h: -h[4])   # verlässlichste Quelle zuerst
     return hosts, status, info
 
@@ -288,10 +263,11 @@ def datenquellen(tmp):
 # ---------------------------------------------------------------- 3. Namen
 def name_von(ip):
     """mDNS (Handys, Apple, Drucker, Linux, Home Assistant) → NetBIOS (Windows, Samba) → DNS"""
-    n = lauf([PY, os.path.join(TOOLS, 'mdns_name.py'), ip], 3).strip()
+    kw = web_kw()
+    n = lauf([PY, os.path.join(TOOLS, 'mdns_name.py'), ip], 3, **kw).strip()
     nmb = werkzeug('nmblookup')
     if not n and nmb:
-        for z in lauf([nmb, '-A', ip], 3).splitlines():
+        for z in lauf([nmb, '-A', ip], 3, **kw).splitlines():
             if '<00>' in z and '<GROUP>' not in z:
                 n = z.split()[0]
                 break
@@ -313,6 +289,8 @@ def namen(ips):
 # ---------------------------------------------------------------- 4. Hersteller
 def herstellerliste():
     """IEEE-Liste einmal im Monat laden (nur dafür kurz Internet) und als kompakte oui.idx speichern"""
+    if not os.path.isfile(IDX) and os.path.isfile(os.path.join(TOOLS, 'oui.idx')):
+        shutil.copy2(os.path.join(TOOLS, 'oui.idx'), IDX)
     alt = os.path.isfile(IDX) and os.path.getsize(IDX) and time.time() - os.path.getmtime(IDX) < 30 * 86400
     if not alt:
         try:
@@ -397,24 +375,11 @@ def verlauf(aktuell, cfg, jetzt, s, db):
 VERLAUF_TAGE = 90
 
 
-def lies_daten(name, std):
-    """daten/<name>.php: erste Zeile PHP-Schutz, danach JSON"""
-    try:
-        return json.loads(open(os.path.join(ZIEL, 'daten', name + '.php'), encoding='utf-8').read().split('\n', 1)[1])
-    except Exception:
-        return std
-
-
-def schreibe_daten(name, d):
-    pfad = os.path.join(ZIEL, 'daten', name + '.php')
-    schreibe_atomar(pfad, '<?php http_response_code(404); exit; ?>\n' + json.dumps(d, ensure_ascii=False, separators=(',', ':')), 0o640)
-    besitzer_wie_plan(pfad)
-
-
 def plan_geraete():
     """eingetragene Geräte: [(name, [schlüssel …], offlineMelden, ip)]"""
     try:
-        plan = json.load(open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8'))
+        with als_web(), open(os.path.join(ZIEL, 'netzplan.json'), encoding='utf-8') as f:
+            plan = json.load(f)
     except Exception:
         return []
     out = []
@@ -434,7 +399,7 @@ def plan_geraete():
 def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db):
     """Online-Verlauf (Datenbank, sonst daten/verlauf.php): je Gerät die Wechsel online/offline der letzten 90 Tage.
     Offline erst nach zwei verpassten Läufen (ein verschluckter Ping soll keinen Ausfall erzeugen).
-    Meldungen: neues unbekanntes Gerät im Netz, beobachtetes Gerät länger offline bzw. wieder da."""
+    Liefert die Meldungen: neues unbekanntes Gerät im Netz, beobachtetes Gerät länger offline bzw. wieder da."""
     v = datenbank.verlauf_laden(db, ZIEL) if db is not None else lies_daten('verlauf', None)
     vorher = json.loads(json.dumps(v)) if isinstance(v, dict) else {}
     erster = v is None
@@ -495,24 +460,18 @@ def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db):
         datenbank.verlauf_speichern(db, v, vorher)
     else:
         schreibe_daten('verlauf', v)
-    if ereignisse and mail.get('aktiv'):
-        mails_verschicken(ereignisse)
+    return ereignisse if mail.get('aktiv') else []
 
 
 def mails_verschicken(ereignisse):
-    """Mails verschickt der PHP-Teil (dort liegen Mailserver, Google-Anmeldung und Vorlagen): tools/meldung.php,
-    ausgeführt als Besitzer des Netzplans, damit dabei geschriebene Dateien dem Webserver gehören"""
+    """Mails verschickt der PHP-Teil (dort liegen Mailserver, Google-Anmeldung und Vorlagen): tools/meldung.php im
+    Web-Ordner, ausgeführt als Webserver-Benutzer"""
     php = werkzeug('php')
     if not php:
         return
     try:
-        st = os.stat(os.path.join(ZIEL, 'netzplan.json'))
-        kw = {'user': st.st_uid, 'group': st.st_gid} if os.geteuid() == 0 and st.st_uid != 0 else {}
-    except OSError:
-        kw = {}
-    try:
-        subprocess.run([php, os.path.join(TOOLS, 'meldung.php'), json.dumps(ereignisse, ensure_ascii=False)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, **kw)
+        subprocess.run([php, os.path.join(ZIEL, 'tools', 'meldung.php'), json.dumps(ereignisse, ensure_ascii=False)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, **web_kw())
     except Exception:
         pass
 
@@ -522,7 +481,7 @@ def abstand_anwenden(abst):
     cron = '/etc/cron.d/netzplan'
     if not (EIGEN and os.path.isfile(cron) and os.access(cron, os.W_OK)):
         return 10, False
-    zeile = f'{"*" if abst == 1 else "*/" + str(abst)} * * * * root bash {TOOLS}/netzplan_scan.sh >/dev/null 2>&1\n'
+    zeile = f'{"*" if abst == 1 else "*/" + str(abst)} * * * * root bash {g.SKRIPTE}/netzplan_scan.sh >/dev/null 2>&1\n'
     try:
         if open(cron).read() != zeile:
             open(cron, 'w').write(zeile)
@@ -539,7 +498,7 @@ def werkzeuge_nachinstallieren():
     fehlt = [p for p in ('fping', 'arp-scan') if not werkzeug(p)]
     if werkzeug('php') and 'pdo_sqlite' not in lauf(['php', '-m'], 20):   # Datenbank für die Oberfläche (seit 1.23)
         fehlt.append('php-sqlite3')
-    marke = os.path.join(TOOLS, '.pakete-versucht')
+    marke = os.path.join(ZUSTAND, '.pakete-versucht')
     if not fehlt or (os.path.exists(marke) and time.time() - os.path.getmtime(marke) < 86400):
         return
     open(marke, 'w').close()
@@ -574,8 +533,7 @@ def scan():
         if mac and im_netz(ip):
             arp[ip] = mac
 
-    with tempfile.TemporaryDirectory() as tmp:
-        qh, q_status, q_info = datenquellen(tmp)
+    qh, q_status, q_info = datenquellen()
     qh = [h for h in qh if im_netz(h[0])]
     # aktive Geräte aus Datenquellen: MAC ergänzen, wo der Server selbst keine kennt; jede MAC nur einmal –
     # was der Server selbst sieht, hat Vorrang, danach die Quelle mit dem höchsten Rang
@@ -602,39 +560,43 @@ def scan():
     aktuell = [(ip, arp.get(ip, ''), qname.get(ip) or nm.get(ip, ''), 1 if ip in ping else 0) for ip in online]
 
     liste = herstellerliste()
-    try:
-        db = datenbank.oeffnen(ZIEL)
-        alt = datenbank.gesehen_laden(db, ZIEL)
-        neu_db = db.execute("SELECT v FROM info WHERE k='gesehen_seit'").fetchone() is None
-        vorher = None if neu_db and not alt else set(alt)
-        if neu_db:
-            db.execute("INSERT OR REPLACE INTO info VALUES ('gesehen_seit', ?)", (str(jetzt),))
-    except Exception as e:   # ohne Datenbank (kaputt, kein Platz …) weiter wie früher mit Dateien
-        print(f'Datenbank nicht nutzbar, weiter mit Dateien: {e}', file=sys.stderr)
-        db, alt = None, seen_datei_laden()
-        vorher = None if alt is None else set(alt)
-    seen = verlauf(aktuell, cfg, jetzt, alt, db)
-    neu_im_netz = [] if vorher is None else [(ip, mac, name) for ip, mac, name, _ in aktuell
-                                             if (mac or 'ip:' + ip) not in vorher and (mac or 'ip:' + ip) not in cfg['bekannte'] and 'ip:' + ip not in cfg['bekannte']]
-    try:
-        verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db)
-    except Exception as e:
-        print(f'Online-Verlauf: {e}', file=sys.stderr)
-    if db is not None:
-        db.close()
+    meldungen = []
+    with als_web():   # Datenbank und Verlauf im Web-Ordner
+        try:
+            db = datenbank.oeffnen(ZIEL)
+            alt = datenbank.gesehen_laden(db, ZIEL)
+            neu_db = db.execute("SELECT v FROM info WHERE k='gesehen_seit'").fetchone() is None
+            vorher = None if neu_db and not alt else set(alt)
+            if neu_db:
+                db.execute("INSERT OR REPLACE INTO info VALUES ('gesehen_seit', ?)", (str(jetzt),))
+        except Exception as e:   # ohne Datenbank (kaputt, kein Platz …) weiter wie früher mit Dateien
+            print(f'Datenbank nicht nutzbar, weiter mit Dateien: {e}', file=sys.stderr)
+            db, alt = None, seen_datei_laden()
+            vorher = None if alt is None else set(alt)
+        seen = verlauf(aktuell, cfg, jetzt, alt, db)
+        neu_im_netz = [] if vorher is None else [(ip, mac, name) for ip, mac, name, _ in aktuell
+                                                 if (mac or 'ip:' + ip) not in vorher and (mac or 'ip:' + ip) not in cfg['bekannte'] and 'ip:' + ip not in cfg['bekannte']]
+        try:
+            meldungen = verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db)
+        except Exception as e:
+            print(f'Online-Verlauf: {e}', file=sys.stderr)
+        if db is not None:
+            db.close()
+    if meldungen:
+        mails_verschicken(meldungen)
     abst, einstellbar = abstand_anwenden(cfg['abstand'])
 
     erst = str(netze[0]) if netze else ''
     daten = {'zeit': jetzt, 'abstand': abst, 'abstand_einstellbar': einstellbar, 'dauer': int(time.time()) - jetzt,
              'ordner': ZIEL, 'python': True, 'pflege': os.path.isfile(os.path.join(TOOLS, 'plan_pflege.py')),
+             'rootteil': {'pfad': g.FEST, 'version': root_teil.version(), 'fehler': auto_update.abgleich_stand().get('fehler', '')} if g.ROOT_TEIL else None,
              'erkennung': [x for x in ('fping' if werkzeug('fping') else 'ping', 'arp-scan' if werkzeug('arp-scan') else '') if x],
              'subnetz': erst[:-5] if erst.endswith('.0/24') else '', 'netze': [str(n) for n in netze],
              'quellen': q_status, 'geraeteinfo': q_info,
              'online': [{'ip': ip, 'mac': mac, 'name': name, 'hersteller': hersteller(mac, liste), 'ping': p} for ip, mac, name, p in aktuell],
              'bekannt': [{'ip': e[0], 'mac': e[1], 'name': e[2], 'hersteller': hersteller(e[1], liste), 'zuerst': e[3], 'zuletzt': e[4]} for e in seen.values()]}
-    pfad = os.path.join(ZIEL, 'scan.json')
-    schreibe_atomar(pfad, json.dumps(daten, ensure_ascii=False, separators=(',', ':')) + '\n')
-    besitzer_wie_plan(pfad)
+    with als_web():
+        schreibe_atomar(os.path.join(ZIEL, 'scan.json'), json.dumps(daten, ensure_ascii=False, separators=(',', ':')) + '\n')
     return daten, aktuell
 
 
@@ -651,14 +613,20 @@ def sicherung(warten=0):
         f.close()
 
 
+def root_teil_abgleichen():
+    """Die Oberfläche wurde gerade aktualisiert: root holt seine Skripte dazu selbst von GitHub"""
+    weg('daten', 'update-anfrage.php')   # zuerst entfernen – sonst löst der Systemdienst ständig neu aus
+    lauf([PY, os.path.join(TOOLS, 'auto_update.py'), ZIEL, '--root'], 300)
+
+
 def danach():
-    def py(skript, *args, timeout=300):
+    def py(skript, *args, timeout=300, **kw):
         if os.path.isfile(os.path.join(TOOLS, skript)):
-            lauf([PY, os.path.join(TOOLS, skript)] + list(args), timeout)
-    py('plan_pflege.py', ZIEL, timeout=60)
+            lauf([PY, os.path.join(TOOLS, skript)] + list(args), timeout, **kw)
+    py('plan_pflege.py', ZIEL, timeout=60, **web_kw())
     sicherung(0)
     py('auto_update.py', ZIEL)
-    if EIGEN and os.path.isfile(os.path.join(ZIEL, 'daten', 'server-befehl.php')):
+    if EIGEN and gibt_es('daten', 'server-befehl.php'):
         py('server_befehl.py')
     if EIGEN:
         py('https.py', timeout=1000)
@@ -674,40 +642,40 @@ def bereitschaft(start, abst):
     ende = start + abst * 60 - 40
     while time.time() < ende:
         time.sleep(3)
-        if os.path.exists(os.path.join(ZIEL, 'daten', 'scan-jetzt')):
-            try:
-                os.remove(os.path.join(ZIEL, 'daten', 'scan-jetzt'))
-            except OSError:
-                pass
+        if gibt_es('daten', 'scan-jetzt'):
+            weg('daten', 'scan-jetzt')
             subprocess.run([PY, __file__, '--einmal'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
-            if os.path.exists(os.path.join(ZIEL, 'backup-anfrage.json')):
+            if gibt_es('backup-anfrage.json'):
                 sicherung(0)
-            if EIGEN and os.path.isfile(os.path.join(ZIEL, 'daten', 'server-befehl.php')):
+            if gibt_es('daten', 'update-anfrage.php'):
+                root_teil_abgleichen()
+            if EIGEN and gibt_es('daten', 'server-befehl.php'):
                 lauf([PY, os.path.join(TOOLS, 'server_befehl.py')], 60)
 
 
 def auftrag():
-    anfrage = os.path.join(ZIEL, 'backup-anfrage.json')
-    if os.path.exists(anfrage):
+    if gibt_es('daten', 'update-anfrage.php'):
+        root_teil_abgleichen()
+    if gibt_es('backup-anfrage.json'):
         sicherung(900)
-        try:
-            os.remove(anfrage)   # nie im Kreis auslösen
-        except OSError:
-            pass
-    if os.path.exists(os.path.join(ZIEL, 'daten', 'https-anfrage.php')) and os.path.isfile(os.path.join(TOOLS, 'https.py')):
+        weg('backup-anfrage.json')   # nie im Kreis auslösen
+    if gibt_es('daten', 'https-anfrage.php') and os.path.isfile(os.path.join(TOOLS, 'https.py')):
         lauf([PY, os.path.join(TOOLS, 'https.py')], 1000)
-    jetzt = os.path.join(ZIEL, 'daten', 'scan-jetzt')
-    if os.path.exists(jetzt):
-        try:
-            os.remove(jetzt)
-        except OSError:
-            pass
+    if gibt_es('daten', 'scan-jetzt'):
+        weg('daten', 'scan-jetzt')
         os.environ['NP_SPERRE_WARTEN'] = '1'
         os.execv(PY, [PY, __file__, '--einmal'])
 
 
 def main():
+    if ARG == '--selbsttest':   # vor dem Umschalten auf einen neuen Stand: Lassen sich alle Teile laden?
+        for m in ('backup', 'https', 'server_befehl', 'konsole_info', 'plan_pflege', 'quellen_abfrage', 'notfall_zugang'):
+            __import__(m)
+        print('bereit')
+        return 0
+    if os.geteuid() == 0 and not g.ROOT_TEIL and root_teil.uebernehmen(ZIEL):
+        os.execv(PY, [PY, os.path.join(g.FEST, 'tools', 'scan.py')] + sys.argv[1:])
     if ARG == '--auftrag':
         auftrag()
         return 0

@@ -4,6 +4,11 @@
 let srvOrdner=null;
 async function loadOrdner(){ if(srvOrdner!==null) return; srvOrdner='';
   try{const r=await fetch('save.php?action=pfad',{method:'POST'}); const j=await r.json(); if(j.ok&&j.ordner){srvOrdner=j.ordner; if(setZeigt('scan')) renderPage();}}catch{} }
+/* Ordner der Skripte, die als root laufen: eigene Kopie (scan.rootteil), sonst tools/ im Netzplan-Ordner */
+const skriptOrdner=()=>scan&&scan.rootteil?scan.rootteil.pfad+'/tools':((scan&&scan.ordner)||srvOrdner||'/var/www/html')+'/tools';
+/* Server-Skripte noch auf einem anderen Stand als die Oberfläche? Kurz nach einem Update normal, danach eine Meldung wert */
+function rootTeilZeile(){ const r=scan&&scan.rootteil; if(!r||!r.version||r.version===KONTO.version) return '';
+  return sZeile('Server-Skripte',r.fehler?`noch auf Version ${esc(r.version)} – ${esc(r.fehler)}. Der Netzplan versucht es von selbst weiter.`:'werden nach einem Update beim nächsten Scan nachgezogen',`Version ${esc(r.version)}`,''); }
 /* ---------- Installation: Anleitungen für alle Wege an einer Stelle ---------- */
 const NP_REPO='https://github.com/mellingsammy/netzplan', NP_PROXMOX=`bash -c "$(wget -qLO - https://raw.githubusercontent.com/mellingsammy/netzplan/main/proxmox/netzplan.sh)"`;
 /* Server neu starten / herunterfahren – nur auf einem Server „nur für den Netzplan“ (tools/eigener_server.sh), nur Admins */
@@ -28,7 +33,6 @@ function installHTML(){
   const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what||'Befehl')}">Kopieren</button></div>`;
   const inst=`${NP_REPO}/raw/main/dist/netzplan-installer.php`;
   if(srvOrdner===null) loadOrdner();
-  const ord=(scan&&scan.ordner)||srvOrdner||'/var/www/html';
   const lnx=[['Programme installieren','sudo apt update && sudo apt install -y apache2 libapache2-mod-php php-curl php-mbstring php-sqlite3 python3 iputils-ping fping arp-scan wget cron'],
     ['.htaccess erlauben',"sudo a2enmod headers rewrite && sudo sed -i '/<Directory \\/var\\/www\\/>/,/<\\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf"],
     ['Installer laden',`wget -O /tmp/netzplan-installer.php ${inst}`],
@@ -60,8 +64,8 @@ function installHTML(){
       <li>Den alten Netzplan abschalten bzw. seinen Ordner löschen, damit nicht zwei Stände nebeneinander laufen.</li></ol>`;
   const notfall=`<ol class="steps">
       <li>Auf den Server: in Proxmox den Container bzw. die VM → <b>Konsole</b>, als root anmelden – oder per SSH.</li>
-      <li>Konten anzeigen:${box(`sudo python3 ${ord}/tools/notfall_zugang.py`)}</li>
-      <li>Notfall-Code für dein Konto erzeugen (NAME ersetzen, 1 Stunde gültig):${box(`sudo python3 ${ord}/tools/notfall_zugang.py NAME`)}<span class="sub">Nur gesperrt nach Fehlversuchen? Dann reicht <span class="mono">--entsperren</span> statt NAME.</span></li>
+      <li>Konten anzeigen:${box(`sudo python3 ${skriptOrdner()}/notfall_zugang.py`)}</li>
+      <li>Notfall-Code für dein Konto erzeugen (NAME ersetzen, 1 Stunde gültig):${box(`sudo python3 ${skriptOrdner()}/notfall_zugang.py NAME`)}<span class="sub">Nur gesperrt nach Fehlversuchen? Dann reicht <span class="mono">--entsperren</span> statt NAME.</span></li>
       <li>Im Browser <span class="mono">…/anmelden.php?notfall</span> öffnen, den Code eingeben, neues Passwort setzen und die Code-App neu einrichten.</li></ol>`;
   const hilfe=KONTO.admin&&!KONTO.qr?sKarte([sZeile('Installationshilfe','eine Datei zum Doppelklicken: führt Schritt für Schritt durch die Installation und enthält den Installer – auch ohne Internet','',
       `<a class="btn" href="paket.php?installhilfe&amp;t=${encodeURIComponent(KONTO.csrf)}" download>Herunterladen</a>`)]):'';
@@ -75,7 +79,7 @@ function installHTML(){
 }
 function skriptAnleitungHTML(){
   const ord=(scan&&scan.ordner)||srvOrdner||''; if(!ord) loadOrdner();
-  const O=ord||'/var/www/html', cmd=`bash ${O}/tools/netzplan_scan.sh`;
+  const O=ord||'/var/www/html', cmd=`bash ${skriptOrdner()}/netzplan_scan.sh`;
   const box=(t,what)=>`<div class="cmdbox"><code class="mono">${esc(t)}</code><button data-copy="${esc(t)}" data-copywhat="${esc(what)}">Kopieren</button></div>`;
   return `<p class="sub" style="margin-top:0">Beim Proxmox-Skript ist das schon erledigt. Von Hand auf einem Linux-Server:</p><ol class="steps">
       <li>Als root die Datei <span class="mono">/etc/cron.d/netzplan</span> anlegen:${box(`echo '*/10 * * * * root ${cmd} >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan`,'Befehl')}</li>

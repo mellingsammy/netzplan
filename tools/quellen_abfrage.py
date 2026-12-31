@@ -9,10 +9,8 @@ Neuen Typ ergänzen: Funktion  def typname(q, geheim) -> [(ip, mac, name, aktiv)
 unten in TYPEN eintragen; die Felder dafür beschreibt SRC_TYPES in js/81-einst-quellen.js.
 geheim('') ist das Passwort der Quelle, geheim('-priv') ein zweites (z. B. SNMPv3-Verschlüsselung).
 
-Aufruf (durch netzplan_scan.sh):  python3 quellen_abfrage.py <netzplan.json> <quellen-geheim.php> <ausgabe-ordner>
-Schreibt:
-  <ordner>/quellen_hosts   ip<TAB>mac<TAB>name<TAB>aktiv(1/0)<TAB>quelle
-  <ordner>/quellen_status  JSON-Liste: [{id,name,typ,ok,zeit,anzahl,fehler}]
+Aufruf (durch scan.py, als Webserver-Benutzer – nicht als root):  python3 quellen_abfrage.py <netzplan.json> <quellen-geheim.php>
+Gibt JSON aus: {"hosts": [[ip, mac, name, aktiv, rang]], "status": [{id,name,typ,ok,zeit,anzahl,fehler}], "info": […], "roh": … oder null}
 Passwörter stehen nur in quellen-geheim.php (nicht im Web lesbar) und werden nirgends ausgegeben.
 """
 import json
@@ -474,7 +472,7 @@ TYPEN = {'fritzbox': fritz, 'unifi': unifi, 'snmp': snmp}
 
 
 def main():
-    plan_p, geheim_p, aus = sys.argv[1], sys.argv[2], sys.argv[3]
+    plan_p, geheim_p = sys.argv[1], sys.argv[2]
     try:
         plan = json.load(open(plan_p, encoding='utf-8'))
     except Exception:
@@ -524,7 +522,7 @@ def main():
                     continue
                 n += 1
                 name = re.sub(r'[\t\r\n"\\|]', ' ', str(name or '')).strip()
-                zeilen.append(f'{ip}\t{norm_mac(mac)}\t{name}\t{1 if aktiv else 0}\t{st["id"]}\t{rang}\n')
+                zeilen.append([ip, norm_mac(mac), name, bool(aktiv), int(rang)])
             st.update(ok=True, anzahl=n)
         except Exception as e:
             st['fehler'] = ohne_geheim(fehlertext(e))
@@ -538,16 +536,12 @@ def main():
                 st['zuletztOk'] = alt.get('zuletztOk') or alt.get('zeit')
             st['seit'] = alt.get('seit') if (not alt.get('ok') and alt.get('seit')) else (st['zeit'] if alt.get('ok') or not alt else alt.get('zeit', st['zeit']))
         status.append(st)
-    open(aus + '/quellen_hosts', 'w', encoding='utf-8').write(''.join(zeilen))
-    open(aus + '/quellen_status', 'w', encoding='utf-8').write(json.dumps(status, ensure_ascii=False))
-    open(aus + '/quellen_info', 'w', encoding='utf-8').write(json.dumps(INFO, ensure_ascii=False))
-    # Rohdaten nur, wenn im Netzplan zeitlich begrenzt eingeschaltet (meta.rohdatenBis = Unix-Zeit) – sonst nichts schreiben
+    # Rohdaten nur, wenn im Netzplan zeitlich begrenzt eingeschaltet (meta.rohdatenBis = Unix-Zeit)
     try:
         bis = float((plan.get('meta') or {}).get('rohdatenBis') or 0)
     except (TypeError, ValueError):
         bis = 0
-    if time.time() < bis:
-        open(aus + '/quellen_roh', 'w', encoding='utf-8').write(json.dumps(rohalle, ensure_ascii=False, indent=1))
+    json.dump({'hosts': zeilen, 'status': status, 'info': INFO, 'roh': rohalle if time.time() < bis else None}, sys.stdout)
 
 
 if __name__ == '__main__':

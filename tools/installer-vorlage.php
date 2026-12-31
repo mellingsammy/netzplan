@@ -150,6 +150,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$fehler && $darf) {
             np_htaccess_schreiben($update ? np_zugriff_netze() : NP_NETZE_PRIVAT);
             if (!$update && !np_konten()) np_schreiben('einrichtung', ['aktiv' => true, 'schritt' => 'pruefen', 'installiert' => time()]);
             if ($update) np_protokoll($ich['name'] ?? '', 'Update auf Version ' . $paket['version'] . ($alteVersion ? " (vorher $alteVersion)" : ''), true);
+            // Skripte für root (liegen außerhalb): als root an der Konsole gleich aus diesem Paket, sonst holt root sie von GitHub
+            if ($update && is_file('/etc/netzplan/root-teil.json')) {
+                if ($cli && function_exists('posix_geteuid') && posix_geteuid() === 0) {
+                    exec('python3 ' . escapeshellarg("$dir/tools/root_teil.py") . ' --einrichten ' . escapeshellarg($dir) . ' 2>&1', $aus_, $rc_);
+                    $hinweise[] = ($rc_ === 0 ? '' : 'Achtung: ') . implode(' ', $aus_);
+                } else np_schreiben('update-anfrage', ['zeit' => time()]);
+            }
 
             $fertig = $update ? './' : 'einrichten.php';
             if ($cli && dirname(__FILE__) !== $dir) { /* Datei liegt woanders – nicht löschen */ }

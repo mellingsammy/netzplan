@@ -98,4 +98,6 @@ ok(sorted(frisch) == ['192.168.1.1', '192.168.1.53'], f'nur bestätigte Nachbarn
 ok('192.168.1.50' in alle and '192.168.1.52' not in alle, 'alte Einträge liefern weiter die MAC')
 
 print(f'\n{len(FEHLER)} Fehler' if FEHLER else '\nAlles in Ordnung')
-sys.exit(1 if FEHLER else 0)
+# danach der root-Teil (läuft nur auf GitHub bzw. mit NP_ROOTTEST=1, braucht root)
+r = subprocess.run([sys.executable, os.path.join(QUELLE, 'tests', 'root_test.py')])
+sys.exit(1 if FEHLER or r.returncode else 0)

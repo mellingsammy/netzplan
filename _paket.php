@@ -273,6 +273,8 @@ function np_update_einspielen(array $neu, string $version): string {
     np_ordner_schuetzen();
     np_htaccess_schreiben(np_zugriff_netze());
     np_aendern('einrichtung', function (&$d) use ($version) { $d['schutz_fuer'] = $version; return true; }, []);
+    // Die Skripte, die als root laufen, liegen außerhalb (tools/root_teil.py) – root holt sie jetzt selbst von GitHub
+    if (is_file('/etc/netzplan/root-teil.json')) np_schreiben('update-anfrage', ['zeit' => time()]);
     return $b;
 }
 

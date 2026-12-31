@@ -21,34 +21,24 @@ Vor dem Wiederherstellen wird der aktuelle Stand automatisch gesichert.
 """
 import json, os, re, sys, tarfile, time, datetime, glob, shutil, subprocess, tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import datenbank   # noqa: E402
+import gemeinsam as g   # noqa: E402
+from gemeinsam import als_web   # noqa: E402
 
-ORDNER = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+ORDNER = g.ORDNER
 STATUS = os.path.join(ORDNER, 'backup-status.json')
 ANFRAGE = os.path.join(ORDNER, 'backup-anfrage.json')
 PREFIX = 'netzplan-backup-'
 
 
 def lade(p, std):
-    try:
-        with open(p, encoding='utf-8') as f:
-            return json.load(f)
-    except Exception:
-        return std
+    return g.lies_json(p, std)
 
 
 def schreibe_status(st):
-    tmp = STATUS + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(st, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, STATUS)
-    try:
-        os.chmod(STATUS, 0o644)
-        ref = os.stat(os.path.join(ORDNER, 'netzplan.json'))
-        os.chown(STATUS, ref.st_uid, ref.st_gid)
-    except Exception:
-        pass
+    with als_web():
+        g.schreibe_atomar(STATUS, json.dumps(st, ensure_ascii=False, indent=1))
 
 
 def ziel_pruefen(ziel):
@@ -72,9 +62,9 @@ def ziel_pruefen(ziel):
     hinweis = ''
     try:
         os.makedirs(z, exist_ok=True)
-        probe = os.path.join(z, '.netzplan-schreibtest')
-        with open(probe, 'w') as f:
-            f.write('ok')
+        fd, probe = tempfile.mkstemp(prefix='.netzplan-schreibtest-', dir=z)   # neuer Name: überschreibt nie etwas Vorhandenes
+        os.write(fd, b'ok')
+        os.close(fd)
         os.remove(probe)
     except Exception as e:
         import errno
@@ -141,27 +131,33 @@ def programm_dateien():
 def sichern(cfg, art):
     ziel = os.path.realpath(cfg['ziel'])
     name = PREFIX + datetime.datetime.now().strftime('%Y%m%d-%H%M%S') + '.tar.gz'
-    tmp = os.path.join(ziel, '.' + name + '.tmp')
     teile = ['netzplan.json', 'bilder', 'backups/.htaccess', 'bilder/.htaccess', '.htaccess'] + programm_dateien()
     if cfg.get('geheim', True):
         teile += ['quellen-geheim.php', 'daten']   # Passwörter der Datenquellen, Konten (Passwörter verschlüsselt, Code-App-Schlüssel)
     # Sitzungen und Sperrdateien gehören nicht in die Sicherung
     ohne = lambda ti: None if ('/daten/sitzungen' in ti.name or re.search(r'/daten/(netzplan\.db|\.kopie-)', ti.name) or ti.name.endswith(('.lock', '.part', '/daten/update-wartet.dat')) or '.tmp' in os.path.basename(ti.name)) else ti
-    with tarfile.open(tmp, 'w:gz') as tar:
-        for t in teile:
-            p = os.path.join(ORDNER, t)
-            if os.path.exists(p):
-                tar.add(p, arcname='netzplan/' + t, filter=ohne)
-        # Datenbank (Protokolle, Online-Verlauf) immer – als einheitlicher Stand, auch während der Scan schreibt
-        kopie = os.path.join(ziel, '.' + name + '.db.tmp')
-        try:
-            if datenbank.sicherungskopie(ORDNER, kopie):
-                tar.add(kopie, arcname='netzplan/daten/netzplan.db')
-        finally:
-            if os.path.exists(kopie):
-                os.remove(kopie)
-    os.replace(tmp, os.path.join(ziel, name))
-    os.chmod(os.path.join(ziel, name), 0o600)
+    # Zieldatei als root (Rechte 600), gelesen wird im Web-Ordner als Webserver-Benutzer
+    fd, tmp = tempfile.mkstemp(prefix='.' + name + '.', suffix='.tmp', dir=ziel)
+    try:
+        with os.fdopen(fd, 'wb') as roh, als_web():
+            with tarfile.open(fileobj=roh, mode='w:gz') as tar:
+                for t in teile:
+                    p = os.path.join(ORDNER, t)
+                    if os.path.exists(p):
+                        tar.add(p, arcname='netzplan/' + t, filter=ohne)
+                # Datenbank (Protokolle, Online-Verlauf) immer – als einheitlicher Stand, auch während der Scan schreibt
+                kopie = os.path.join(ORDNER, 'daten', f'.kopie-{os.getpid()}.tmp')
+                try:
+                    if datenbank.sicherungskopie(ORDNER, kopie):
+                        tar.add(kopie, arcname='netzplan/daten/netzplan.db')
+                finally:
+                    if os.path.exists(kopie):
+                        os.remove(kopie)
+        os.replace(tmp, os.path.join(ziel, name))
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     # alte Sicherungen löschen
     behalten = max(1, int(cfg.get('behalten') or 14))
     alle = sorted(glob.glob(os.path.join(ziel, PREFIX + '*.tar.gz')))
@@ -187,7 +183,8 @@ def kopie_cfg(cfg):
 
 def geheim_lesen(key):
     try:
-        raw = open(os.path.join(ORDNER, 'quellen-geheim.php'), encoding='utf-8').read()
+        with als_web(), open(os.path.join(ORDNER, 'quellen-geheim.php'), encoding='utf-8') as f:
+            raw = f.read()
         return str((json.loads(raw.split('\n', 1)[1]) or {}).get(key) or '')
     except Exception:
         return ''
@@ -198,7 +195,7 @@ def smbclient_holen():
     w = shutil.which('smbclient')
     if w or os.geteuid() != 0 or not shutil.which('apt-get'):
         return w
-    marke = os.path.join(ORDNER, '.smbclient-versucht')
+    marke = os.path.join(g.ZUSTAND, '.smbclient-versucht')
     try:
         if time.time() - os.path.getmtime(marke) < 86400:
             return None
@@ -301,10 +298,14 @@ def kopieren(cfg, datei):
         if z == os.path.realpath(cfg['ziel']):
             erg['fehler'] = 'Die Kopie geht in denselben Ordner wie die Sicherung – bitte einen anderen wählen.'
             return erg
-        tmp = os.path.join(z, '.' + datei + '.tmp')
-        shutil.copyfile(quelle, tmp)
-        os.replace(tmp, os.path.join(z, datei))
-        os.chmod(os.path.join(z, datei), 0o600)
+        fd, tmp = tempfile.mkstemp(prefix='.' + datei + '.', suffix='.tmp', dir=z)   # Rechte 600
+        try:
+            with open(quelle, 'rb') as fi, os.fdopen(fd, 'wb') as fo:
+                shutil.copyfileobj(fi, fo)
+            os.replace(tmp, os.path.join(z, datei))
+        except BaseException:
+            os.remove(tmp)
+            raise
         for alt in sorted(glob.glob(os.path.join(z, PREFIX + '*.tar.gz')))[:-behalten]:
             try:
                 os.remove(alt)
@@ -372,18 +373,11 @@ def liste(cfg, st):
 
 
 def ersetze(quelle, ziel_datei):
-    """Datei austauschen, ohne die laufende zu zerstören (neue Datei + os.replace); Rechte/Besitzer wie vorher"""
-    ref = ziel_datei if os.path.exists(ziel_datei) else os.path.join(ORDNER, 'netzplan.json')
+    """Datei austauschen, ohne die laufende zu zerstören (neue Datei + os.replace); Rechte wie vorher"""
+    modus = 0o600 if ziel_datei.endswith('geheim.php') else os.stat(ziel_datei).st_mode & 0o777 if os.path.isfile(ziel_datei) else 0o644
     os.makedirs(os.path.dirname(ziel_datei), exist_ok=True)
-    tmp = ziel_datei + '.wiederherstellen-tmp'
-    shutil.copyfile(quelle, tmp)
-    try:
-        r = os.stat(ref)
-        os.chmod(tmp, r.st_mode & 0o7777 if os.path.exists(ziel_datei) else 0o644 if not ziel_datei.endswith('geheim.php') else 0o600)
-        os.chown(tmp, r.st_uid, r.st_gid)
-    except Exception:
-        pass
-    os.replace(tmp, ziel_datei)
+    with open(quelle, 'rb') as f:
+        g.schreibe_atomar(ziel_datei, f.read(), modus)
 
 
 def wiederherstellen(cfg, anfrage):
@@ -399,34 +393,39 @@ def wiederherstellen(cfg, anfrage):
     pfad = os.path.join(os.path.realpath(cfg.get('ziel') or '/nicht-da'), datei)
     if not os.path.isfile(pfad):
         raise ValueError(f'Die Sicherung {datei} gibt es im Zielordner nicht mehr')
-    tmpdir = os.path.join(ORDNER, '.wiederherstellen-' + str(os.getpid()))
-    shutil.rmtree(tmpdir, ignore_errors=True)
-    os.makedirs(tmpdir)
+    # Alles im Web-Ordner als Webserver-Benutzer: Eine Sicherung kann nie Dateien außerhalb verändern. „Programm“ betrifft
+    # nur die Oberfläche – die Skripte, die als root laufen, kommen immer von GitHub (root_teil.py).
+    tmpdir = None
     try:
         dateien = []
-        with tarfile.open(pfad, 'r:gz') as tar:
-            for m in tar.getmembers():
-                if not m.isfile() or not m.name.startswith('netzplan/'):
-                    continue
-                rel = os.path.normpath(m.name[len('netzplan/'):])
-                if rel.startswith('..') or os.path.isabs(rel) or teil_von(rel) not in teile:
-                    continue
-                q = os.path.join(tmpdir, rel)
-                os.makedirs(os.path.dirname(q), exist_ok=True)
-                with tar.extractfile(m) as fi, open(q, 'wb') as fo:
-                    shutil.copyfileobj(fi, fo)
-                dateien.append(rel)
-        if not dateien:
-            raise ValueError('In dieser Sicherung ist davon nichts enthalten')
-        if 'plan' in teile:
-            json.load(open(os.path.join(tmpdir, 'netzplan.json'), encoding='utf-8'))   # muss gültiges JSON sein
+        with open(pfad, 'rb') as roh, als_web():
+            tmpdir = tempfile.mkdtemp(prefix='.wiederherstellen-', dir=ORDNER)
+            with tarfile.open(fileobj=roh, mode='r:gz') as tar:
+                for m in tar.getmembers():
+                    if not m.isfile() or not m.name.startswith('netzplan/'):
+                        continue
+                    rel = os.path.normpath(m.name[len('netzplan/'):])
+                    if rel.startswith('..') or os.path.isabs(rel) or teil_von(rel) not in teile:
+                        continue
+                    q = os.path.join(tmpdir, rel)
+                    os.makedirs(os.path.dirname(q), exist_ok=True)
+                    with tar.extractfile(m) as fi, open(q, 'wb') as fo:
+                        shutil.copyfileobj(fi, fo)
+                    dateien.append(rel)
+            if not dateien:
+                raise ValueError('In dieser Sicherung ist davon nichts enthalten')
+            if 'plan' in teile:
+                json.load(open(os.path.join(tmpdir, 'netzplan.json'), encoding='utf-8'))   # muss gültiges JSON sein
         vorher = sichern(dict(cfg, geheim=True), 'vor Wiederherstellung')   # aktuellen Stand zuerst sichern
-        for rel in dateien:
-            ersetze(os.path.join(tmpdir, rel), os.path.join(ORDNER, rel))
+        with als_web():
+            for rel in dateien:
+                ersetze(os.path.join(tmpdir, rel), os.path.join(ORDNER, rel))
         return {'zeit': int(time.time()), 'ok': True, 'datei': datei, 'teile': teile, 'anzahl': len(dateien),
                 'sicherung_vorher': vorher['datei'], 'fehler': ''}
     finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+        if tmpdir:
+            with als_web():
+                shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def aufraeumen():
@@ -462,10 +461,7 @@ def main():
     st = lade(STATUS, {})
     anfrage = lade(ANFRAGE, None)
     if anfrage is not None:
-        try:
-            os.remove(ANFRAGE)
-        except Exception:
-            pass
+        g.weg('backup-anfrage.json')
     art = (anfrage or {}).get('art')
     jetzt = datetime.datetime.now()
     heute = jetzt.strftime('%Y-%m-%d')
@@ -511,9 +507,10 @@ def main():
         st['liste'] = liste(cfg, st)
     except Exception:
         st['liste'] = []
-    if st['umgebung'] != alt_umg or anfrage is not None or faellig or not os.path.exists(STATUS) or st.get('ziel') != lade(STATUS, {}).get('ziel') or st['liste'] != alt_liste:
+    if st['umgebung'] != alt_umg or anfrage is not None or faellig or not g.gibt_es('backup-status.json') or st.get('ziel') != lade(STATUS, {}).get('ziel') or st['liste'] != alt_liste:
         schreibe_status(st)
-    aufraeumen()
+    with als_web():
+        aufraeumen()
 
 
 if __name__ == '__main__':

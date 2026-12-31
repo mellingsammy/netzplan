@@ -148,7 +148,7 @@ function teilHTML(k){
       `<p class="sub" style="font-size:12.5px">Für einen kompletten Umzug mit Konten und Bildern nimm lieber „Sicherung herunterladen“ unter <a href="#" data-setsec="backup">Sicherung</a>.</p>`; }
   if(k==='install') return installHTML();
   if(k==='version') return sKopf('Version & Update','')+sKarte([
-      sZeile('Installiert','',`<b>Version ${esc(KONTO.version||'?')}</b>`,''),
+      sZeile('Installiert','',`<b>Version ${esc(KONTO.version||'?')}</b>`,''),rootTeilZeile(),
       sZeile('Neue Version',updSuche&&updSuche.ok&&updSuche.vergleich>0&&updSuche.neu.aenderungen.length?esc(updSuche.neu.aenderungen.slice(0,3).join(' · ')):'von github.com/mellingsammy/netzplan',
         !updSuche?'<span class="sub">noch nicht gesucht</span>':updSuche.laeuft?'<span class="sub">wird gesucht …</span>':!updSuche.ok?`<span class="warnt">${esc(updSuche.error)}</span>`:updSuche.vergleich>0?`${sTag(false,'Version '+esc(updSuche.neu.version)+' verfügbar')}`:sTag(true,'aktuell'),
         updSuche&&updSuche.ok&&updSuche.vergleich>0?sKnopf('data-updgh','Jetzt aktualisieren','primary'):sKnopf('data-updsuche','Nach Updates suchen','')),

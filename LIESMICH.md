@@ -85,7 +85,26 @@ Offene Fenster übernehmen den neuen Stand automatisch bzw. führen ihn beim Spe
 Einrichten (einmalig, beim Proxmox-Skript schon erledigt):
 `echo '*/10 * * * * root bash /var/www/html/tools/netzplan_scan.sh >/dev/null 2>&1' | sudo tee /etc/cron.d/netzplan`
 
-Test: `sudo bash /var/www/html/tools/netzplan_scan.sh --zeigen`
+Test: `sudo bash /usr/local/lib/netzplan/tools/netzplan_scan.sh --zeigen`
+
+### Zwei Teile: Oberfläche und root-Teil (seit 1.24)
+Der Scan braucht root-Rechte. Damit jemand, der in die Weboberfläche einbricht, keine Datei austauschen kann, die danach
+als root läuft, liegen die Server-Skripte als eigene Kopie außerhalb des Web-Ordners:
+
+| Ort | Inhalt | gehört |
+|---|---|---|
+| Netzplan-Ordner (z. B. `/var/www/html`) | Oberfläche und alle Daten | Webserver |
+| `/usr/local/lib/netzplan` (Verweis auf `…/netzplan-versionen/…`) | Kopie von `tools/`, nur diese läuft als root | root |
+| `/etc/netzplan/root-teil.json`, `/var/lib/netzplan` | Ordner und Benutzer des Netzplans; Sperren und Merker | root |
+
+- **Einrichtung** von selbst: durch das Proxmox-Skript bzw. beim ersten Scan (auch eine Cron-Zeile auf `tools/` im
+  Web-Ordner wird dabei umgestellt). Auf einer NAS bleibt alles wie bisher.
+- **Updates:** Die Oberfläche wird über den Browser aktualisiert, den root-Teil holt root danach selbst von GitHub
+  (`auto_update.py --root`), nie aus dem Web-Ordner. Klappt das nicht, steht es unter ⚙ System → Version.
+- **Ohne Internet** oder zum Reparieren, als root an der Konsole:
+  `python3 /var/www/html/tools/root_teil.py --einrichten /var/www/html` (übernimmt die Skripte einmalig aus dem Web-Ordner).
+- Datenquellen, Gerätenamen, Plan-Pflege und Mails laufen ohne root-Rechte; im Web-Ordner liest und schreibt root nur als
+  Webserver-Benutzer (`gemeinsam.py`, `als_web`). **Neue Skripte müssen das genauso machen.**
 
 „↻ Jetzt scannen“ (Seitenleiste, IP-Liste, ⚙ Scan & Geräte) startet sofort einen Lauf. Auf einem Server nur für den
 Netzplan lässt sich unter ⚙ Scan & Geräte → „Wie oft“ jede Minute, alle 2, 5 oder 10 Minuten einstellen.
@@ -176,7 +195,7 @@ Einstellungen, Zugangsdaten der Datenquellen, Backup, Admin. Der Server prüft b
   Netzplan noch einmal nach Passkey oder Code; das gilt dann 5 Minuten.
 - Vom Admin angelegte Konten (bzw. vom Admin gesetzte Passwörter) müssen beim ersten Anmelden ein eigenes Passwort
   festlegen – abschaltbar per Häkchen.
-- **Zugang verloren?** Per SSH im Netzplan-Ordner `sudo python3 tools/notfall_zugang.py NAME` ausführen und mit dem
+- **Zugang verloren?** Als root auf dem Server `python3 /usr/local/lib/netzplan/tools/notfall_zugang.py NAME` ausführen und mit dem
   Code unter `anmelden.php?notfall` ein neues Passwort setzen (die Seite gibt es nur, solange ein Code gültig ist; ein
   Link dorthin wird nirgends angezeigt). Andere Admins können ein Konto auch unter Konten zurücksetzen. `--entsperren` hebt Sperren auf.
 - **Meldung „Die Kontendatei ist beschädigt“?** Dann sperrt der Netzplan die Anmeldung, statt ein neues erstes Konto

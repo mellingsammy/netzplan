@@ -15,4 +15,6 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung, zunächst do.de; `tools/https.py`) | ✓ erledigt (1.22.0) – weitere DNS-Anbieter bei Bedarf |
 | 9 | SQLite für das, was wächst: Plan-Protokoll, Anmeldungen, Online-Verlauf, gesehene Geräte (`daten/netzplan.db`, `_db.php`, `tools/datenbank.py`) – Plan, Konten, Einstellungen bleiben Dateien | ✓ erledigt (1.23.0) |
 | 10 | Aufräumen: Synology-Sonderfälle, Einstellungsdatei aufgeteilt (js/81–85), alte Bash-Scan-Fassung entfernt | ✓ erledigt (1.23.1) |
+| 11 | Schutz vor Planverlust bei Ladefehlern, beschädigte Kontendatei, Passwort-Ziele | ✓ erledigt (1.23.4) |
+| 12 | root-Rechte trennen: eigene Kopie der Server-Skripte, im Web-Ordner nur als Webserver-Benutzer (`tools/gemeinsam.py`, `tools/root_teil.py`) | ✓ erledigt (1.24.0) |
 | 4 | Anbindung an Home Assistant über MQTT (Mosquitto, Geräte per MQTT-Discovery) – nur Geräte mit Häkchen „In Home Assistant zeigen“ (Standard aus), keine unbekannten Geräte, kein Sammel-Sensor | als Nächstes (nach der HTTPS-Einrichtung) |
