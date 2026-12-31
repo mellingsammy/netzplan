@@ -1,7 +1,7 @@
 {
- "version": "1.31.0",
+ "version": "1.31.1",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Weg (Traceroute): Die Stationen erscheinen nacheinander, sobald sie antworten – wie bei tracert unter Windows; nach 6 stummen Stationen hintereinander hört er auf"
+  "Weg (Traceroute): sucht wie tracert bis Station 30 weiter, statt nach 6 stummen Stationen aufzuhören – Google und andere haben mehr stumme Stationen vor dem Ziel"
  ]
 }
