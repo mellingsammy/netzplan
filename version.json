@@ -1,7 +1,7 @@
 {
- "version": "1.30.2",
+ "version": "1.30.3",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Werkzeuge → Weg (Traceroute): misst jetzt wie tracert unter Windows die Zeit bis zur Antwort jedes Routers – auch Router, die keinen direkten Ping beantworten, bekommen eine Zeit. Das Programm traceroute installiert der nächste Scan auf einem eigenen Server von selbst nach."
+  "Weg (Traceroute): sendet wie tracert unter Windows Ping-Pakete (ICMP) – so antworten auch Ziele, die UDP-Pakete schweigend verwerfen (z. B. GitHub); Zeit je Station aus 3 Versuchen"
  ]
 }
