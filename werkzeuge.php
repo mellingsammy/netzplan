@@ -245,25 +245,49 @@ case 'weg':   // Traceroute. Mit dem Programm traceroute misst die Zeit bis zur 
         // Zuerst mit Ping-Paketen (ICMP, wie tracert unter Windows) – viele Ziele beantworten nur die. Das geht ohne
         // root-Rechte über Ping-Sockets; ist das gesperrt, mit UDP (dann bleibt manches Ziel stumm). 3 Versuche je Station,
         // nacheinander wie unter Windows (-N 1): viele Router beantworten nur wenige Anfragen pro Sekunde und schwiegen sonst.
-        $o = starten([[$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]], 40)[0]; $verfahren = 'icmp';
-        if (!preg_match('/^\s*1\s+\S/m', $o) || preg_match('/not permitted|permission denied|socket:|you do not have/i', $o)) {
-            $o = starten([[$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]], 40)[0]; $verfahren = 'udp';
-        }
-        foreach (preg_split('/\R/', $o) as $z0) {
-            if (!preg_match('/^\s*(\d+)\s+(.*)$/', $z0, $m)) continue;
+        // Mit ?strom=1 kommt jede Station sofort als eigene Zeile (JSON je Zeile), wie bei tracert unter Windows.
+        $strom = !empty($_GET['strom']);
+        $zeile = function (string $z0) use ($ip): ?array {
+            if (!preg_match('/^\s*(\d+)\s+(.*)$/', $z0, $m)) return null;
             $hip = preg_match('/([0-9a-fA-F.:]{3,})\s+[\d.]+\s*ms/', $m[2], $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : (preg_match('/^([0-9a-fA-F.:]{3,})\b/', trim($m[2]), $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : '');
             preg_match_all('/([\d.]+)\s*ms/', $m[2], $zeiten);
-            $ms = $zeiten[1] ? min(array_map('floatval', $zeiten[1])) : null;
-            $l[] = ['nr' => (int)$m[1], 'ip' => $hip, 'ms' => $ms];
-            if ($hip === $ip) { $da = true; break; }
+            return ['nr' => (int)$m[1], 'ip' => $hip, 'ms' => $zeiten[1] ? min(array_map('floatval', $zeiten[1])) : null];
+        };
+        $senden = function (array $d) { echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), "\n"; @flush(); };
+        /* traceroute starten und Zeile für Zeile lesen; hört auf am Ziel oder nach 6 stummen Stationen hintereinander */
+        $lauf = function (array $b) use ($zeile, $ip, $ptr, $strom, $senden): array {
+            if (!function_exists('proc_open')) return [[], false, ''];
+            $h = @proc_open($b, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $r, '/', ['LC_ALL' => 'C', 'PATH' => '/usr/bin:/bin:/usr/sbin:/sbin']);
+            if (!is_resource($h)) return [[], false, ''];
+            stream_set_timeout($r[1], 10);
+            $l = []; $da = false; $roh = ''; $stumm = 0; $ende = microtime(true) + 90;
+            while (!feof($r[1]) && microtime(true) < $ende && !connection_aborted()) {
+                $z0 = fgets($r[1]); if ($z0 === false) { if (stream_get_meta_data($r[1])['timed_out']) break; continue; }
+                if (strlen($roh) < 4000) $roh .= $z0;
+                $s = $zeile($z0); if (!$s) continue;
+                if ($s['ip'] !== '') { $s['name'] = $ptr([$s['ip']])[$s['ip']] ?? ''; $stumm = 0; } else { $s['name'] = ''; $stumm++; }
+                $l[] = $s; if ($strom) $senden(['schritt' => $s]);
+                if ($s['ip'] === $ip) { $da = true; break; }
+                if ($stumm >= 6) break;
+            }
+            fclose($r[1]); @proc_terminate($h, 9); proc_close($h);
+            return [$l, $da, $roh];
+        };
+        if ($strom) {
+            header('Content-Type: application/x-ndjson; charset=utf-8'); header('X-Accel-Buffering: no'); header('Cache-Control: no-store');
+            if (function_exists('apache_setenv')) @apache_setenv('no-gzip', '1');
+            @ini_set('zlib.output_compression', '0'); while (ob_get_level() > 0) ob_end_clean();
+            $senden(['start' => ['ziel' => $z, 'ip' => $ip]]);
         }
-        if ($l) {
-            if (!$da) while ($l && end($l)['ip'] === '') array_pop($l);
-            $ips = array_values(array_unique(array_filter(array_column($l, 'ip')))); $n = $ptr($ips);
-            foreach ($l as &$h) $h['name'] = $n[$h['ip']] ?? ''; unset($h);
-            aus(['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'schritte' => $l, 'art' => 'traceroute', 'verfahren' => $verfahren]);
+        [$l, $da, $roh] = $lauf([$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]); $verfahren = 'icmp';
+        if (!$l && preg_match('/not permitted|permission denied|socket:|you do not have/i', $roh)) {
+            [$l, $da] = $lauf([$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]); $verfahren = 'udp';
         }
+        if (!$da) while ($l && end($l)['ip'] === '') array_pop($l);
+        if ($strom) { $senden(['ende' => ['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'verfahren' => $verfahren, 'anzahl' => count($l)], 'ok' => true]); exit; }
+        if ($l) aus(['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'schritte' => $l, 'art' => 'traceroute', 'verfahren' => $verfahren]);
     }
+    if (!empty($_GET['strom'])) { header('X-NP-Strom: nein'); }   // ohne traceroute: alles auf einmal (unten)
     // ohne traceroute: mit ping – Pakete mit wachsender Reichweite; die Zeit kommt dann von einem direkten Ping an den Router
     $pg = ping_programm(); $fp = '';
     if (ping_gesperrt(starten([[$pg, '-n', '-c', '1', '-W', '1', '--', $ip]], 2)[0]) && ($fp = programm('fping')) === '') fehler(NP_PING_RECHTE, 500);

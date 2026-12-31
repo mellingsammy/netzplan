@@ -72,15 +72,37 @@ async function wzStart(was){
   liste.prepend(k); while(liste.children.length>12) liste.lastElementChild.remove();
   if(was==='dauer') return wzDauerLauf(wzHost(roh),k);
   wzSperre(true);
-  try{ inh.innerHTML=await wzLAUF[was](roh); }catch(e){ inh.innerHTML=wzFehler(e.message); }
+  try{ if(was==='weg') await wzWegStrom(roh,inh); else inh.innerHTML=await wzLAUF[was](roh); }catch(e){ inh.innerHTML=wzFehler(e.message); }
   wzSperre(false); }
+/* Weg (Traceroute): Stationen erscheinen nacheinander, sobald sie antworten – wie tracert unter Windows.
+   Der Server schickt je Station eine Zeile (JSON); ohne das Programm traceroute kommt alles auf einmal. */
+function wzWegHTML(L,ende){
+  return `<ol class="wzweg">${L.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${wzUm(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub"${s.ip&&s.ms==null?' title="Der Router meldet sich auf dem Weg, beantwortet aber keinen direkten Ping – bei Anbieter-Routern üblich."':''}>${s.ip?(s.ms==null?'kein Ping':wzMs(s.ms)):''}</span></li>`).join('')}</ol>`
+    +(!ende?`<p class="sub wzw"><span class="dreh"></span>Station ${L.length+1} …</p>`
+      :(ende.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(ende.ip)}).</p>`)+(ende.verfahren==='udp'?`<p class="sub">Mit UDP-Paketen gemessen – manche Ziele antworten darauf nicht. Ping-Pakete (wie unter Windows) erlaubt der nächste Scan.</p>`:''));
+}
+async function wzWegStrom(z,inh){
+  let r; try{ r=await fetch('werkzeuge.php?was=weg&strom=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ziel:wzHost(z)})}); }catch{ throw new Error('Server nicht erreichbar.'); }
+  if(!(r.headers.get('Content-Type')||'').includes('ndjson')||!r.body){
+    const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) throw new Error(j.error||`Unerwartete Antwort vom Server (${r.status})`); inh.innerHTML=wzWegHTML(j.schritte,j); return; }
+  const L=[]; let ende=null, rest=''; inh.innerHTML=wzWegHTML(L,null);
+  const rd=r.body.getReader(), dec=new TextDecoder();
+  for(;;){ const {value,done}=await rd.read(); if(done) break; rest+=dec.decode(value,{stream:true});
+    let i; while((i=rest.indexOf('\n'))>=0){ const zl=rest.slice(0,i); rest=rest.slice(i+1); if(!zl.trim()) continue;
+      let o; try{ o=JSON.parse(zl); }catch{ continue; }
+      if(o.error) throw new Error(o.error);
+      if(o.schritt){ L.push(o.schritt); inh.innerHTML=wzWegHTML(L,null); }
+      if(o.ende) ende=o.ende; } }
+  if(!ende) throw new Error('Die Verbindung zum Server ist abgebrochen.');
+  while(!ende.erreicht&&L.length&&!L[L.length-1].ip) L.pop();
+  inh.innerHTML=wzWegHTML(L,ende);
+}
 async function wzFuellen(sel,fn){ const el=wzRoot.querySelector(sel); el.innerHTML=wzWart; wzSperre(true); try{ await fn(el); }catch(e){ el.innerHTML=wzFehler(e.message); } wzSperre(false); }
 const wzMittel=z=>z.reduce((a,b)=>a+b,0)/z.length;
 const wzLAUF={
   async ping(z){ const j=await wz('ping',{ziel:wzHost(z)}), n=j.zeiten.length;
     return `<div class="rows">${wzZeile('Ergebnis',n?wzPunkt(n<j.gesendet?'gelb':'gruen',n<j.gesendet?'antwortet, aber mit Verlust':'erreichbar'):wzPunkt('rot',esc(j.grund)))}${wzZeile('IP',esc(j.ip)+copyBtn(j.ip,'IP'),1)}${n?wzZeile('Antwortzeit',`${wzMs(wzMittel(j.zeiten))} <span class="sub">(${wzMs(Math.min(...j.zeiten))} bis ${wzMs(Math.max(...j.zeiten))})</span>`):''}${wzZeile('Pakete',`${n} von ${j.gesendet} beantwortet`)}</div>${n?'':'<p class="sub">Manche Geräte beantworten keinen Ping, obwohl sie laufen. „Ports“ zeigt es dann oft trotzdem.</p>'}`; },
-  async weg(z){ const j=await wz('weg',{ziel:wzHost(z)});
-    return `<ol class="wzweg">${j.schritte.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${wzUm(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub"${s.ip&&s.ms==null?' title="Der Router meldet sich auf dem Weg, beantwortet aber keinen direkten Ping – bei Anbieter-Routern üblich."':''}>${s.ip?(s.ms==null?'kein Ping':wzMs(s.ms)):''}</span></li>`).join('')}</ol>${j.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(j.ip)}).</p>`}${j.verfahren==='udp'?`<p class="sub">Mit UDP-Paketen gemessen – manche Ziele antworten darauf nicht. Ping-Pakete (wie unter Windows) erlaubt der nächste Scan.</p>`:''}`; },
+  async weg(z){ const j=await wz('weg',{ziel:wzHost(z)}); return wzWegHTML(j.schritte,j); },
   async dns(z){ let s=wzRoot.querySelector('#wzDns').value; if(s==='x') s=wzRoot.querySelector('#wzDnsX').value.trim();
     const j=await wz('dns',{name:wzHost(z),art:wzRoot.querySelector('#wzArt').value,server:s});
     return `<div class="rows">${j.antworten.map(a=>wzZeile(esc(a.art),`${wzUm(a.wert)}${copyBtn(a.wert,'Eintrag')} <span class="sub">TTL ${wzZahl(a.ttl)} s</span>`,1)).join('')||wzZeile('Ergebnis',j.rueckwaerts?wzPunkt('','kein Name eingetragen'):wzPunkt('rot',esc(j.hinweis)))}</div>${j.rueckwaerts&&!j.antworten.length?'<p class="sub">Der DNS-Server kennt zu dieser IP keinen Namen. Das ist kein Fehler: Im Heimnetz sind oft nur wenige Geräte eingetragen.</p>':''}<p class="sub">Antwort von ${esc(j.server)} in ${+j.dauer} ms</p>`; },

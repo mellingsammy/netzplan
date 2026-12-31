@@ -1,7 +1,7 @@
 {
- "version": "1.30.5",
+ "version": "1.31.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Weg (Traceroute): fragt die Stationen nacheinander statt viele auf einmal – Router, die nur wenige Antworten pro Sekunde geben, fehlen dadurch nicht mehr zufällig"
+  "Weg (Traceroute): Die Stationen erscheinen nacheinander, sobald sie antworten – wie bei tracert unter Windows; nach 6 stummen Stationen hintereinander hört er auf"
  ]
 }
