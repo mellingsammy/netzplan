@@ -133,6 +133,8 @@ def server(B, ok):
     s, t = anfrage('konten.php?aktion=mail_speichern', {'host': 'mail.example.org'}, adm)
     os.rmdir(mail)
     ok(s == 500 and 'Nicht gespeichert' in t, f'Schreibfehler wird gemeldet (HTTP {s})')
+    s, t = anfrage('konten.php?aktion=mail_speichern', {'bei_stoerung': False}, adm)
+    ok(s == 200 and lies(mail)['bei_stoerung'] is False, f'Hinweis bei Störungen abschaltbar (HTTP {s})')
     ein_datei, weg = O + '/daten/einrichtung.php', O + '/daten/einrichtung.weg'
     os.rename(ein_datei, weg)
     os.mkdir(ein_datei)

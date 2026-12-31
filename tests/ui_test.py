@@ -107,6 +107,17 @@ async def main():
         await pg.wait_for_timeout(300)
         n = await pg.evaluate("document.querySelectorAll('.vlbox rect').length")
         ok(28 <= n <= 31, f'Online-Verlauf über 30 Tage ({n} Tage)')
+        # Hinweis bei Störungen: standardmäßig an
+        await pg.evaluate("(()=>{view='settings'; setSec='mail'; setTeilWahl.mail='mail'; renderAll();})()")
+        await pg.wait_for_selector('[data-mx="hinweise"]')
+        zeile = "[...document.querySelectorAll('.row')].find(e=>e.innerText.startsWith('Störungen'))?.innerText.trim().split(/\\s+/).pop()"
+        ok(await pg.evaluate(zeile) == 'an', 'Hinweis bei Störungen ist standardmäßig an')
+        await pg.click('[data-mx="hinweise"]')
+        await pg.wait_for_selector('dialog[open] input[name="bei_stoerung"]')
+        if os.environ.get('NP_BILDER'):
+            await pg.screenshot(path=os.environ['NP_BILDER'] + '/hinweise.png')
+        ok(await pg.is_checked('dialog[open] input[name="bei_stoerung"]'), 'Kästchen für Störungen im Fenster')
+        await pg.keyboard.press('Escape')
         # Speichern und neu laden
         await pg.evaluate("(async()=>{data.meta.title='Testnetz gespeichert'; logEntry('Titel geändert (Test)'); setDirty(true); await save();})()")
         await pg.wait_for_timeout(800)

@@ -100,7 +100,7 @@ case 'mail_speichern':
     if (isset($in['oauth_client_id'])) { $id = trim((string)$in['oauth_client_id']); if ($id !== $c['oauth_client_id']) { $c['oauth_client_id'] = mb_substr($id, 0, 200); $c['oauth_refresh_token'] = ''; $c['oauth_email'] = ''; } }
     if (isset($in['oauth_client_secret']) && trim((string)$in['oauth_client_secret']) !== '') $c['oauth_client_secret'] = mb_substr(trim((string)$in['oauth_client_secret']), 0, 200);
     if (!empty($in['google_trennen'])) { $c['oauth_refresh_token'] = ''; $c['oauth_email'] = ''; }
-    foreach (['aktiv', 'bei_neues_geraet', 'bei_sperre', 'bei_netz_neu', 'bei_offline'] as $f) if (isset($in[$f])) $c[$f] = !empty($in[$f]);
+    foreach (['aktiv', 'bei_neues_geraet', 'bei_sperre', 'bei_netz_neu', 'bei_offline', 'bei_stoerung'] as $f) if (isset($in[$f])) $c[$f] = !empty($in[$f]);
     if (isset($in['offline_minuten'])) $c['offline_minuten'] = max(1, min(1440, (int)$in['offline_minuten']));
     if (isset($in['passwort']) && (string)$in['passwort'] !== '') $c['passwort'] = str_replace(' ', '', (string)$in['passwort']);   // Google zeigt App-Passwörter mit Leerzeichen
     if (!empty($in['passwort_loeschen'])) $c['passwort'] = '';

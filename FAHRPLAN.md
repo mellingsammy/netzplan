@@ -17,4 +17,5 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 10 | Aufräumen: Synology-Sonderfälle, Einstellungsdatei aufgeteilt (js/81–85), alte Bash-Scan-Fassung entfernt | ✓ erledigt (1.23.1) |
 | 11 | Schutz vor Planverlust bei Ladefehlern, beschädigte Kontendatei, Passwort-Ziele | ✓ erledigt (1.23.4) |
 | 12 | root-Rechte trennen: eigene Kopie der Server-Skripte, im Web-Ordner nur als Webserver-Benutzer (`tools/gemeinsam.py`, `tools/root_teil.py`) | ✓ erledigt (1.24.0) |
+| 13 | Mail bei Störungen: Sicherung, Kopie, Update, Zertifikat (`tools/stoerung.py`) | ✓ erledigt (1.25.0) |
 | 4 | Anbindung an Home Assistant über MQTT (Mosquitto, Geräte per MQTT-Discovery) – nur Geräte mit Häkchen „In Home Assistant zeigen“ (Standard aus), keine unbekannten Geräte, kein Sammel-Sensor | als Nächstes (nach der HTTPS-Einrichtung) |

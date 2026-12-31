@@ -20,7 +20,7 @@ function np_mail_standard(): array {
     return ['aktiv' => false, 'methode' => 'passwort', 'host' => 'smtp.gmail.com', 'port' => 587, 'sicherheit' => 'starttls', 'benutzer' => '', 'passwort' => '',
         'oauth_client_id' => '', 'oauth_client_secret' => '', 'oauth_refresh_token' => '', 'oauth_email' => '',
         'absender_name' => '', 'absender' => '', 'admin_email' => '', 'bei_neues_geraet' => true, 'bei_sperre' => true,
-        'bei_netz_neu' => false, 'bei_offline' => true, 'offline_minuten' => 10];
+        'bei_netz_neu' => false, 'bei_offline' => true, 'offline_minuten' => 10, 'bei_stoerung' => true];
 }
 function np_mail_config(): array { $c = np_lesen('mail', []); return array_merge(np_mail_standard(), is_array($c) ? $c : []); }
 /** für den Browser: alles außer dem Passwort */
@@ -123,6 +123,12 @@ function np_mail_vorlagen_standard(): array {
         'geraet_online' => ['name' => 'Gerät wieder online', 'werte' => ['geraet', 'ip', 'dauer', 'zeitpunkt'],
             'betreff' => '🟢 {{geraet}} ist wieder da – {{netzplan}}', 'titel' => '{{geraet}} ist wieder online',
             'intro' => 'Das Gerät war {{dauer}} nicht erreichbar und antwortet jetzt wieder.', 'outro' => ''],
+        'stoerung' => ['name' => 'Störung', 'werte' => ['bereich', 'fehler', 'beginn', 'zuletzt', 'ablauf'],
+            'betreff' => '⚠️ Störung: {{bereich}} – {{netzplan}}', 'titel' => 'Störung: {{bereich}}',
+            'intro' => 'Seit {{beginn}} klappt das nicht mehr. Der Netzplan versucht es von selbst weiter und meldet sich, wenn es wieder klappt.', 'outro' => ''],
+        'stoerung_ende' => ['name' => 'Störung behoben', 'werte' => ['bereich', 'stoerdauer', 'zeitpunkt'],
+            'betreff' => '✅ Behoben: {{bereich}} – {{netzplan}}', 'titel' => 'Behoben: {{bereich}}',
+            'intro' => 'Es klappt wieder, du musst nichts tun.', 'outro' => ''],
         'test' => ['name' => 'Test-Mail', 'werte' => ['konto', 'geraet', 'ip', 'zeitpunkt'],
             'betreff' => '✅ Test – {{netzplan}}', 'titel' => 'Test-Mail', 'intro' => 'Der Mailversand des Netzplans funktioniert.', 'outro' => ''],
     ];
@@ -131,7 +137,8 @@ function np_mail_vorlagen_standard(): array {
 function np_mail_platzhalter(): array {
     return ['netzplan' => 'Name des Netzplans', 'konto' => 'Konto', 'methode' => 'Anmeldung mit', 'geraet' => 'Gerät', 'ip' => 'IP-Adresse',
         'zeitpunkt' => 'Zeitpunkt', 'versuche' => 'Fehlversuche', 'minuten' => 'Minuten gesperrt',
-        'anzahl' => 'Anzahl', 'geraete' => 'Geräte', 'seit' => 'Offline seit', 'dauer' => 'Nicht erreichbar'];
+        'anzahl' => 'Anzahl', 'geraete' => 'Geräte', 'seit' => 'Offline seit', 'dauer' => 'Nicht erreichbar',
+        'bereich' => 'Bereich', 'fehler' => 'Fehler', 'beginn' => 'Gestört seit', 'stoerdauer' => 'Dauer der Störung', 'zuletzt' => 'Zuletzt geklappt', 'ablauf' => 'Zertifikat gültig bis'];
 }
 function np_mail_vorlagen(): array {
     $eig = np_lesen('mailvorlagen', []); $v = np_mail_vorlagen_standard();
@@ -154,6 +161,8 @@ function np_mail_bauen(string $art, array $w, ?array $vorlage = null): array {
 }
 function np_mail_beispiel(string $art): array {
     if (in_array($art, ['geraet_offline', 'geraet_online'], true)) return ['geraet' => 'NAS', 'ip' => '192.168.1.10', 'seit' => np_mail_zeit(), 'dauer' => '25 Minuten', 'zeitpunkt' => np_mail_zeit()];
+    if ($art === 'stoerung') return ['bereich' => 'Sicherung', 'fehler' => 'In „/mnt/nas/netzplan“ kann nicht gespeichert werden: keine Schreibrechte.', 'beginn' => np_mail_zeit(), 'zuletzt' => np_mail_zeit()];
+    if ($art === 'stoerung_ende') return ['bereich' => 'Sicherung', 'stoerdauer' => '5 Std. 20 Min.', 'zeitpunkt' => np_mail_zeit()];
     if ($art === 'netz_neu') return ['anzahl' => '1', 'geraete' => "Galaxy-S25 – 192.168.1.57 (a4:c3:f0:12:34:56)", 'zeitpunkt' => np_mail_zeit()];
     return ['konto' => 'max', 'methode' => 'Passkey', 'geraet' => 'Edge auf Windows', 'ip' => '192.168.1.23', 'zeitpunkt' => np_mail_zeit(), 'versuche' => $art === 'sperre_ip' ? (string)NP_SPERRE_IP : (string)NP_SPERRE_KONTO];
 }
@@ -199,12 +208,13 @@ function np_mail_link_aus_anfrage(): string {
 }
 
 /** Hinweis verschicken; Ergebnis landet im Anmeldeprotokoll (damit ein Fehler nicht unbemerkt bleibt) */
-function np_hinweis(string $schalter, string $art, array $konto_mails, array $werte): void {
+function np_hinweis(string $schalter, string $art, array $konto_mails, array $werte): bool {
     $c = np_mail_config();
-    if (empty($c['aktiv']) || empty($c[$schalter])) return;
+    if (empty($c['aktiv']) || empty($c[$schalter])) return false;
     [$betreff, $html] = np_mail_bauen($art, $werte);
     [$ok, $f] = np_mail_senden(array_merge([(string)$c['admin_email']], $konto_mails), $betreff, $html, $c);
     if (!$ok) np_protokoll('', 'Hinweis-Mail nicht verschickt: ' . $f, false);
+    return $ok;
 }
 
 /**

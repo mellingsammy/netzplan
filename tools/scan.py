@@ -12,7 +12,7 @@ Läuft als root, normalerweise per Cron über tools/netzplan_scan.sh (das nur no
 Ablauf: Netze aus netzplan.json → Ping (fping, sonst ping) und arp-scan (wenn installiert) → MAC-Adressen aus der
 ARP-Tabelle → Datenquellen (quellen_abfrage.py) → Namen (Datenquelle, mDNS, NetBIOS, DNS) → Hersteller → gesehene
 Geräte und Online-Verlauf (daten/netzplan.db, siehe datenbank.py) → scan.json.
-Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, HTTPS, Konsole.
+Danach: Plan pflegen, Sicherung, automatische Updates, Server-Befehl, HTTPS, Konsole, Störungen melden (stoerung.py).
 
 Als root läuft nur die Kopie unter /usr/local/lib/netzplan (root_teil.py). Aus dem Web-Ordner als root gestartet, richtet
 sich diese Kopie ein und übernimmt. Im Web-Ordner wird nur als Webserver-Benutzer gelesen und geschrieben (gemeinsam.py).
@@ -37,6 +37,7 @@ import datenbank   # noqa: E402  daten/netzplan.db
 import gemeinsam as g   # noqa: E402
 import root_teil   # noqa: E402
 import auto_update   # noqa: E402
+import stoerung   # noqa: E402
 from gemeinsam import als_web, web_kw, schreibe_atomar, lies_daten, schreibe_daten, gibt_es, weg   # noqa: E402
 
 TOOLS, ZIEL, ZUSTAND = g.TOOLS, g.ORDNER, g.ZUSTAND
@@ -465,15 +466,16 @@ def verlauf_und_meldungen(aktuell, jetzt, neu_im_netz, db):
 
 def mails_verschicken(ereignisse):
     """Mails verschickt der PHP-Teil (dort liegen Mailserver, Google-Anmeldung und Vorlagen): tools/meldung.php im
-    Web-Ordner, ausgeführt als Webserver-Benutzer"""
+    Web-Ordner, ausgeführt als Webserver-Benutzer. Liefert die Schlüssel der verschickten Störungen."""
     php = werkzeug('php')
     if not php:
-        return
+        return []
     try:
-        subprocess.run([php, os.path.join(ZIEL, 'tools', 'meldung.php'), json.dumps(ereignisse, ensure_ascii=False)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, **web_kw())
-    except Exception:
-        pass
+        aus = lauf([php, os.path.join(ZIEL, 'tools', 'meldung.php'), json.dumps(ereignisse, ensure_ascii=False)], 120, **web_kw())
+        raus = json.loads(aus.strip().splitlines()[-1])
+        return [str(x) for x in raus] if isinstance(raus, list) else []
+    except (ValueError, IndexError):
+        return []
 
 
 # ---------------------------------------------------------------- Scan-Abstand (Cron) auf einem eigenen Server
@@ -631,6 +633,10 @@ def danach():
     if EIGEN:
         py('https.py', timeout=1000)
         py('konsole_info.py', '--schreiben', timeout=60)
+    try:   # hat davon etwas nicht geklappt?
+        stoerung.pruefen(mails_verschicken, auto_update.abgleich_stand().get('fehler', '') if g.ROOT_TEIL else '')
+    except Exception as e:
+        print(f'Störungen prüfen: {e}', file=sys.stderr)
 
 
 def bereitschaft(start, abst):

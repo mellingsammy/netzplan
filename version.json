@@ -1,10 +1,8 @@
 {
- "version": "1.24.0",
+ "version": "1.25.0",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Sicherheit: Die Server-Skripte, die als root laufen, liegen jetzt als eigene Kopie außerhalb des Web-Ordners (/usr/local/lib/netzplan). Der erste Scan nach dem Update stellt das von selbst um",
-  "Sicherheit: Datenquellen, Gerätenamen und Plan-Pflege laufen ohne root-Rechte; im Web-Ordner schreibt root nur noch als Webserver-Benutzer",
-  "Updates: Der Server holt seine Skripte nach einem Update selbst von GitHub. Klappt das nicht, steht es unter System → Version",
-  "Wiederherstellen: Programmdateien aus einer Sicherung betreffen nur noch die Oberfläche"
+  "Neu: Mail bei Störungen – wenn die tägliche Sicherung, ihre zusätzliche Kopie, ein automatisches Update oder das HTTPS-Zertifikat dauerhaft nicht klappt, und noch einmal, wenn es wieder geht (Benachrichtigungen → Hinweise)",
+  "Die Texte dieser Mails lassen sich wie die anderen anpassen"
  ]
 }

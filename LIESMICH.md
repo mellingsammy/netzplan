@@ -136,7 +136,9 @@ Online-Verlauf: Der Scan merkt sich für jedes Gerät die Wechsel online/offline
 (`daten/verlauf.php`). Das Gerätefenster zeigt die letzten 7 Tage als Raster (eine Zeile je Tag, ein Kästchen je
 Stunde). Offline zählt erst nach zwei verpassten Läufen. Meldungen per Mail (⚙ Benachrichtigungen → Hinweise):
 neues unbekanntes Gerät im Netz (standardmäßig aus) und – für Geräte mit „Mail, wenn offline“ (Gerätefenster,
-Bearbeiten-Modus) – ausgefallen bzw. wieder da. Verschickt werden sie über `tools/meldung.php` (Kommandozeile).
+Bearbeiten-Modus) – ausgefallen bzw. wieder da. Dazu Störungen im Hintergrund (`tools/stoerung.py`): Sicherung, Kopie
+der Sicherung, automatisches Update, Server-Skripte, HTTPS-Zertifikat – erst wenn es eine Weile anhält, mit Erinnerung
+alle 7 Tage und einer Mail, wenn es wieder klappt. Verschickt werden sie über `tools/meldung.php` (Kommandozeile).
 
 ## In einem anderen Netz einsetzen
 Der Ordner lässt sich 1:1 auf einen anderen Webserver mit PHP kopieren (ohne `netzplan.json`,
