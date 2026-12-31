@@ -3,6 +3,14 @@
    über die DNS-Prüfung von Let's Encrypt – der Netzplan muss dafür nicht aus dem Internet erreichbar sein.
    Der Zugangsschlüssel des DNS-Anbieters geht nur zum Server, nie zurück: hier steht nur „gespeichert“. */
 let httpsInfo=null, httpsLaedt=false, httpsT=null;
+/* DNS-Anbieter mit einem einzelnen Zugangsschlüssel – gleiche Liste in tools/https.py und aktion.php */
+const HTTPS_ANBIETER={dode:['do.de (Domain-Offensive)','Domains → Einstellungen → Let\'s Encrypt API-Token (kann nur Prüfeinträge anlegen)'],
+  cloudflare:['Cloudflare','Mein Profil → API-Token → Token mit dem Recht „Zone · DNS · Bearbeiten“ für die Domain'],
+  hetzner:['Hetzner DNS','DNS Console → API Tokens'],
+  ionos:['IONOS','developer.hosting.ionos.de → API-Schlüssel; eintragen als „Präfix.Geheimnis“'],
+  desec:['deSEC','Token-Verwaltung → neuer Token'],
+  duckdns:['DuckDNS','der Token oben auf duckdns.org (Name endet auf .duckdns.org)']};
+const httpsAnbieter=k=>HTTPS_ANBIETER[k]||HTTPS_ANBIETER.dode;
 async function ladeHttps(){ if(httpsLaedt) return; httpsLaedt=true;
   try{ const r=await fetch('aktion.php?https'); const j=await r.json(); if(j.ok) httpsInfo=j; }catch{}
   httpsLaedt=false; if(setZeigt('https')) renderPage(); httpsVerfolgen(); }
@@ -21,8 +29,8 @@ function httpsHTML(){
   const meld=!c.an?'':laeuft?`<div class="infobox">⏳ Das Zertifikat wird geholt – das dauert meist ein bis zwei Minuten. Diese Seite meldet sich, wenn es fertig ist.</div>`
     :s.fehler?`<div class="${s.ok?'warnbox':'errbox'}">${esc(s.fehler)}</div>`:'';
   const hilfe=sHilfe(`<ol style="margin:0;padding-left:20px;line-height:1.6">
-    <li>Beim DNS-Anbieter einen Zugangsschlüssel für Let's Encrypt holen – bei do.de: <i>Domains → Einstellungen → Let's Encrypt API-Token</i>. Dieser Schlüssel kann nur Prüfeinträge anlegen, sonst nichts an der Domain ändern.</li>
-    <li>Hier „Einrichten …“: Name (z. B. netzplan.example.org), E-Mail und Schlüssel eintragen. Der Netzplan holt das Zertifikat und erneuert es danach von selbst.</li>
+    <li>Beim Anbieter, bei dem die Domain liegt, einen Zugangsschlüssel (API-Token) holen – wo, steht beim Einrichten unter dem Feld. Unterstützt: ${Object.values(HTTPS_ANBIETER).map(a=>a[0]).join(', ')}.</li>
+    <li>Hier „Einrichten …“: Anbieter wählen, Name (z. B. netzplan.example.org), E-Mail und Schlüssel eintragen. Der Netzplan holt das Zertifikat und erneuert es danach von selbst.</li>
     <li>Wenn „aktiv“ steht: im eigenen Router bzw. in der Firewall den Namen auf die IP-Adresse dieses Servers zeigen lassen (DNS-Eintrag). Ein Reverse Proxy davor wird dann nicht mehr gebraucht.</li>
     <li>Danach „http → https umleiten“ einschalten. Über die IP-Adresse bleibt der Netzplan weiter per http erreichbar – falls einmal etwas klemmt.</li></ol>
     <p class="sub" style="margin:8px 0 0">Der Netzplan muss dafür nicht aus dem Internet erreichbar sein: Let's Encrypt prüft über einen kurzen DNS-Eintrag, nicht über eine Verbindung zum Server.</p>`);
@@ -31,7 +39,7 @@ function httpsHTML(){
     sZeile('Status',s.ok&&s.ablauf?`Zertifikat gültig bis ${esc(httpsDatum(s.ablauf))} (noch ${rest} Tage) – wird von selbst erneuert`:'',tag,''),
     sZeile('Name','so wird der Netzplan aufgerufen',`<span class="mono">${esc(c.domain)}</span>`,sKnopf('data-httpsx="einrichten"')),
     sZeile('E-Mail','für Let\'s Encrypt',esc(c.email),''),
-    sZeile('DNS-Anbieter','',i.token?'do.de · Schlüssel gespeichert':'do.de · <span class="warnt">Schlüssel fehlt</span>',''),
+    sZeile('DNS-Anbieter','',esc(httpsAnbieter(c.anbieter)[0])+(i.token?' · Schlüssel gespeichert':' · <span class="warnt">Schlüssel fehlt</span>'),''),
     sZeile('http → https umleiten',c.umleiten?'Aufrufe mit diesem Namen gehen immer verschlüsselt':'erst einschalten, wenn der Name direkt auf diesen Server zeigt',c.umleiten?'an':'aus',sKnopf('data-httpsx="umleiten"',c.umleiten?'Ausschalten':'Einschalten'))])+
     `<div class="btns"><button data-httpsx="holen"${laeuft?' disabled':''}>Zertifikat jetzt holen</button><button class="danger" data-httpsx="aus">HTTPS ausschalten</button></div>`+hilfe;
 }
@@ -47,17 +55,23 @@ page.addEventListener('click',async e=>{ const b=e.target.closest('[data-httpsx]
     return httpsSenden({...c,umleiten:!c.umleiten},c.umleiten?'Umleitung aus':'Ab jetzt immer https'); }
   if(x==='aus'){ if(!await uiConfirm('HTTPS ausschalten? Der Netzplan ist danach nur noch per http erreichbar; der gespeicherte Schlüssel wird gelöscht.')) return;
     return httpsSenden({...c,an:false},'HTTPS ausgeschaltet'); }
-  const v=await uiDialog({title:'HTTPS einrichten',fields:[
-      {k:'domain',l:'Name',value:c.domain||'',ph:'netzplan.example.org',mono:true,hint:'Der Name, unter dem du den Netzplan aufrufst. Die Domain muss bei do.de liegen.'},
+  const an0=HTTPS_ANBIETER[c.anbieter]?c.anbieter:'dode';
+  const v=await uiDialog({title:'HTTPS einrichten',
+    html:`<label style="display:block;margin:0 0 4px;font-size:13px;color:var(--muted)">DNS-Anbieter (dort liegt die Domain)</label><select name="anbieter" data-httpsanb style="width:auto">${Object.entries(HTTPS_ANBIETER).map(([k,a])=>`<option value="${k}"${k===an0?' selected':''}>${esc(a[0])}</option>`).join('')}</select>`,
+    fields:[
+      {k:'domain',l:'Name',value:c.domain||'',ph:'netzplan.example.org',mono:true,hint:'Der Name, unter dem du den Netzplan aufrufst.'},
       {k:'email',l:'E-Mail',value:c.email||'',ph:'name@example.org',hint:'Verlangt Let\'s Encrypt für das Konto.'},
-      {k:'token',l:'Let\'s-Encrypt-Token von do.de',type:'password',value:'',ph:httpsInfo.token?'leer lassen = unverändert':'Token',hint:'do.de: Domains → Einstellungen → Let\'s Encrypt API-Token'}],
+      {k:'token',l:'Zugangsschlüssel (API-Token)',type:'password',value:'',ph:httpsInfo.token?'leer lassen = unverändert':'Token',hint:httpsAnbieter(an0)[1]}],
     ok:'Speichern und Zertifikat holen',
     check:y=>{ const d=y.domain.trim().toLowerCase();
       if(!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)) return {domain:'Bitte einen gültigen Namen, z. B. netzplan.example.org.'};
       if(!/^[^@\s"'<>\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/.test(y.email.trim())) return {email:'Bitte eine gültige E-Mail-Adresse.'};
-      if(!y.token&&!httpsInfo.token) return {token:'Bitte den Token eintragen.'};
+      if(!y.token&&(!httpsInfo.token||y.anbieter!==an0)) return {token:'Bitte den Zugangsschlüssel dieses Anbieters eintragen.'};
       if(/[\x00-\x1F]/.test(y.token)) return {token:'Bitte ohne Zeilenumbruch.'}; return null; }});
   if(!v) return;
-  const body={an:true,domain:v.domain.trim().toLowerCase(),email:v.email.trim(),anbieter:'dode',umleiten:!!c.umleiten&&c.domain===v.domain.trim().toLowerCase()};
+  const body={an:true,domain:v.domain.trim().toLowerCase(),email:v.email.trim(),anbieter:HTTPS_ANBIETER[v.anbieter]?v.anbieter:'dode',umleiten:!!c.umleiten&&c.domain===v.domain.trim().toLowerCase()};
   if(v.token) body.token=v.token;
   httpsSenden(body,'Gespeichert – das Zertifikat wird geholt …'); });
+/* Hinweis unter dem Token-Feld folgt dem gewählten Anbieter */
+document.addEventListener('change',e=>{ const s=e.target.closest&&e.target.closest('[data-httpsanb]'); if(!s) return;
+  const h=s.closest('dialog')?.querySelector('input[name="token"]')?.closest('.field')?.querySelector('.fhint'); if(h) h.textContent=httpsAnbieter(s.value)[1]; });

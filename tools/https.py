@@ -30,7 +30,10 @@ SEITE = 'netzplan-https'
 SEITE_DATEI = f'/etc/apache2/sites-available/{SEITE}.conf'
 DOMAIN = re.compile(r'^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
 EMAIL = re.compile(r'^[^@\s"\'<>\\]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$')
-ANBIETER = {'dode': ('do.de (Domain-Offensive)', 'DODE_TOKEN')}
+# DNS-Anbieter mit einem einzelnen Zugangsschlüssel (Name für lego → Umgebungsvariable). Gleiche Liste in aktion.php und js/88-https.js.
+ANBIETER = {'dode': ('do.de (Domain-Offensive)', 'DODE_TOKEN'), 'cloudflare': ('Cloudflare', 'CF_DNS_API_TOKEN'),
+            'hetzner': ('Hetzner DNS', 'HETZNER_API_KEY'), 'ionos': ('IONOS', 'IONOS_API_KEY'),
+            'desec': ('deSEC', 'DESEC_TOKEN'), 'duckdns': ('DuckDNS', 'DUCKDNS_TOKEN')}
 ERNEUERN_TAGE = 30
 
 

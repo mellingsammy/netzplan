@@ -12,7 +12,7 @@ Proxmox-Container bzw. eine VM oder einen Linux-Server gedacht (nicht mehr für 
 | 5 | Live-Aktualisierung statt regelmäßigem Nachfragen (Scan, Bearbeitungen anderer, Sicherung) | ✓ erledigt (1.20.0) |
 | 6 | Sicherung zusätzlich auf eine SMB-Freigabe oder in einen zweiten Ordner (NFS: auf dem Proxmox-Host einbinden) – standardmäßig aus | ✓ erledigt (1.21.0) |
 | 7 | Automatische Tests auf GitHub bei jedem Push (`.github/workflows/tests.yml`, `tests/`) | ✓ erledigt (1.21.0) |
-| 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung, zunächst do.de; `tools/https.py`) | ✓ erledigt (1.22.0) – weitere DNS-Anbieter bei Bedarf |
+| 8 | HTTPS direkt im Container (Let's Encrypt per DNS-Prüfung; `tools/https.py`) | ✓ erledigt (1.22.0); Anbieter wählbar seit 1.24.0: do.de, Cloudflare, Hetzner, IONOS, deSEC, DuckDNS |
 | 9 | SQLite für das, was wächst: Plan-Protokoll, Anmeldungen, Online-Verlauf, gesehene Geräte (`daten/netzplan.db`, `_db.php`, `tools/datenbank.py`) – Plan, Konten, Einstellungen bleiben Dateien | ✓ erledigt (1.23.0) |
 | 10 | Aufräumen: Synology-Sonderfälle, Einstellungsdatei aufgeteilt (js/81–85), alte Bash-Scan-Fassung entfernt | ✓ erledigt (1.23.1) |
 | 11 | Schutz vor Planverlust bei Ladefehlern, beschädigte Kontendatei, Passwort-Ziele | ✓ erledigt (1.23.4) |
