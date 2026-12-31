@@ -54,6 +54,6 @@ if (!empty($j['access_token'])) { [, $u] = np_oauth_post('https://www.googleapis
 if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) $zurueck('Die Adresse des Google-Kontos ließ sich nicht ermitteln – bitte noch einmal verbinden.', false);
 
 $c['oauth_refresh_token'] = (string)$j['refresh_token']; $c['oauth_email'] = $mail; $c['methode'] = 'oauth2';
-np_schreiben('mail', array_intersect_key($c, np_mail_standard()));
+np_speichern('mail', array_intersect_key($c, np_mail_standard()));
 np_protokoll($ich['name'], 'Google-Konto für Mails verbunden: ' . $mail, true);
 $zurueck('Mit Google verbunden (' . $mail . ').', true);

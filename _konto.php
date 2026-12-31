@@ -58,14 +58,40 @@ function np_schreiben(string $name, $daten): bool {
     if (!$ok) @unlink($tmp);
     return $ok;
 }
-/** Lesen–Ändern–Schreiben unter Sperre, damit zwei gleichzeitige Anfragen sich nicht überschreiben */
-function np_aendern(string $name, callable $fn, $std = []) {
+/** Anfrage mit verständlicher Meldung beenden (JSON für die Oberfläche, sonst eine einfache Seite) */
+function np_abbruch(string $text, int $code = 500): never {
+    if (PHP_SAPI === 'cli') throw new RuntimeException($text);
+    error_log('Netzplan: ' . $text);
+    $json = isset($_SERVER['HTTP_X_CSRF_TOKEN']) || (bool)preg_grep('~^content-type:\s*application/json~i', headers_list());
+    if (!headers_sent()) {
+        http_response_code($code);
+        header('Content-Type: ' . ($json ? 'application/json' : 'text/html') . '; charset=utf-8');
+        header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
+    }
+    if ($json) exit(json_encode(['ok' => false, 'error' => $text], JSON_UNESCAPED_UNICODE));
+    exit('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Netzplan</title></head>'
+        . '<body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:10vh auto;padding:0 20px"><h1 style="font-size:20px">Netzplan</h1><p>' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p></body></html>');
+}
+const NP_NICHT_GESPEICHERT = 'Nicht gespeichert: Der Server konnte die Datei nicht schreiben (Speicherplatz und Schreibrechte im Ordner „daten“ prüfen).';
+/** Wie np_schreiben, bricht aber mit einer Fehlermeldung ab, statt einen Fehlschlag stillschweigend zu übergehen */
+function np_speichern(string $name, $daten): void { if (!np_schreiben($name, $daten)) np_abbruch(NP_NICHT_GESPEICHERT); }
+/** Kontendatei vorhanden, aber nicht lesbar? Dann darf der Netzplan nie so tun, als gäbe es noch keine Konten. */
+function np_konten_beschaedigt(): bool {
+    return is_file(np_daten_dir() . '/konten.php') && !is_array(np_lesen('konten', [])['konten'] ?? null);
+}
+const NP_KONTEN_DEFEKT = 'Die Kontendatei (daten/konten.php) ist beschädigt oder nicht lesbar. Zur Sicherheit ist die Anmeldung gesperrt. Bitte die Datei auf dem Server aus der letzten Sicherung zurückholen.';
+/** Diese Dateien ändern sich nebenbei (Zähler, Anwesenheit) – ein Schreibfehler dort soll die Seite nicht anhalten */
+const NP_NEBENBEI = ['sperren', 'anwesend', 'qr', 'anmeldungen'];
+/** Lesen–Ändern–Schreiben unter Sperre, damit zwei gleichzeitige Anfragen sich nicht überschreiben.
+ *  Lässt sich nicht speichern, endet die Anfrage mit einer Fehlermeldung – außer bei Nebensachen ($muss = false). */
+function np_aendern(string $name, callable $fn, $std = [], bool $muss = true) {
     $lock = fopen(np_daten_dir() . "/.$name.lock", 'c');
     if ($lock) flock($lock, LOCK_EX);
     try {
+        if ($name === 'konten' && np_konten_beschaedigt()) np_abbruch(NP_KONTEN_DEFEKT, 503);   // nie über eine beschädigte Datei schreiben
         $d = np_lesen($name, $std);
         $r = $fn($d);
-        np_schreiben($name, $d);
+        if (!np_schreiben($name, $d) && $muss && !in_array($name, NP_NEBENBEI, true)) np_abbruch(NP_NICHT_GESPEICHERT);
         return $r;
     } finally {
         if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
@@ -73,18 +99,23 @@ function np_aendern(string $name, callable $fn, $std = []) {
 }
 
 /* ---------- Konten ---------- */
-function np_konten(): array { $d = np_lesen('konten', ['konten' => []]); return is_array($d['konten'] ?? null) ? $d['konten'] : []; }
+function np_konten(): array {
+    $d = np_lesen('konten', []);
+    if (is_array($d['konten'] ?? null)) return $d['konten'];
+    if (PHP_SAPI !== 'cli' && np_konten_beschaedigt()) np_abbruch(NP_KONTEN_DEFEKT, 503);
+    return [];
+}
 function np_konto(string $id): ?array { foreach (np_konten() as $k) if (($k['id'] ?? '') === $id) return $k; return null; }
 function np_konto_name(string $name): ?array {
     foreach (np_konten() as $k) if (mb_strtolower($k['name'] ?? '') === mb_strtolower(trim($name))) return $k;
     return null;
 }
 /** Konto ändern: $fn bekommt das Konto als Referenz; gibt false zurück, wenn es das Konto nicht gibt */
-function np_konto_aendern(string $id, callable $fn): bool {
+function np_konto_aendern(string $id, callable $fn, bool $muss = true): bool {
     return (bool)np_aendern('konten', function (&$d) use ($id, $fn) {
         foreach ($d['konten'] as &$k) if (($k['id'] ?? '') === $id) { $fn($k); return true; }
         return false;
-    }, ['konten' => []]);
+    }, ['konten' => []], $muss);
 }
 function np_admins(): int { $n = 0; foreach (np_konten() as $k) if (!empty($k['admin'])) $n++; return $n; }
 function np_name_fehler(string $name): string {
@@ -310,7 +341,7 @@ function np_anmelden(array $k, bool $merken): void {
     $weiter = $_SESSION['qr_nach_login'] ?? null;   // am Handy gescannter QR-Code: nach dem Anmelden dorthin zurück
     $_SESSION = ['np_konto' => $k['id'], 'np_version' => (int)($k['version'] ?? 0), 'np_aktiv' => time(), 'csrf' => bin2hex(random_bytes(24)), 'np_bestaetigt' => time()];
     if (is_string($weiter)) $_SESSION['qr_nach_login'] = $weiter;
-    np_konto_aendern($k['id'], function (&$x) { $x['letzte_anmeldung'] = time(); });
+    np_konto_aendern($k['id'], function (&$x) { $x['letzte_anmeldung'] = time(); }, false);
     if ($merken) np_merken_setzen($k['id']);
 }
 
@@ -404,7 +435,7 @@ function np_merken_einloesen(): ?array {
         if (($e['bis'] ?? 0) < time() || !hash_equals((string)$e['hash'], hash('sha256', $m[2])) || !np_hat_totp($k)) { np_merken_entfernen(); return null; }
         np_sitzung(); session_regenerate_id(true);
         $_SESSION = ['np_konto' => $k['id'], 'np_version' => (int)($k['version'] ?? 0), 'np_aktiv' => time(), 'csrf' => bin2hex(random_bytes(24)), 'np_gemerkt' => $m[1]];
-        np_konto_aendern($k['id'], function (&$x) use ($m) { foreach ($x['merken'] as &$e) if ($e['sel'] === $m[1]) { $e['zuletzt'] = time(); $e['ip'] = np_ip(); } });
+        np_konto_aendern($k['id'], function (&$x) use ($m) { foreach ($x['merken'] as &$e) if ($e['sel'] === $m[1]) { $e['zuletzt'] = time(); $e['ip'] = np_ip(); } }, false);
         return $k;
     }
     np_merken_entfernen();
@@ -417,7 +448,7 @@ function np_merken_entfernen(): void {
         if (preg_match('/^[0-9a-f]{18}$/', $sel)) np_aendern('konten', function (&$d) use ($sel) {
             foreach ($d['konten'] as &$k) $k['merken'] = array_values(array_filter($k['merken'] ?? [], fn($m) => ($m['sel'] ?? '') !== $sel));
             return true;
-        }, ['konten' => []]);
+        }, ['konten' => []], false);
         if (!headers_sent()) setcookie(NP_MERK_COOKIE, '', ['expires' => time() - 3600, 'path' => np_pfad(), 'secure' => np_https(), 'httponly' => true, 'samesite' => 'Lax']);
     }
 }

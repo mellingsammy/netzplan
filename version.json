@@ -1,7 +1,11 @@
 {
- "version": "1.23.3",
- "datum": "2026-12-30",
+ "version": "1.23.4",
+ "datum": "2026-12-31",
  "aenderungen": [
-  "Korrektur: Datenquellen über SNMP (z. B. die Firewall) hielten ausgeschaltete Geräte online, weil ihre ARP-Tabelle alte Einträge behält – jetzt zählt dort nur „gerade erreichbar“, sonst liefert die Quelle nur noch die MAC-Adresse"
+  "Korrektur: Konnte der Plan beim Öffnen nicht geladen werden, erschienen Startdaten – wer dann speicherte, ersetzte damit den echten Plan. Jetzt kommt eine Meldung, Speichern ist gesperrt, und der Netzplan versucht es von selbst weiter",
+  "Sicherheit: Bei einer beschädigten Kontendatei sperrt der Netzplan die Anmeldung, statt ein neues erstes Admin-Konto anzubieten",
+  "Sicherheit: Ist für eine Datenquelle oder die zusätzliche Kopie der Sicherung ein Passwort gespeichert, darf die Adresse nur noch ändern, wer das Recht „Zugangsdaten“ hat",
+  "Korrektur: Lassen sich Konten oder Einstellungen nicht speichern (z. B. Speicher voll), erscheint jetzt eine Fehlermeldung statt einer Erfolgsmeldung",
+  "Sicherheit: Der Name im Änderungsprotokoll kommt immer vom angemeldeten Konto"
  ]
 }

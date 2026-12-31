@@ -179,6 +179,11 @@ Einstellungen, Zugangsdaten der Datenquellen, Backup, Admin. Der Server prüft b
 - **Zugang verloren?** Per SSH im Netzplan-Ordner `sudo python3 tools/notfall_zugang.py NAME` ausführen und mit dem
   Code unter `anmelden.php?notfall` ein neues Passwort setzen (die Seite gibt es nur, solange ein Code gültig ist; ein
   Link dorthin wird nirgends angezeigt). Andere Admins können ein Konto auch unter Konten zurücksetzen. `--entsperren` hebt Sperren auf.
+- **Meldung „Die Kontendatei ist beschädigt“?** Dann sperrt der Netzplan die Anmeldung, statt ein neues erstes Konto
+  anzubieten. `daten/konten.php` auf dem Server aus der letzten Sicherung (`netzplan-backup-….tar.gz`) zurückholen; sie
+  muss dem Webserver gehören (meist `www-data`).
+- Ist für eine Datenquelle oder die zusätzliche Kopie ein Passwort gespeichert, darf ihre Adresse nur ändern, wer das
+  Recht „Zugangsdaten“ hat – das Passwort ginge sonst an die neue Adresse.
 - Dateien wie `netzplan.json`, `scan.json` und die Ordner `daten/`, `bilder/`, `backups/`, `tools/` sind per `.htaccess`
   für den Browser gesperrt (Apache). Die Konten liegen zusätzlich in `.php`-Dateien mit Abbruch am Anfang.
 - **HTTPS:** über einen Reverse Proxy (z. B. der NAS, Nginx Proxy Manager, Caddy), z. B. `https://netzplan.beispiel.de` →

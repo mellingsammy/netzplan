@@ -76,21 +76,24 @@ async function konfliktDialog(K,ihr){
 }
 /* Gespeicherten Stand holen und mit den eigenen Änderungen zusammenführen. still=true: im Hintergrund, bei Konflikt nicht fragen */
 async function zusammenfuehren(still){
+  if(!basis) return false;   /* ohne gemeinsame Grundlage nie zusammenführen – alles Fehlende sähe aus wie gelöscht */
   let ihr; try{ const r=await fetch('daten.php?was=plan&ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return false; ihr=await r.json(); }catch{ return false; }
   { const eigen=data; data=ihr; normalize(); ihr=data; data=eigen; }
-  let res=zusammen(basis||ihr,data,ihr,{});
-  if(res.konflikte.length){ if(still) return false; const w=await konfliktDialog(res.konflikte,ihr); if(!w) return false; res=zusammen(basis||ihr,data,ihr,w); }
+  let res=zusammen(basis,data,ihr,{});
+  if(res.konflikte.length){ if(still) return false; const w=await konfliktDialog(res.konflikte,ihr); if(!w) return false; res=zusammen(basis,data,ihr,w); }
   data=res.ergebnis; normalize(); basis=JSON.parse(JSON.stringify(ihr)); histReset(); renderAll();
   return true;
 }
 /* Speichern auf dem Server; bei „inzwischen neuerer Stand“ zusammenführen und erneut versuchen */
 async function serverSpeichern(still){
+  if(planFehlt) return {ok:false,error:PLAN_FEHLT};
   for(let i=0;i<3;i++){
     data.meta.updated=new Date().toISOString();
     let r,j; try{ r=await fetch('save.php?action=save',{method:'POST',headers:{'Content-Type':'application/json','X-NP-Basis':basisRev()},body:JSON.stringify(data,null,2)}); j=await r.json().catch(()=>({})); }
     catch(e){ return {ok:false,netz:true,error:e.message||'Server nicht erreichbar'}; }
     if(r.ok&&j.ok){ data.meta.rev=j.rev; basisSetzen(); return {ok:true,zusammen:i>0}; }
-    if(r.status===409&&j.konflikt){ if(!await zusammenfuehren(still)) return {ok:false,abbruch:true,error:still?'Gleichzeitige Änderung – bitte selbst speichern':'Zusammenführen abgebrochen'}; continue; }
+    if(r.status===409&&j.konflikt){ if(!basis) return {ok:false,error:'Auf dem Server liegt inzwischen ein anderer Plan. Bitte die Seite neu laden.'};
+      if(!await zusammenfuehren(still)) return {ok:false,abbruch:true,error:still?'Gleichzeitige Änderung – bitte selbst speichern':'Zusammenführen abgebrochen'}; continue; }
     return {ok:false,error:j.error||('HTTP '+r.status)};
   }
   return {ok:false,error:'Zu viele gleichzeitige Änderungen – bitte noch einmal speichern'};

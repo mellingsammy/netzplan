@@ -221,7 +221,7 @@ function np_neues_geraet_pruefen(array $k, string $methode): void {
         if (in_array($h, $l, true)) { $l = array_values(array_diff($l, [$h])); }   // nach hinten (zuletzt benutzt)
         else $neu = true;
         $l[] = $h; $x['geraete_bekannt'] = array_slice($l, -50);
-    });
+    }, false);
     if (!$neu) return;
     np_protokoll($k['name'], 'neues Gerät: ' . np_geraet_name(), true);
     $ip = np_ip() . (np_ip_geteilt() ? ' (über die Firewall)' : '');

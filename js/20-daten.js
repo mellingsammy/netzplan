@@ -162,18 +162,30 @@ async function refreshScan(first){
 }
 setInterval(()=>{if(!drag) refreshScan(false);},60000);
 
+/* Der gespeicherte Plan konnte nicht geladen werden: nichts anzeigen, was wie ein Plan aussieht, und nichts speichern –
+   sonst würden Startdaten den echten Plan ersetzen. Alle paar Sekunden erneut versuchen, dann Seite neu laden. */
+let planFehlt=false;
+const PLAN_FEHLT='Der Plan konnte nicht geladen werden – dein gespeicherter Plan ist unverändert.';
+async function planHolen(){ const r=await fetch('daten.php?was=plan&ts='+Date.now(),{cache:'no-store'});
+  if(r.status===404) return null;   /* es gibt noch keinen Plan */
+  if(!r.ok) throw new Error('HTTP '+r.status); const p=await r.json(); if(!istObj(p)) throw new Error('kein Plan'); return p; }
+function planFehltMelden(){
+  showBanner(PLAN_FEHLT+' Bearbeiten ist solange gesperrt, der Netzplan versucht es von selbst weiter.',[['Neu laden',()=>location.reload()]]);
+  const t=setInterval(async()=>{ if(document.hidden) return; try{ await planHolen(); clearInterval(t); location.reload(); }catch{} },5000);
+}
 async function load(){
   let source='server';
-  try{const r=await fetch('daten.php?was=plan&ts='+Date.now(),{cache:'no-store'}); if(!r.ok) throw 0; data=await r.json();}
-  catch{data=structuredClone(DEFAULT_DATA); source='default';}
+  try{ data=await planHolen(); if(!data){ data=structuredClone(DEFAULT_DATA); source='default'; } }
+  catch{ if(window.NP_KONTO){ data={version:1,meta:{},devices:[],links:[],log:[]}; source='fehler'; planFehlt=true; } else { data=structuredClone(DEFAULT_DATA); source='default'; } }
   normalize(); if(source==='server') basisSetzen();
-  let draft=null; try{draft=JSON.parse(localStorage.getItem(draftKey)||'null')}catch{}
+  let draft=null; if(!planFehlt) try{draft=JSON.parse(localStorage.getItem(draftKey)||'null')}catch{}
   /* Zwischenstand verwerfen, wenn er nichts Neues enthält: gleich wie der gespeicherte Stand oder älter als die letzte Speicherung */
   if(draft&&draft.data&&source==='server'){ const strip=o=>JSON.stringify({...o,meta:{...(o.meta||{}),updated:0}});
     const upd=Date.parse(data.meta&&data.meta.updated||'')||0;
     let same=false; try{const dd=structuredClone(draft.data); same=strip(dd)===strip(data);}catch{}
     if(same||(upd&&draft.t<=upd+1500)){ clearDraft(); draft=null; } }
   if(draft&&draft.data) showBanner(`Ungespeicherte Änderungen vom ${fmtTime(draft.t)} gefunden.`,[['Wiederherstellen',()=>{data=draft.data;normalize();setDirty(true);hideBanner();renderAll();}],['Verwerfen',()=>{clearDraft();hideBanner();}]]);
+  else if(planFehlt) planFehltMelden();
   else if(source==='default') showBanner('Vorschau mit Startdaten – netzplan.json konnte nicht geladen werden (auf dem Webserver passiert das automatisch).',[['OK',hideBanner]]);
   const mig=migrateVirtual();
   if(mig){const tv=view; view='topo'; autoLayout(); view=tv; logEntry(`${mig} virtuelle Verbindungen in „läuft auf“ umgewandelt`); setDirty(true);
@@ -212,7 +224,7 @@ let draftTimer;
    und nur neu, wenn sich Daten oder Scan geändert haben */
 let REV=0; const MEMO=new Map();
 function memo(key,fn){ const c=MEMO.get(key); if(c&&c.rev===REV&&c.data===data&&c.scan===scan) return c.v; const v=fn(); MEMO.set(key,{rev:REV,data,scan,v}); return v; }
-function setDirty(v,noHist){dirty=v; REV++;document.body.classList.toggle('dirty',v); if(v&&!noHist) histPush();
+function setDirty(v,noHist){ if(v&&planFehlt){ toast(PLAN_FEHLT,true); return; } dirty=v; REV++;document.body.classList.toggle('dirty',v); if(v&&!noHist) histPush();
   if(!v) clearTimeout(draftTimer); /* gespeichert: einen noch ausstehenden Zwischenstand nicht mehr schreiben */
   if(v){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(draftKey,JSON.stringify({t:Date.now(),data}))}catch{}},600);}}
 function clearDraft(){try{localStorage.removeItem(draftKey)}catch{}}

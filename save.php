@@ -116,6 +116,35 @@ function noetige_rechte($alt, array $neu): array {
     return array_keys($r);
 }
 
+/** Passwörter der Datenquellen (Schlüssel = Kennung der Quelle), siehe unten „secret“ */
+$SECRET_FILE = "$dir/quellen-geheim.php";
+function secrets_load(string $f): array {
+    if (!is_file($f)) return [];
+    $raw = (string)@file_get_contents($f);
+    $p = strpos($raw, "\n");
+    $d = json_decode($p === false ? '' : substr($raw, $p + 1), true);
+    return is_array($d) ? $d : [];
+}
+/** Bekäme durch diese Änderung ein anderes Ziel ein gespeichertes Passwort? → Name der Datenquelle bzw. der Kopie, sonst '' */
+function ziel_geaendert(array $alt, array $neu, array $geheim): string {
+    $txt = fn($v) => is_scalar($v) ? trim((string)$v) : '';
+    $ziel = fn($q) => is_array($q) ? [$txt($q['type'] ?? 'fritzbox'), $txt($q['host'] ?? ''), $txt($q['version'] ?? '2c')] : null;
+    $vorher = [];
+    foreach ((array)($alt['meta']['sources'] ?? []) as $q) if (is_array($q)) $vorher[$txt($q['id'] ?? '')] = $ziel($q);
+    foreach ((array)($neu['meta']['sources'] ?? []) as $q) {
+        if (!is_array($q)) continue;
+        $id = $txt($q['id'] ?? '');
+        if (!array_intersect([$id, "$id-priv"], array_map('strval', $geheim))) continue;
+        if (($vorher[$id] ?? null) !== $ziel($q)) return $txt($q['name'] ?? '') ?: $id;
+    }
+    // zusätzliche Kopie der Sicherung auf eine Freigabe: gleicher Server
+    if (in_array('_bkkopie', $geheim, true)) {
+        $server = fn($p) => preg_match('~^//([^/]+)~', $txt($p['meta']['backup']['kopie']['ziel'] ?? ''), $m) ? strtolower($m[1]) : '';
+        if ($server($neu) !== '' && $server($neu) !== $server($alt)) return 'Zusätzliche Kopie';
+    }
+    return '';
+}
+
 // Ordner des Netzplans auf dem Server – für die Anleitung zum Einrichten des Scan-Skripts (Befehl zum Kopieren)
 if ($action === 'pfad') { recht('einstellungen'); out(200, ['ok' => true, 'ordner' => $dir]); }
 
@@ -130,6 +159,9 @@ if ($action === 'save') {
     // Nur einer zur Zeit schreibt; prüfen, ob der Browser auf dem aktuellen Stand aufbaut
     $sperre = fopen("$dir/.netzplan.lock", 'c'); if ($sperre) flock($sperre, LOCK_EX);
     $bisher = json_decode((string)@file_get_contents("$dir/netzplan.json"), true);
+    if (!is_array($bisher) && is_file("$dir/netzplan.json") && filesize("$dir/netzplan.json") > 0) {
+        out(503, ['ok' => false, 'error' => 'Nicht gespeichert: Der gespeicherte Plan ist gerade nicht lesbar und wird deshalb nicht überschrieben. Bleibt es dabei, unter Sicherung einen früheren Stand wiederherstellen.']);
+    }
     $aktuell = is_array($bisher) ? (string)($bisher['meta']['rev'] ?? '') : '';
     $basis = (string)($_SERVER['HTTP_X_NP_BASIS'] ?? '');
     if (is_array($bisher) && $basis !== $aktuell) {
@@ -139,6 +171,10 @@ if ($action === 'save') {
     // Rechte: je nachdem, was sich gegenüber dem gespeicherten Stand geändert hat
     foreach (noetige_rechte($bisher, $data) as $r) if (!np_darf($konto, $r)) {
         out(403, ['ok' => false, 'error' => 'Nicht gespeichert: Für diese Änderung fehlt deinem Konto das Recht „' . ['bearbeiten' => 'Bearbeiten', 'einstellungen' => 'Einstellungen', 'backup' => 'Backup'][$r] . '“']);
+    }
+    // Gespeicherte Passwörter gehen nur an das Ziel, für das sie eingetragen wurden: Ziel ändern = Recht „Zugangsdaten“
+    if (!np_darf($konto, 'zugangsdaten') && ($was = ziel_geaendert(is_array($bisher) ? $bisher : [], $data, array_keys(secrets_load($SECRET_FILE)))) !== '') {
+        out(403, ['ok' => false, 'error' => "Nicht gespeichert: Für „{$was}“ ist ein Passwort gespeichert. Adresse und Art darf nur ändern, wer das Recht „Zugangsdaten“ hat."]);
     }
     // nicht selbst aussperren: die neue Einstellung muss das eigene Netz weiter erlauben
     if (!ip_allowed($ip, allowed_nets($data, $ALLOWED_NETS, $PRIVATE_NETS))) {
@@ -162,8 +198,9 @@ if ($action === 'save') {
     if (!is_array($data['meta'] ?? null)) $data['meta'] = [];
     $data['meta']['rev'] = bin2hex(random_bytes(8));     // Kennung dieses Stands
     // Änderungsprotokoll in die Datenbank (neue Einträge mit dem Namen des Kontos); netzplan.json bleibt klein
+    $data['log'] = np_plan_log_vom_browser(is_array($data['log'] ?? null) ? $data['log'] : [], (string)($konto['name'] ?? ''), is_array($bisher['log'] ?? null) ? $bisher['log'] : []);
     if (np_db()) {
-        try { np_plan_log_eintragen(is_array($data['log'] ?? null) ? $data['log'] : [], (string)($konto['name'] ?? '')); $data['log'] = []; }
+        try { np_plan_log_eintragen($data['log']); $data['log'] = []; }
         catch (Throwable $e) { error_log('Netzplan: Protokoll nicht in der Datenbank: ' . $e->getMessage()); }
     }
     $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -196,15 +233,7 @@ if ($action === 'upload') {
 // Liegen NICHT in netzplan.json, sondern in quellen-geheim.php. Die Datei beginnt mit einem PHP-Abbruch,
 // wird sie im Browser aufgerufen, kommt also nichts heraus. Das Scan-Skript (root) liest sie direkt.
 // Der Browser bekommt Passwörter nie zurück – nur, für welche Quellen eines gespeichert ist.
-$SECRET_FILE = "$dir/quellen-geheim.php";
 $SECRET_HEAD = "<?php http_response_code(404); exit; ?>\n";
-function secrets_load(string $f): array {
-    if (!is_file($f)) return [];
-    $raw = (string)@file_get_contents($f);
-    $p = strpos($raw, "\n");
-    $d = json_decode($p === false ? '' : substr($raw, $p + 1), true);
-    return is_array($d) ? $d : [];
-}
 // ---- Scan sofort anfordern (nach dem Anlegen oder Ändern einer Datenquelle) ----
 if ($action === 'scanjetzt') {
     recht('bearbeiten', 'einstellungen');

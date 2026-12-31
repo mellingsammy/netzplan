@@ -79,7 +79,7 @@ function npi_daten_schreiben(string $dir, string $name, array $d): bool {
     return npi_schreiben("$dir/daten/$name.php", "<?php http_response_code(404); exit; ?>\n" . json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
-$update = is_file("$dir/_konto.php") && is_dir("$dir/daten") && (bool)npi_daten_lesen($dir, 'konten');
+$update = is_file("$dir/_konto.php") && is_dir("$dir/daten") && is_file("$dir/daten/konten.php");   // auch bei beschädigter Kontendatei nie als neue Installation behandeln
 
 /* Voraussetzungen */
 $ok_php = version_compare(PHP_VERSION, '8.1', '>=');

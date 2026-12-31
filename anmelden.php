@@ -141,7 +141,7 @@ if ($aktion === 'notfall') {
     else {
         $h = np_hash($pw);
         np_konto_aendern($k['id'], function (&$x) use ($h) { $x['hash'] = $h; np_totps_setzen($x, []); $x['merken'] = []; $x['passkeys'] = []; $x['version'] = (int)($x['version'] ?? 0) + 1; });
-        np_schreiben('notfall', []); np_erfolg($name); np_protokoll($name, 'Passwort per Notfall-Code neu gesetzt', true);
+        np_speichern('notfall', []); np_erfolg($name); np_protokoll($name, 'Passwort per Notfall-Code neu gesetzt', true);
         $_SESSION['np_schritt'] = ['art' => 'einrichten', 'id' => $k['id'], 'secret' => np_totp_neu(), 'merken' => false, 'zeit' => time()];
         $hinweis = 'Neues Passwort gespeichert. Jetzt noch die Code-App neu einrichten.';
     }

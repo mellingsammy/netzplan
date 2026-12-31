@@ -104,7 +104,7 @@ case 'mail_speichern':
     if (isset($in['offline_minuten'])) $c['offline_minuten'] = max(1, min(1440, (int)$in['offline_minuten']));
     if (isset($in['passwort']) && (string)$in['passwort'] !== '') $c['passwort'] = str_replace(' ', '', (string)$in['passwort']);   // Google zeigt App-Passwörter mit Leerzeichen
     if (!empty($in['passwort_loeschen'])) $c['passwort'] = '';
-    np_schreiben('mail', array_intersect_key($c, $s));
+    np_speichern('mail', array_intersect_key($c, $s));
     np_protokoll($ich['name'], 'Benachrichtigungen geändert', true);
     aus(['mail' => np_mail_oeffentlich()]);
 
@@ -314,7 +314,7 @@ case 'protokoll':
 
 case 'sperren_aufheben':
     admin();
-    np_schreiben('sperren', []);
+    np_speichern('sperren', []);
     np_protokoll($ich['name'], 'alle Sperren aufgehoben', true);
     aus([]);
 

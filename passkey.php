@@ -41,7 +41,7 @@ function pk_anmeldung_pruefen(array $in, string $challenge): array {
     return [$konto, $pk, $a, $id];
 }
 function pk_zaehler(string $konto_id, string $id, int $cnt): void {
-    np_konto_aendern($konto_id, function (&$k) use ($id, $cnt) { foreach ($k['passkeys'] as &$p) if ($p['id'] === $id) { $p['count'] = $cnt; $p['zuletzt'] = time(); } });
+    np_konto_aendern($konto_id, function (&$k) use ($id, $cnt) { foreach ($k['passkeys'] as &$p) if ($p['id'] === $id) { $p['count'] = $cnt; $p['zuletzt'] = time(); } }, false);
 }
 
 /* ---------- Anmelden mit Passkey ---------- */

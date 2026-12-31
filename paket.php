@@ -26,7 +26,7 @@ if (isset($_GET['auto'])) {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
         $neu = ['auto' => !empty($in['auto']), 'stunde' => max(0, min(23, (int)($in['stunde'] ?? 4)))];
         if ($neu['auto']) np_bestaetigung_noetig();
-        np_schreiben('update', $neu);
+        np_speichern('update', $neu);
         np_protokoll($ich['name'], 'Automatische Updates ' . ($neu['auto'] ? 'an (täglich ' . $neu['stunde'] . ' Uhr)' : 'aus'), true);
     }
     echo json_encode(['ok' => true, 'cfg' => array_merge(['auto' => false, 'stunde' => 4], np_lesen('update', [])), 'status' => np_lesen('update-status', [])], JSON_UNESCAPED_UNICODE);

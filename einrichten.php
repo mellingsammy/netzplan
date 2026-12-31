@@ -385,7 +385,7 @@ if ($schritt === 'mail' && in_array($aktion, ['mail_speichern', 'mail_google', '
     if (!$fehler && $aktion === 'mail_google' && ($neu['oauth_client_id'] === '' || $neu['oauth_client_secret'] === '')) $fehler = 'Bitte Client-ID und Client-Secret eintragen.';
     if (!$fehler && $aktion === 'mail_google' && !np_bestaetigt()) { $fehler = 'Zur Sicherheit vor dem Verbinden: Bitte kurz bestätigen, dass du es bist.'; $bestaetigenZeigen = true; }
     if (!$fehler) {
-        np_schreiben('mail', array_intersect_key($neu, np_mail_standard()));
+        np_speichern('mail', array_intersect_key($neu, np_mail_standard()));
         $mc = np_mail_config();
         np_protokoll($wer, 'Einrichtung: Benachrichtigungen gespeichert', true);
         if ($aktion === 'mail_google') { header('Location: oauth.php?start&t=' . rawurlencode(np_csrf())); exit; }

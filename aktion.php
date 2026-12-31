@@ -32,7 +32,7 @@ if (isset($_GET['server'])) {
     $art = (string)($in['art'] ?? '');
     if (!in_array($art, ['neustart', 'aus'], true)) $aus(400, ['ok' => false, 'error' => 'Unbekannte Aktion']);
     np_bestaetigung_noetig();
-    np_schreiben('server-befehl', ['art' => $art, 'zeit' => time(), 'wer' => $ich['name']]);
+    np_speichern('server-befehl', ['art' => $art, 'zeit' => time(), 'wer' => $ich['name']]);
     np_protokoll($ich['name'], $art === 'neustart' ? 'Server-Neustart angefordert' : 'Herunterfahren angefordert', true);
     $aus(200, ['ok' => true]);
 }
@@ -53,7 +53,7 @@ if (isset($_GET['https'])) {
     np_bestaetigung_noetig();
     if (!empty($in['holen'])) {
         if (!$cfg['an']) $aus(400, ['ok' => false, 'error' => 'HTTPS ist ausgeschaltet.']);
-        np_schreiben('https-anfrage', ['zeit' => time()]);
+        np_speichern('https-anfrage', ['zeit' => time()]);
         np_protokoll($ich['name'], 'HTTPS-Zertifikat angefordert', true);
         $antwort();
     }
@@ -65,16 +65,16 @@ if (isset($_GET['https'])) {
     if (strlen($domain) > 253 || strlen($email) > 254) $aus(400, ['ok' => false, 'error' => 'Zu lang']);
     if (array_key_exists('token', $in) && is_string($in['token']) && $in['token'] !== '') {
         if (strlen($in['token']) > 500 || preg_match('/[\x00-\x1F]/', $in['token'])) $aus(400, ['ok' => false, 'error' => 'Ungültiger Token', 'feld' => 'token']);
-        np_schreiben('https-geheim', ['token' => $in['token']]);
+        np_speichern('https-geheim', ['token' => $in['token']]);
         $hatToken = true;
     }
     if ($an && !$hatToken) $aus(400, ['ok' => false, 'error' => 'Bitte den Zugangsschlüssel (Token) des DNS-Anbieters eintragen.', 'feld' => 'token']);
     $neu = ['an' => $an, 'domain' => $domain, 'email' => $email, 'anbieter' => 'dode', 'umleiten' => $an && !empty($in['umleiten'])];
     $geaendert = $neu !== $cfg;
-    np_schreiben('https', $neu);
+    np_speichern('https', $neu);
     if (!$an && $hatToken) { @unlink(np_daten_dir() . '/https-geheim.php'); $hatToken = false; }   // aus: Schlüssel nicht liegen lassen
     $cfg = $neu;
-    np_schreiben('https-anfrage', ['zeit' => time()]);   // gleich umsetzen (Zertifikat holen bzw. HTTPS abschalten)
+    np_speichern('https-anfrage', ['zeit' => time()]);   // gleich umsetzen (Zertifikat holen bzw. HTTPS abschalten)
     np_protokoll($ich['name'], $an ? "HTTPS eingestellt: $domain" . ($neu['umleiten'] ? ', http → https' : '') : 'HTTPS ausgeschaltet', true);
     $antwort();
 }

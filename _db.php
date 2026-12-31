@@ -52,6 +52,18 @@ function np_db_uebernehmen(PDO $d): void {
 }
 
 /* ---------- Änderungen am Plan ---------- */
+/** Einträge aus dem Browser: Der Name kommt immer vom angemeldeten Konto; schon gespeicherte Einträge behalten ihren.
+ *  (Der Browser schickt die letzten Änderungen mit – vorhandene überspringt „INSERT OR IGNORE“.) */
+function np_plan_log_vom_browser(array $eintraege, string $wer, array $gespeichert = []): array {
+    $da = [];
+    foreach ($gespeichert as $e) if (is_array($e)) $da[($e['t'] ?? '') . '|' . ($e['msg'] ?? '')] = $e;
+    $r = [];
+    foreach ($eintraege as $e) {
+        if (!is_array($e) || !is_string($e['t'] ?? null) || !is_string($e['msg'] ?? null)) continue;
+        $r[] = $da[$e['t'] . '|' . $e['msg']] ?? ['t' => $e['t'], 'msg' => $e['msg'], 'user' => $wer];
+    }
+    return $r;
+}
 function np_plan_log_eintragen(array $eintraege, string $wer = ''): void {
     $d = np_db(); if (!$d || !$eintraege) return;
     $d->beginTransaction();

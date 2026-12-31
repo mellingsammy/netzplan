@@ -10,6 +10,7 @@ import json
 import os
 import sys
 from playwright.async_api import async_playwright
+import schutz_test
 
 B = 'http://127.0.0.1:8099/'
 FEHLER = []
@@ -130,7 +131,9 @@ async def main():
         r = await c.request.get(B + 'daten.php?was=plan')
         ok(r.status == 401, f'ohne Anmeldung kein Plan (HTTP {r.status})')
         await c.close()
+        await schutz_test.browser(b, B, ok)
         await b.close()
+    schutz_test.server(B, ok)
     print(f'\n{len(FEHLER)} Fehler' if FEHLER else '\nAlles in Ordnung')
     return 1 if FEHLER else 0
 
