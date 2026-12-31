@@ -119,7 +119,7 @@ async function wzIpLauf(el){
   let h=''; const karte=(t,i)=>{ h+=wzKarte(t,i).outerHTML; };
   karte('Dein Anschluss',j.fehler?wzFehler(j.fehler):[j.v4,j.v6].filter(Boolean).map(block).join('')+(j.v6?'':'<p class="sub">Kein IPv6 am Netzplan-Server.</p>'));
   let eig; if(!ip) eig='<p class="sub">Ließ sich nicht abfragen (Werbeblocker oder kein Internet).</p>';
-  else if(j.v4&&j.v4.ip===ip) eig=`<div class="wzgross mono">${esc(ip)}</div><p class="sub">Geht über denselben Anschluss ins Internet.</p>`;
+  else if(j.v4&&j.v4.ip===ip) eig=`<div class="wzgross mono">${esc(ip)}${copyBtn(ip,'IP')}</div><p class="sub">Geht über denselben Anschluss ins Internet.</p>`;
   else{ const x=await wz('ipinfo',{ip}).catch(()=>({ip})); eig=block(x)+(j.v4?'<p class="sub">Dieses Gerät geht über einen anderen Anschluss ins Internet, z. B. über Mobilfunk.</p>':''); }
   karte('Dieses Gerät',eig+(j.geraet?`<div class="rows">${wzZeile('Adresse beim Netzplan',j.proxy?`über einen Reverse Proxy <span class="sub mono">(${esc(j.geraet)})</span>`:esc(j.geraet),!j.proxy)}</div>`:''));
   el.innerHTML=h; }

@@ -122,6 +122,13 @@ async def browser(b, B, ok, seite):
     c, pg = await seite(b)
     await pg.goto(B + '?ansicht=werkzeuge')
     await pg.wait_for_selector('.wz', timeout=15000)
+    # Öffentliche IP: Kopierknopf auch dann, wenn beide über denselben Anschluss gehen
+    await c.route('https://api.ipify.org/**', lambda r: r.fulfill(json={'ip': '203.0.113.7'}, headers={'access-control-allow-origin': '*'}))
+    await c.route('**/werkzeuge.php?was=ip', lambda r: r.fulfill(json={'ok': True, 'v4': {'ip': '203.0.113.7', 'name': '', 'anbieter': '', 'as': 0, 'land': ''}, 'v6': None, 'geraet': '192.168.1.20'}))
+    await pg.click('[data-wzt="ip"]')
+    await pg.click('[data-wz="ip"]')
+    await pg.wait_for_selector('#wzIp .wzgross', timeout=15000)
+    ok(await pg.locator('#wzIp .wzgross [data-copy="203.0.113.7"]').count() == 2, 'öffentliche IP: Kopierknopf bei Anschluss und Gerät')
     ok(True, 'App-Verknüpfung öffnet die Werkzeuge')
     m = await (await c.request.get(B + 'netzplan.webmanifest')).json()
     ok(all([(await c.request.get(B + i['src'])).status == 200 for i in m['icons']]), 'App-Angaben und Symbole abrufbar')
