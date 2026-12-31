@@ -11,8 +11,12 @@ const HTTPS_ANBIETER={dode:['do.de (Domain-Offensive)','Domains → Einstellunge
   desec:['deSEC','Token-Verwaltung → neuer Token'],
   duckdns:['DuckDNS','der Token oben auf duckdns.org (Name endet auf .duckdns.org)']};
 const httpsAnbieter=k=>HTTPS_ANBIETER[k]||HTTPS_ANBIETER.dode;
+/* Fehler beim Laden: Meldung zeigen statt sofort neu zu laden – sonst lädt und zeichnet die Seite endlos (friert ein) */
+let httpsFehler='';
 async function ladeHttps(){ if(httpsLaedt) return; httpsLaedt=true;
-  try{ const r=await fetch('aktion.php?https'); const j=await r.json(); if(j.ok) httpsInfo=j; }catch{}
+  try{ const r=await fetch('aktion.php?https'); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch{}
+    if(j&&j.ok){ httpsInfo=j; httpsFehler=''; } else httpsFehler=(j&&j.error)||`Antwort ${r.status}${t?': '+t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,160):''}`; }
+  catch(e){ httpsFehler='Keine Verbindung zum Server ('+(e.message||e)+')'; }
   httpsLaedt=false; if(setZeigt('https')) renderPage(); httpsVerfolgen(); }
 /* während das Zertifikat geholt wird: alle 3 s nachsehen, am Ende Bescheid geben */
 function httpsVerfolgen(){ clearTimeout(httpsT); const i=httpsInfo; if(!i) return; const laeuft=i.angefordert||(i.status&&i.status.laeuft);
@@ -21,6 +25,7 @@ function httpsVerfolgen(){ clearTimeout(httpsT); const i=httpsInfo; if(!i) retur
 const httpsDatum=t=>t?new Date(t*1000).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}):'—';
 function httpsHTML(){
   const kopf=sKopf('HTTPS','Verschlüsselte Verbindung mit Schloss im Browser – direkt auf diesem Server, ohne Reverse Proxy davor.');
+  if(!httpsInfo&&httpsFehler) return kopf+`<div class="errbox">HTTPS-Einstellungen konnten nicht geladen werden: ${esc(httpsFehler)}</div><div class="btns"><button data-httpsneu>Erneut laden</button></div>`;
   if(!httpsInfo){ ladeHttps(); return kopf+'<p class="sub">Wird geladen …</p>'; }
   const i=httpsInfo, c=i.cfg||{}, s=i.status||{}, laeuft=i.angefordert||s.laeuft;
   if(!i.moeglich) return kopf+'<p class="sub">Geht nur auf einem eigenen Netzplan-Server (Proxmox-Container oder VM).</p>';
@@ -49,6 +54,7 @@ async function httpsSenden(body,txt){
     httpsInfo=j; if(txt) toast(txt); }
   catch(err){ if(err.message) toast(err.message,true); return false; }
   renderPage(); httpsVerfolgen(); return true; }
+page.addEventListener('click',e=>{ if(e.target.closest('[data-httpsneu]')){ httpsFehler=''; renderPage(); } });
 page.addEventListener('click',async e=>{ const b=e.target.closest('[data-httpsx]'); if(!b||!httpsInfo) return; const x=b.dataset.httpsx, c=httpsInfo.cfg||{};
   if(x==='holen') return httpsSenden({holen:true},'Zertifikat wird geholt …');
   if(x==='umleiten'){ if(!c.umleiten&&!await uiConfirm(`Zeigt ${c.domain} schon direkt auf diesen Server (DNS-Eintrag im Router bzw. in der Firewall)? Sonst kann ein Reverse Proxy davor in eine Schleife geraten.`)) return;

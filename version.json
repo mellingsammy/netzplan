@@ -1,7 +1,7 @@
 {
- "version": "1.28.1",
+ "version": "1.28.2",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Korrektur: Nach einem Aufruf per https ging die Anmeldung über http (z. B. über die IP-Adresse) nicht mehr („Seite war zu lange offen“) – die Anmelde-Cookies für https und http heißen jetzt verschieden. Wer per https angemeldet war, meldet sich nach dem Update einmal neu an."
+  "Korrektur: Konnte die HTTPS-Seite ihre Einstellungen nicht laden, lud sie endlos neu und die Einstellungen froren ein – jetzt erscheint eine Fehlermeldung mit „Erneut laden“"
  ]
 }
