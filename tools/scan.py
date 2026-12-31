@@ -515,23 +515,28 @@ def werkzeuge_nachinstallieren():
 
 
 def ping_rechte():
-    """Eigener Server: ping und fping müssen auch für den Webserver laufen (Reiter „Werkzeuge“). In Container-Vorlagen
-    gehen die Rechte der Programme oft verloren, dann darf nur root pingen. Prüft bei jedem Scan, ändert nur bei Bedarf."""
+    """Eigener Server: ping, fping und traceroute (mit Ping-Paketen) müssen auch für den Webserver laufen (Reiter
+    „Werkzeuge“). In Container-Vorlagen gehen die Rechte der Programme oft verloren, dann darf nur root pingen.
+    Prüft bei jedem Scan, ändert nur bei Bedarf."""
     kw = web_kw()
     if not EIGEN or not kw:
         return
-    def geht(p):
+    def geht(p, tr=False):
         try:
-            return subprocess.run([p, '-c', '1', '127.0.0.1'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, **kw).returncode == 0
+            befehl = [p, '-I', '-n', '-q', '1', '-w', '1', '-m', '1', '127.0.0.1'] if tr else [p, '-c', '1', '127.0.0.1']
+            r = subprocess.run(befehl, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, **kw)
+            return r.returncode == 0 and not re.search(r'not permitted|permission denied|socket', r.stdout + r.stderr, re.I)
         except Exception:
             return False
-    for p in filter(None, (werkzeug('ping'), werkzeug('fping'))):
+    for p, tr in ((werkzeug('ping'), False), (werkzeug('fping'), False), (werkzeug('traceroute'), True)):
+        if not p:
+            continue
         p = os.path.realpath(p)
-        if geht(p):
+        if geht(p, tr):
             continue
         if werkzeug('setcap'):
             lauf([werkzeug('setcap'), 'cap_net_raw+ep', p], 10)   # so richtet es auch das Debian-Paket ein
-        if not geht(p):
+        if not geht(p, tr):
             try:   # sonst: der Gruppe des Webservers Ping ohne Sonderrechte erlauben (gilt bis zum Neustart, dann erneut)
                 with open('/proc/sys/net/ipv4/ping_group_range', 'w') as f:
                     f.write(f"{kw['group']} {kw['group']}")

@@ -1,7 +1,7 @@
 {
- "version": "1.30.3",
+ "version": "1.30.4",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Weg (Traceroute): sendet wie tracert unter Windows Ping-Pakete (ICMP) – so antworten auch Ziele, die UDP-Pakete schweigend verwerfen (z. B. GitHub); Zeit je Station aus 3 Versuchen"
+  "Weg (Traceroute): Der Scan gibt traceroute auf einem eigenen Server die Rechte für Ping-Pakete (wie bei ping) – sonst fiel es auf UDP zurück und Ziele wie GitHub blieben stumm; die Anzeige sagt, wenn mit UDP gemessen wurde"
  ]
 }

@@ -244,9 +244,10 @@ case 'weg':   // Traceroute. Mit dem Programm traceroute misst die Zeit bis zur 
     if (($tr = programm('traceroute')) !== '') {
         // Zuerst mit Ping-Paketen (ICMP, wie tracert unter Windows) – viele Ziele beantworten nur die. Das geht ohne
         // root-Rechte über Ping-Sockets; ist das gesperrt, mit UDP (dann bleibt manches Ziel stumm). 3 Versuche je Station.
-        $o = starten([[$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0];
-        if (!preg_match('/^\s*1\s+\S/m', $o) || preg_match('/not permitted|permission denied|socket:|you do not have/i', $o))
-            $o = starten([[$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0];
+        $o = starten([[$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0]; $verfahren = 'icmp';
+        if (!preg_match('/^\s*1\s+\S/m', $o) || preg_match('/not permitted|permission denied|socket:|you do not have/i', $o)) {
+            $o = starten([[$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0]; $verfahren = 'udp';
+        }
         foreach (preg_split('/\R/', $o) as $z0) {
             if (!preg_match('/^\s*(\d+)\s+(.*)$/', $z0, $m)) continue;
             $hip = preg_match('/([0-9a-fA-F.:]{3,})\s+[\d.]+\s*ms/', $m[2], $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : (preg_match('/^([0-9a-fA-F.:]{3,})\b/', trim($m[2]), $a) && filter_var($a[1], FILTER_VALIDATE_IP) ? $a[1] : '');
@@ -259,7 +260,7 @@ case 'weg':   // Traceroute. Mit dem Programm traceroute misst die Zeit bis zur 
             if (!$da) while ($l && end($l)['ip'] === '') array_pop($l);
             $ips = array_values(array_unique(array_filter(array_column($l, 'ip')))); $n = $ptr($ips);
             foreach ($l as &$h) $h['name'] = $n[$h['ip']] ?? ''; unset($h);
-            aus(['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'schritte' => $l, 'art' => 'traceroute']);
+            aus(['ziel' => $z, 'ip' => $ip, 'erreicht' => $da, 'schritte' => $l, 'art' => 'traceroute', 'verfahren' => $verfahren]);
         }
     }
     // ohne traceroute: mit ping – Pakete mit wachsender Reichweite; die Zeit kommt dann von einem direkten Ping an den Router
