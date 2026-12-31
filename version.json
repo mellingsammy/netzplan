@@ -1,8 +1,7 @@
 {
- "version": "1.30.0",
+ "version": "1.30.1",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Home Assistant über MQTT (Benachrichtigungen → Home Assistant): Geräte mit dem Häkchen „In Home Assistant zeigen“ erscheinen dort als eigenes Gerät mit dem Sensor „Erreichbar“ (online/offline); ohne Häkchen wird nichts übertragen, unbekannte Geräte nie",
-  "Gesendet wird nach jedem Scan und mit „Jetzt senden“; Häkchen heraus oder ausschalten entfernt die Geräte auch wieder aus Home Assistant; das MQTT-Passwort geht nie an den Browser"
+  "Werkzeuge: „Weg“ heißt jetzt „Weg (Traceroute)“; Router, die sich auf dem Weg melden, aber keinen direkten Ping beantworten, zeigen „kein Ping“ statt eines Strichs"
  ]
 }

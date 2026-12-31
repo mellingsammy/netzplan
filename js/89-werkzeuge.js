@@ -27,7 +27,7 @@ function wzSeite(){
   <section data-wzs="geraet">
     <div class="setcard wzform"><label class="wzl" for="wzZiel">Gerät, IP-Adresse oder Name</label>
       <div class="wzein"><input id="wzZiel" type="text" inputmode="url" placeholder="z. B. 192.168.1.10 oder example.org" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"><select id="wzWahl" aria-label="Gerät aus dem Plan wählen"></select></div>
-      <div class="wzknopf"><button class="primary" data-wz="ping">Ping</button><button data-wz="dauer">Dauer-Ping</button><button data-wz="weg">Weg</button><button data-wz="dns">DNS</button><button data-wz="ports">Ports</button><button data-wz="web">Webseite</button><button data-wz="wecken">Aufwecken</button></div>
+      <div class="wzknopf"><button class="primary" data-wz="ping">Ping</button><button data-wz="dauer">Dauer-Ping</button><button data-wz="weg" title="Traceroute: über welche Router der Weg zum Ziel führt">Weg (Traceroute)</button><button data-wz="dns">DNS</button><button data-wz="ports">Ports</button><button data-wz="web">Webseite</button><button data-wz="wecken">Aufwecken</button></div>
       <details class="wzopt"><summary>Optionen</summary><div class="grid2">
         <div class="field"><label for="wzPorts">Ports</label><input id="wzPorts" class="mono" value="${wzPORTS}" spellcheck="false"></div>
         <div class="field"><label for="wzArt">DNS-Einträge</label><select id="wzArt"><option value="alle">Alle gängigen</option>${['A','AAAA','CNAME','MX','NS','TXT','PTR','SRV','SOA','CAA'].map(a=>`<option>${a}</option>`).join('')}</select></div>
@@ -60,7 +60,7 @@ function wzKarte(titel,inhalt,kopf=''){ const k=document.createElement('div'); k
 const wzFehler=t=>`<p class="wzf">${esc(t)}</p>`;
 const wzWart='<p class="sub wzw"><span class="dreh"></span>läuft …</p>';
 const wzUhr=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-const wzTITEL={ping:'Ping',dauer:'Dauer-Ping',weg:'Weg',dns:'DNS',ports:'Ports',web:'Webseite',wecken:'Aufwecken'};
+const wzTITEL={ping:'Ping',dauer:'Dauer-Ping',weg:'Weg (Traceroute)',dns:'DNS',ports:'Ports',web:'Webseite',wecken:'Aufwecken'};
 function wzSperre(an){ wzLaeuft=an; wzRoot.querySelectorAll('[data-wz]').forEach(b=>{ if(b.dataset.wz!=='dauer') b.disabled=an; }); }
 async function wzStart(was){
   if(was==='dauer'&&wzDauer) return wzDauerStopp();
@@ -80,7 +80,7 @@ const wzLAUF={
   async ping(z){ const j=await wz('ping',{ziel:wzHost(z)}), n=j.zeiten.length;
     return `<div class="rows">${wzZeile('Ergebnis',n?wzPunkt(n<j.gesendet?'gelb':'gruen',n<j.gesendet?'antwortet, aber mit Verlust':'erreichbar'):wzPunkt('rot',esc(j.grund)))}${wzZeile('IP',esc(j.ip)+copyBtn(j.ip,'IP'),1)}${n?wzZeile('Antwortzeit',`${wzMs(wzMittel(j.zeiten))} <span class="sub">(${wzMs(Math.min(...j.zeiten))} bis ${wzMs(Math.max(...j.zeiten))})</span>`):''}${wzZeile('Pakete',`${n} von ${j.gesendet} beantwortet`)}</div>${n?'':'<p class="sub">Manche Geräte beantworten keinen Ping, obwohl sie laufen. „Ports“ zeigt es dann oft trotzdem.</p>'}`; },
   async weg(z){ const j=await wz('weg',{ziel:wzHost(z)});
-    return `<ol class="wzweg">${j.schritte.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${wzUm(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub">${s.ip?wzMs(s.ms):''}</span></li>`).join('')}</ol>${j.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(j.ip)}).</p>`}`; },
+    return `<ol class="wzweg">${j.schritte.map(s=>`<li><span class="wznr">${+s.nr}</span><span class="wzh">${s.ip?`<b>${wzUm(wzNameZu(s.ip)||s.name||s.ip)}</b><small class="mono">${esc(s.ip)}</small>`:'<span class="sub">antwortet nicht</span>'}</span><span class="sub"${s.ip&&s.ms==null?' title="Der Router meldet sich auf dem Weg, beantwortet aber keinen direkten Ping – bei Anbieter-Routern üblich."':''}>${s.ip?(s.ms==null?'kein Ping':wzMs(s.ms)):''}</span></li>`).join('')}</ol>${j.erreicht?'':`<p class="wzf">Ziel nicht erreicht (${esc(j.ip)}).</p>`}`; },
   async dns(z){ let s=wzRoot.querySelector('#wzDns').value; if(s==='x') s=wzRoot.querySelector('#wzDnsX').value.trim();
     const j=await wz('dns',{name:wzHost(z),art:wzRoot.querySelector('#wzArt').value,server:s});
     return `<div class="rows">${j.antworten.map(a=>wzZeile(esc(a.art),`${wzUm(a.wert)}${copyBtn(a.wert,'Eintrag')} <span class="sub">TTL ${wzZahl(a.ttl)} s</span>`,1)).join('')||wzZeile('Ergebnis',j.rueckwaerts?wzPunkt('','kein Name eingetragen'):wzPunkt('rot',esc(j.hinweis)))}</div>${j.rueckwaerts&&!j.antworten.length?'<p class="sub">Der DNS-Server kennt zu dieser IP keinen Namen. Das ist kein Fehler: Im Heimnetz sind oft nur wenige Geräte eingetragen.</p>':''}<p class="sub">Antwort von ${esc(j.server)} in ${+j.dauer} ms</p>`; },

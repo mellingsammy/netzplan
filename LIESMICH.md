@@ -10,7 +10,7 @@
 | `konten.php`, `_konto.php` | Konten, Rechte, Sitzungen |
 | `passkey.php`, `_passkey.php` | Anmelden mit Passkey (nur HTTPS) |
 | `daten/` | Konten, Sperren, Sitzungen und `netzplan.db` (SQLite: Änderungen am Plan und Anmeldungen für ein Jahr, Online-Verlauf für 90 Tage, gesehene Geräte) – gesperrt für den Browser |
-| `werkzeuge.php` | Werkzeuge: Ping, Weg, DNS, Ports, Webseite, Aufwecken, öffentliche IP, Tempo (Recht „Werkzeuge“) |
+| `werkzeuge.php` | Werkzeuge: Ping, Weg (Traceroute), DNS, Ports, Webseite, Aufwecken, öffentliche IP, Tempo (Recht „Werkzeuge“) |
 | `netzplan.webmanifest` | Angaben, mit denen das Handy den Netzplan als App installiert |
 | `css/netzplan.css` | Gestaltung |
 | `js/*.js` | Das Programm, aufgeteilt nach Themen (00 Grundlagen … 90 Start) |
@@ -182,7 +182,7 @@ Home-Assistant-Benutzer für den Netzplan. Im Gerätefenster „In Home Assistan
 (Einstellungen `daten/ha.php`, Passwort `daten/ha-geheim.php`, Ergebnis `daten/ha-status.php`).
 
 ## Werkzeuge und App
-- Reiter **Werkzeuge** (Admins und Konten mit dem Recht „Werkzeuge“). Ping, Weg, DNS, Ports, Webseite und Aufwecken laufen
+- Reiter **Werkzeuge** (Admins und Konten mit dem Recht „Werkzeuge“). Ping, Weg (Traceroute), DNS, Ports, Webseite und Aufwecken laufen
   **auf dem Server**, zeigen also, was der Netzplan-Server erreicht. „Tempo“ misst zwischen dem eigenen Gerät und dem Server.
 - **Öffentliche IP** fragt api.ipify.org (Ersatz: icanhazip.com), der Anbieter kommt per DNS von Team Cymru – erst beim Antippen.
 - Aufwecken (Wake-on-LAN) erreicht nur Geräte im selben Netz wie der Server.
