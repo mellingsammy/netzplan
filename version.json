@@ -4,6 +4,7 @@
  "aenderungen": [
   "Behoben: Ping, Dauer-Ping und Weg in Proxmox-Containern, in denen nur root „ping“ benutzen darf – der Scan stellt das Recht wieder her, bis dahin springt fping ein",
   "DNS: verständlicher Hinweis, wenn zu einer IP kein Name eingetragen ist",
-  "Werkzeuge: Zeilenumbrüche nur zwischen ganzen Wörtern, lange Rechnernamen nur nach Punkt oder Bindestrich"
+  "Werkzeuge: Zeilenumbrüche nur zwischen ganzen Wörtern, lange Rechnernamen nur nach Punkt oder Bindestrich",
+  "Netzrechner: /31 und /32 werden als Sonderfälle erklärt"
  ]
 }

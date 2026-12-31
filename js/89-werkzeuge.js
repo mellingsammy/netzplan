@@ -144,7 +144,7 @@ async function wzMacLauf(el){ const j=await wz('mac',{mac:wzRoot.querySelector('
 function wzNetz(s){ if(!s.trim()) return ''; const m=/^\s*(\d+\.\d+\.\d+\.\d+)\s*\/\s*(\d{1,2})\s*$/.exec(s), v=m?ipNum(m[1]):NaN, b=m?+m[2]:99;
   if(!m||!isFinite(v)||b>32||m[1].split('.').some(x=>+x>255)) return '<p class="sub">Bitte so eingeben: 192.168.1.0/24</p>';
   const n=2**(32-b), a=Math.floor(v/n)*n, z=a+n-1, klein=b>=31;
-  return `<div class="rows">${wzZeile('Netz',`${numIp(a)}/${b}`,1)}${wzZeile('Maske',numIp(2**32-n),1)}${wzZeile('Geräte',`${numIp(klein?a:a+1)} bis ${numIp(klein?z:z-1)}`,1)}${klein?'':wzZeile('Broadcast',numIp(z),1)}${wzZeile('Anzahl',`${wzZahl(klein?n:n-2)} nutzbare Adressen`)}</div>`; }
+  return `<div class="rows">${wzZeile('Netz',`${numIp(a)}/${b}`,1)}${wzZeile('Maske',numIp(2**32-n),1)}${wzZeile(klein?'Adressen':'Geräte',b===32?numIp(a):`${numIp(klein?a:a+1)} bis ${numIp(klein?z:z-1)}`,1)}${wzZeile('Broadcast',klein?'keiner':numIp(z),!klein)}${wzZeile('Anzahl',b===32?'1 einzelne Adresse':b===31?'2 Adressen (Sonderfall)':`${wzZahl(n-2)} nutzbare Adressen`)}</div>${b===31?'<p class="sub">/31 gibt es nur für die direkte Verbindung zweier Router (RFC 3021). In einem normalen Heimnetz ist es nicht nutzbar: Netz- und Broadcast-Adresse abgezogen bleiben 0 Adressen für Geräte. Das kleinste übliche Netz ist /30 mit 2 Adressen.</p>':b===32?'<p class="sub">/32 bezeichnet genau ein Gerät, kein Netz.</p>':''}`; }
 
 /* ---------- Einbinden: Reiter oben, Knopf im Gerätefenster, Start über die App-Verknüpfung (?ansicht=werkzeuge) ---------- */
 if(!can('werkzeuge')) $('#tabs [data-view=werkzeuge]').hidden=true;

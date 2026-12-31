@@ -99,6 +99,9 @@ async def browser(b, B, ok, seite):
                 await pg.fill('#wzCidr', '192.168.1.77/26')
                 x = await pg.inner_text('#wzNetz')
                 ok('192.168.1.64/26' in x and '192.168.1.126' in x and '62' in x, f'[{breite}] Netzrechner')
+                await pg.fill('#wzCidr', '192.168.1.0/31')
+                x = await pg.inner_text('#wzNetz')
+                ok('Sonderfall' in x and 'nutzbare Adressen' not in x, f'[{breite}] Netzrechner erklärt /31')
             if t == 'tempo':
                 await pg.click('[data-wz="tempo"]')
                 await pg.wait_for_function("document.querySelector('#wzTempo').innerText.includes('Hochladen')&&!document.querySelector('#wzTempo .dreh')", timeout=30000)
