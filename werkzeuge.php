@@ -243,10 +243,11 @@ case 'weg':   // Traceroute. Mit dem Programm traceroute misst die Zeit bis zur 
     [$z, $ip] = ziel($text('ziel')); $l = []; $da = false;
     if (($tr = programm('traceroute')) !== '') {
         // Zuerst mit Ping-Paketen (ICMP, wie tracert unter Windows) – viele Ziele beantworten nur die. Das geht ohne
-        // root-Rechte über Ping-Sockets; ist das gesperrt, mit UDP (dann bleibt manches Ziel stumm). 3 Versuche je Station.
-        $o = starten([[$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0]; $verfahren = 'icmp';
+        // root-Rechte über Ping-Sockets; ist das gesperrt, mit UDP (dann bleibt manches Ziel stumm). 3 Versuche je Station,
+        // nacheinander wie unter Windows (-N 1): viele Router beantworten nur wenige Anfragen pro Sekunde und schwiegen sonst.
+        $o = starten([[$tr, '-I', '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]], 40)[0]; $verfahren = 'icmp';
         if (!preg_match('/^\s*1\s+\S/m', $o) || preg_match('/not permitted|permission denied|socket:|you do not have/i', $o)) {
-            $o = starten([[$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '9', '--', $ip]], 40)[0]; $verfahren = 'udp';
+            $o = starten([[$tr, '-n', '-q', '3', '-w', '1', '-m', '30', '-N', '1', '--', $ip]], 40)[0]; $verfahren = 'udp';
         }
         foreach (preg_split('/\R/', $o) as $z0) {
             if (!preg_match('/^\s*(\d+)\s+(.*)$/', $z0, $m)) continue;

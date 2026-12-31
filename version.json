@@ -1,7 +1,7 @@
 {
- "version": "1.30.4",
+ "version": "1.30.5",
  "datum": "2026-12-31",
  "aenderungen": [
-  "Weg (Traceroute): Der Scan gibt traceroute auf einem eigenen Server die Rechte für Ping-Pakete (wie bei ping) – sonst fiel es auf UDP zurück und Ziele wie GitHub blieben stumm; die Anzeige sagt, wenn mit UDP gemessen wurde"
+  "Weg (Traceroute): fragt die Stationen nacheinander statt viele auf einmal – Router, die nur wenige Antworten pro Sekunde geben, fehlen dadurch nicht mehr zufällig"
  ]
 }
